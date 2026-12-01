@@ -1610,3 +1610,25 @@ a.link { text-decoration: none; font-size: 12px; }
 .riassunto-notizie .fonte-notizie { margin-top: 4px; }
 .etichetta-riassunto { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accento); }
 .riassunto-scheda { font-style: italic; }
+
+/* ---------- Notizie importanti: l'etichetta e l'interruttore (agenti/notiziario.js) ---------- */
+.intestazione-notizie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+.intestazione-notizie h2 { margin: 0; }
+.etichetta-notizia {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; background: var(--ambra-sfondo); color: var(--ambra);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px;
+}
+/* L'interruttore: una casella disegnata come un piccolo "switch", grande abbastanza per il dito */
+.interruttore { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-tenue); cursor: pointer; min-height: 32px; }
+.interruttore input {
+  appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 20px; margin: 0;
+  border-radius: 10px; background: var(--carta-2); border: 1px solid var(--bordo); cursor: pointer; flex: none;
+}
+.interruttore input::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--testo-tenue); transition: transform 0.15s;
+}
+.interruttore input:checked { background: var(--accento-forte); border-color: var(--accento-forte); }
+.interruttore input:checked::after { transform: translateX(16px); background: #fff; }
+.interruttore input:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.interruttore input:checked + span { color: var(--testo); }

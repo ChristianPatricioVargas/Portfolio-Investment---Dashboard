@@ -583,7 +583,10 @@ function tempoFa(testoISO) {
 function disegnaNotizie() {
   const info = infoTitolo(tickerAperto);
   // Per sicurezza teniamo solo le notizie con un link sicuro (https://)
-  const elenco = (notizie[tickerAperto] || []).filter((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+  const tutte = (notizie[tickerAperto] || []).filter((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+  // Con l'interruttore "Solo importanti" restano trimestrali, acquisizioni, indagini, dirigenti, previsioni (agenti/notiziario.js)
+  const filtro = soloImportanti();
+  const elenco = filtro ? tutte.filter((n) => tipoNotizia(tickerAperto, n)) : tutte;
   // Per gli ETF cerchiamo notizie sull'indice che seguono: lo diciamo nel titolo
   $("titolo-notizie").textContent = info.tipo === "ETF" ? "Notizie sui mercati" : `Notizie su ${info.nome}`;
   disegnaRiassuntoNotizie();   // la riga "In breve" scritta dall'AI (agenti/notiziario.js)
@@ -597,6 +600,8 @@ function disegnaNotizie() {
     const link = voce.querySelector("a");
     link.href = n.link;   // si apre in una nuova scheda di Safari
     voce.querySelector(".titolo-notizia").textContent = n.titolo;
+    const etichetta = etichettaNotizia(tickerAperto, n);   // "Trimestrale", "Acquisizione"... se è importante
+    if (etichetta) voce.querySelector(".titolo-notizia").prepend(etichetta, " ");
     voce.querySelector(".dettagli-notizia").textContent = [n.fonte, tempoFa(n.data)].filter(Boolean).join(" · ");
     lista.appendChild(voce);
   }
@@ -606,6 +611,8 @@ function disegnaNotizie() {
   const soloOsservato = (analisi.titoli[tickerAperto] || {}).gruppo === "watchlist" && notizie[tickerAperto] === undefined;
   vuoto.textContent = soloOsservato
     ? "Le notizie vengono scaricate solo per i titoli del portafoglio e per quelli in classifica."
+    : filtro && tutte.length
+      ? `Nessuna notizia importante negli ultimi 7 giorni (su ${tutte.length}). Togli "Solo importanti" per vederle tutte.`
     : notizieAggiornateIl
       ? "Nessuna notizia negli ultimi 7 giorni."
       : "Le notizie arriveranno con il prossimo aggiornamento automatico.";
@@ -1512,6 +1519,7 @@ async function avvia() {
   $("aggiungi-acquisto").onclick = () => apriModulo(tickerAperto);
   $("indietro").onclick = tornaAllaPanoramica;
   $("altre-notizie").onclick = () => { notizieTutte = !notizieTutte; disegnaNotizie(); };
+  collegaInterruttoriNotizie();   // "Solo importanti" (agenti/notiziario.js)
   $("mostra-perc").onclick = () => scegliUnita("perc");
   $("mostra-euro").onclick = () => scegliUnita("euro");
   try { if (localStorage.getItem("unita-grafico") === "euro") unitaGrafico = "euro"; } catch (errore) { /* non importa */ }

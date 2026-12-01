@@ -580,6 +580,21 @@ titoli" della pagina Oggi c'è **una riga che riassume le notizie della settiman
 - **Se non risponde** restano i riassunti di prima (per 7 giorni) e la pagina funziona lo stesso. Il riassunto dice
   sempre che è automatico e può sbagliare. I riassunti stanno in `data/riassunti.json` (non nel repository).
 
+### Solo notizie importanti
+
+Le notizie **importanti** hanno un'etichetta accanto al titolo: **Trimestrale** (conti appena pubblicati),
+**Acquisizione** (acquisizioni, fusioni, offerte), **Indagine** (indagini, cause, multe), **Dirigenti** (cambi di
+amministratore delegato, direttore finanziario, presidente), **Previsioni** (guidance tagliate, profit warning).
+L'interruttore **"Solo importanti"** (sopra le notizie del titolo e in "Cosa è successo ai miei titoli" della pagina
+Oggi) nasconde tutte le altre; la scelta resta salvata su questo dispositivo.
+
+- Le segna **la stessa AI** del riassunto, nella stessa richiesta (nessuna richiesta in più): risponde con il numero
+  delle notizie importanti e il loro tipo; numeri inesistenti e tipi inventati si scartano. Opinioni degli analisti e
+  commenti sul prezzo non contano come importanti.
+- **Riserva**: per le notizie che l'AI non ha visto (arrivate dopo il suo giro, o AI che non ha risposto) decidono
+  delle **parole chiave** italiane e inglesi (`PAROLE_IMPORTANTI` in `agenti/notiziario.js`: "trimestrale", "earnings",
+  "acquisizione", "antitrust", "CEO", "guidance"...).
+
 ## Allarmi (ntfy)
 
 Se un titolo scende troppo in giornata arriva una notifica sull'app **ntfy**:

@@ -1,5 +1,7 @@
 """
-notiziario.py = il "CRONISTA": riassume in una riga le notizie della settimana di ogni titolo.
+notiziario.py = il "CRONISTA": riassume in una riga le notizie della settimana di ogni titolo
+e segna quali notizie sono IMPORTANTI (trimestrali, acquisizioni, indagini, cambi di dirigenti,
+previsioni tagliate), per l'interruttore "solo notizie importanti" della pagina.
 
 Per ogni titolo del portafoglio e per le occasioni che hanno notizie, manda all'AI gratuita di GitHub
 (GitHub Models, vedi github_models.py) SOLO i titoli delle notizie (dati pubblici: titolo, giornale, data)
@@ -30,6 +32,15 @@ NOTIZIE_PER_RICHIESTA = 15  # quante notizie per titolo mandiamo all'AI
 LUNGHEZZA_MASSIMA = 220     # caratteri al massimo per il riassunto
 PAUSA = 4.5                 # secondi tra una richiesta e l'altra (così restiamo sotto le 15 al minuto)
 
+# I tipi di notizia importante (la pagina li mostra come etichetta accanto alla notizia)
+TIPI_IMPORTANTI = {
+    "trimestrale": "risultati trimestrali o annuali, conti, utili e ricavi appena pubblicati",
+    "acquisizione": "acquisizioni, fusioni, offerte pubbliche, vendite di rami d'azienda",
+    "indagine": "indagini, inchieste, cause, multe, sanzioni, problemi con le autorità",
+    "dirigenti": "cambi di amministratore delegato, direttore finanziario o presidente, dimissioni, nomine",
+    "previsioni": "previsioni (guidance) tagliate o alzate, profit warning",
+}
+
 # Parole da consiglio: se l'AI le usa comunque, il riassunto si scarta (la decisione resta tua)
 PAROLE_CONSIGLIO = re.compile(r"\b(compra|comprare|compratel[oa]|vendi|vendere|vendetel[oa]|acquista|acquistare|"
                               r"buy|sell|consiglia\w*|conviene|da evitare|occasione d'acquisto)\b", re.IGNORECASE)
@@ -37,11 +48,14 @@ PAROLE_CONSIGLIO = re.compile(r"\b(compra|comprare|compratel[oa]|vendi|vendere|v
 ISTRUZIONI = (
     "Sei il cronista di una dashboard personale di investimenti, letta da un principiante italiano. "
     "Ricevi i titoli delle notizie dell'ultima settimana su un'azienda (o, per un ETF, sui mercati). "
-    "Scrivi UN SOLO riassunto in italiano semplice: una frase, al massimo 30 parole, che dica cosa è successo. "
+    "1) Scrivi UN SOLO riassunto in italiano semplice: una frase, al massimo 30 parole, che dica cosa è successo. "
     "Regole: usa solo le informazioni dei titoli, senza aggiungere fatti; non dare consigli (non scrivere mai "
     "di comprare, vendere o tenere); non fare previsioni sul prezzo; se i titoli parlano di cose diverse, "
     "metti insieme le due o tre più rilevanti. "
-    'Rispondi solo con un oggetto JSON: {"riassunto": "..."}'
+    "2) Indica quali notizie (con il loro numero) sono IMPORTANTI, solo di questi tipi: "
+    + "; ".join(f"{tipo} = {spiegazione}" for tipo, spiegazione in TIPI_IMPORTANTI.items()) + ". "
+    "Le opinioni degli analisti, i commenti sul prezzo e le notizie generiche NON sono importanti. Se nessuna lo è, lista vuota. "
+    'Rispondi solo con un oggetto JSON: {"riassunto": "...", "importanti": [{"n": 3, "tipo": "trimestrale"}]}'
 )
 
 
@@ -66,8 +80,10 @@ def messaggi(nome, tipo, elenco):
     return [{"role": "system", "content": ISTRUZIONI}, {"role": "user", "content": "\n".join(righe)}]
 
 
-def leggi_risposta(testo):
-    """Dalla risposta dell'AI al riassunto pulito, o None se non va bene (vuoto, troppo strano, con consigli)."""
+def leggi_risposta(testo, elenco=()):
+    """Dalla risposta dell'AI al riassunto pulito e alle notizie importanti, o None se non va bene
+    (vuoto, troppo strano, con consigli). "elenco" sono le notizie mandate, nello stesso ordine:
+    le importanti si ricordano con il loro link (il numero cambia da un giro all'altro, il link no)."""
     trovato = re.search(r"\{.*\}", testo or "", re.DOTALL)
     if not trovato:
         return None
@@ -80,7 +96,18 @@ def leggi_risposta(testo):
         return None
     if len(riassunto) > LUNGHEZZA_MASSIMA:
         riassunto = riassunto[:LUNGHEZZA_MASSIMA - 1].rsplit(" ", 1)[0] + "…"
-    return {"riassunto": riassunto}
+    importanti, visti = [], set()
+    for voce in dati.get("importanti") if isinstance(dati.get("importanti"), list) else []:
+        if not isinstance(voce, dict):
+            continue
+        numero, tipo = voce.get("n"), str(voce.get("tipo") or "").strip().lower()
+        # Solo numeri di notizie che esistono e tipi che conosciamo (l'AI a volte inventa)
+        if isinstance(numero, int) and not isinstance(numero, bool) and 1 <= numero <= len(elenco) \
+                and tipo in TIPI_IMPORTANTI and numero not in visti:
+            visti.add(numero)
+            importanti.append({"link": elenco[numero - 1]["link"], "tipo": tipo})
+    # "valutate": le notizie che l'AI ha visto. Per quelle arrivate dopo, la pagina usa le parole chiave
+    return {"riassunto": riassunto, "importanti": importanti, "valutate": [n["link"] for n in elenco]}
 
 
 def lavora(stato, titoli, notizie, adesso, chiedi=None, pausa=PAUSA):
@@ -119,7 +146,7 @@ def lavora(stato, titoli, notizie, adesso, chiedi=None, pausa=PAUSA):
         try:
             chiamate[oggi] += 1
             fatte += 1
-            letto = leggi_risposta(chiedi(messaggi(info.get("nome") or ticker, info.get("tipo"), elenco)))
+            letto = leggi_risposta(chiedi(messaggi(info.get("nome") or ticker, info.get("tipo"), elenco)), elenco)
         except github_models.AiNonDisponibile as motivo:
             errore = str(motivo)
             print(f"CRONISTA: {errore}")
@@ -137,7 +164,7 @@ def lavora(stato, titoli, notizie, adesso, chiedi=None, pausa=PAUSA):
                 nuovi[ticker] = vecchio
             continue
         nuovi[ticker] = {**letto, "firma": impronta, "notizie": len(elenco), "fatto": adesso, "modello": modello}
-        print(f"CRONISTA {ticker}: {letto['riassunto']}")
+        print(f"CRONISTA {ticker}: {letto['riassunto']} ({len(letto['importanti'])} notizie importanti)")
     stato.update({"attiva": True, "aggiornato": adesso, "modello": modello, "chiamate": chiamate,
                   "errore": errore, "titoli": nuovi})
     return stato

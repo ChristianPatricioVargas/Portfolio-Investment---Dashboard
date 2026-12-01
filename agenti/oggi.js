@@ -406,14 +406,18 @@ function disegnaOggi() {
   for (const posizione of posizioni) {
     const ticker = posizione.ticker;
     const c = calcola(posizione);
-    const notizia = (notizie[ticker] || []).find((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+    // La notizia più recente (con "Solo importanti": la più recente tra le importanti)
+    const notizia = (notizie[ticker] || []).find((n) => typeof n.link === "string" && n.link.startsWith("https://") &&
+      (!soloImportanti() || tipoNotizia(ticker, n)));
+    const tipo = notizia ? tipoNotizia(ticker, notizia) : null;
     elencoTitoli.appendChild(creaRigaOggi(
       ticker,
       c && c.oggi !== null ? "oggi " + percentuale(c.oggi) : "–",
       c && c.oggi !== null ? classeColore(c.oggi) : "",
       [
         riassuntoDi(ticker) ? "In breve: " + riassuntoDi(ticker).riassunto : null,
-        notizia ? `${notizia.titolo} (${[notizia.fonte, tempoFa(notizia.data)].filter(Boolean).join(", ")})` : "Nessuna notizia recente.",
+        notizia ? `${tipo ? "[" + TIPI_NOTIZIA[tipo] + "] " : ""}${notizia.titolo} (${[notizia.fonte, tempoFa(notizia.data)].filter(Boolean).join(", ")})`
+          : soloImportanti() ? "Nessuna notizia importante negli ultimi 7 giorni." : "Nessuna notizia recente.",
         rischioPrincipale(ticker) ? "Rischio principale: " + rischioPrincipale(ticker) : null,
       ]));
   }

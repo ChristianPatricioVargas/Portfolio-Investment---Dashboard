@@ -755,6 +755,15 @@ def prova_cronista():
     assert "l'ETF ETF Mondo" in domande[1][1]["content"]
     assert "consigli" in domande[0][0]["content"] and stato["chiamate"] == {"2026-11-14": 2} and stato["attiva"] is True
     assert stato["titoli"]["A.DE"]["riassunto"].startswith("L'azienda ha presentato")
+    # Le notizie importanti: si ricordano con il link; numeri inesistenti, doppioni e tipi inventati si scartano
+    risposta = _json.dumps({"riassunto": "Conti del trimestre e nuovo amministratore delegato per l'azienda.",
+                            "importanti": [{"n": 2, "tipo": "trimestrale"}, {"n": 2, "tipo": "dirigenti"}, {"n": 4, "tipo": "Dirigenti"},
+                                           {"n": 99, "tipo": "trimestrale"}, {"n": 1, "tipo": "gossip"}, {"n": True, "tipo": "indagine"}]})
+    letto = notiziario.leggi_risposta(risposta, notizie_finte(5))
+    assert letto["importanti"] == [{"link": "https://esempio.it/1", "tipo": "trimestrale"}, {"link": "https://esempio.it/3", "tipo": "dirigenti"}]
+    assert len(letto["valutate"]) == 5
+    assert "previsioni" in domande[0][0]["content"] and '"importanti"' in domande[0][0]["content"]
+    assert stato["titoli"]["A.DE"]["importanti"] == [] and len(stato["titoli"]["A.DE"]["valutate"]) == 15
     # Stesse notizie: nessuna nuova domanda. Notizie cambiate: una sola domanda, per quel titolo
     stato = notiziario.lavora(stato, titoli, notizie, "2026-11-14T21:00:00Z", chiedi=ai_finta, pausa=0)
     assert len(domande) == 2

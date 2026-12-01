@@ -164,7 +164,10 @@
           </section>
           <!-- 5. Notizie e fatti del giorno, titolo per titolo -->
           <section class="riquadro" id="oggi-notizie">
-            <h2>Cosa è successo ai miei titoli</h2>
+            <div class="intestazione-notizie">
+              <h2>Cosa è successo ai miei titoli</h2>
+              <label class="interruttore"><input type="checkbox" id="solo-importanti-oggi" role="switch"><span>Solo importanti</span></label>
+            </div>
             <div id="elenco-oggi-titoli"></div>
           </section>
         </div>
@@ -757,7 +760,11 @@
 
           <!-- Le notizie sul titolo: le riempie app.js -->
           <section class="notizie" id="sezione-notizie-titolo" aria-labelledby="titolo-notizie">
-            <h2 id="titolo-notizie">Notizie</h2>
+            <div class="intestazione-notizie">
+              <h2 id="titolo-notizie">Notizie</h2>
+              <!-- Solo trimestrali, acquisizioni, indagini, cambi di dirigenti, previsioni tagliate (agenti/notiziario.js) -->
+              <label class="interruttore"><input type="checkbox" id="solo-importanti" role="switch"><span>Solo importanti</span></label>
+            </div>
             <!-- Una riga sulle notizie della settimana, scritta dall'AI gratuita di GitHub (agenti/notiziario.js) -->
             <div class="riassunto-notizie" id="riassunto-notizie" hidden>
               <span class="etichetta-riassunto">In breve</span>
