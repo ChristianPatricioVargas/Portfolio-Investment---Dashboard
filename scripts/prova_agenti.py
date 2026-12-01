@@ -796,8 +796,13 @@ def prova_cronista():
     stato = notiziario.lavora({}, molti, {t: notizie_finte(1, i) for i, t in enumerate(molti)}, "2026-11-17T12:00:00Z", chiedi=ai_finta, pausa=0)
     assert len(domande) == notiziario.MASSIMO_AL_GIORNO
     # Senza gettone (es. in locale) il cronista resta spento e tiene quello che c'era
-    os.environ.pop("GITHUB_TOKEN", None)
-    spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    # (il gettone vero, se c'è, si rimette a posto subito dopo: serve alla prova dal vivo)
+    gettone = os.environ.pop("GITHUB_TOKEN", None)
+    try:
+        spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    finally:
+        if gettone is not None:
+            os.environ["GITHUB_TOKEN"] = gettone
     assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
 
 
