@@ -586,6 +586,7 @@ function disegnaNotizie() {
   const elenco = (notizie[tickerAperto] || []).filter((n) => typeof n.link === "string" && n.link.startsWith("https://"));
   // Per gli ETF cerchiamo notizie sull'indice che seguono: lo diciamo nel titolo
   $("titolo-notizie").textContent = info.tipo === "ETF" ? "Notizie sui mercati" : `Notizie su ${info.nome}`;
+  disegnaRiassuntoNotizie();   // la riga "In breve" scritta dall'AI (agenti/notiziario.js)
 
   const lista = $("elenco-notizie");
   lista.innerHTML = "";
@@ -1458,12 +1459,14 @@ async function avvia() {
 
   // Storico, prezzi di oggi e notizie non sono indispensabili: se mancano, la pagina funziona lo stesso
   try {
-    const [rispostaStorico, rispostaIntraday, rispostaNotizie, rispostaAnalisi, rispostaAi] = await Promise.all([
+    const [rispostaStorico, rispostaIntraday, rispostaNotizie, rispostaAnalisi, rispostaAi, rispostaRiassunti] = await Promise.all([
       fetch("data/storico.json", { cache: "no-store" }),
       fetch("data/intraday.json", { cache: "no-store" }),
       fetch("data/notizie.json", { cache: "no-store" }),
       fetch("data/analisi.json", { cache: "no-store" }),
       fetch("data/ai.json", { cache: "no-store" }),
+      // I riassunti delle notizie (agenti/notiziario.js): se il file manca, la pagina funziona lo stesso
+      fetch("data/riassunti.json", { cache: "no-store" }).catch(() => ({ ok: false })),
     ]);
     if (rispostaStorico.ok) storico = await rispostaStorico.json();
     if (rispostaIntraday.ok) intraday = await rispostaIntraday.json();
@@ -1480,6 +1483,10 @@ async function avvia() {
     if (rispostaAi.ok) {
       const datiAi = await rispostaAi.json();
       if (datiAi && datiAi.analisi) ai = datiAi;
+    }
+    if (rispostaRiassunti.ok) {
+      const datiRiassunti = await rispostaRiassunti.json().catch(() => null);
+      if (datiRiassunti && datiRiassunti.titoli) riassunti = datiRiassunti;
     }
   } catch (errore) {
     /* niente grafici, pazienza */

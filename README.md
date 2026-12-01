@@ -24,6 +24,7 @@ e un file JavaScript che li mostra nella pagina.
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
 | 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
 | 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
+| 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di GitHub | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -436,6 +437,7 @@ direttamente al riquadro nella pagina Mercato.
 | Prezzi, storico, analisi tecnica, dividendi e split | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
+| Riassunto delle notizie | GitHub Models (AI gratuita di GitHub) | Con il gettone automatico di GitHub Actions, nessun segreto |
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
@@ -488,7 +490,7 @@ trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
@@ -559,6 +561,24 @@ e **Yahoo Finance** (inglese, ultima riserva: Google a volte rifiuta le richiest
 titolo, giornale e da quanto tempo è uscita; toccandola si apre l'articolo.
 Le parole da cercare sono nei campi `notizie` (italiano) e `notizie_en` (inglese, per Yahoo) di `data/titoli.json`.
 Per gli ETF si cercano notizie sull'indice e sui mercati, perché di notizie sul singolo ETF ce ne sono poche.
+
+### In breve: il riassunto con l'AI gratuita di GitHub
+
+Sopra le notizie di ogni titolo (miei e occasioni), nelle schede della pagina Occasioni e in "Cosa è successo ai miei
+titoli" della pagina Oggi c'è **una riga che riassume le notizie della settimana**. La scrive il cronista
+(`scripts/agenti/notiziario.py`) nei due giri degli agenti, con **GitHub Models**, l'AI gratuita di GitHub
+(modello predefinito `openai/gpt-4.1-mini`, si cambia con la Variable `AI_NOTIZIE_MODELLO`).
+
+- **Gratis e senza segreti**: usa il gettone che GitHub crea da solo a ogni giro (`GITHUB_TOKEN`), con il permesso
+  `models: read` nel workflow. Non c'è niente da creare né da pagare.
+- **Solo dati pubblici**: all'AI arrivano il nome del titolo e i titoli delle notizie (giornale e data), al massimo 15.
+- **Dentro i limiti gratuiti** (per i modelli piccoli circa 15 richieste al minuto e 150 al giorno): una richiesta per
+  titolo solo se le sue notizie sono cambiate, al massimo 60 al giorno, 4,5 secondi tra una e l'altra, prima i miei
+  titoli e poi le occasioni. Al primo rifiuto di GitHub ci si ferma fino al giro dopo.
+- **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
+  Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Se non risponde** restano i riassunti di prima (per 7 giorni) e la pagina funziona lo stesso. Il riassunto dice
+  sempre che è automatico e può sbagliare. I riassunti stanno in `data/riassunti.json` (non nel repository).
 
 ## Allarmi (ntfy)
 

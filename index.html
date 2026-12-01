@@ -758,6 +758,12 @@
           <!-- Le notizie sul titolo: le riempie app.js -->
           <section class="notizie" id="sezione-notizie-titolo" aria-labelledby="titolo-notizie">
             <h2 id="titolo-notizie">Notizie</h2>
+            <!-- Una riga sulle notizie della settimana, scritta dall'AI gratuita di GitHub (agenti/notiziario.js) -->
+            <div class="riassunto-notizie" id="riassunto-notizie" hidden>
+              <span class="etichetta-riassunto">In breve</span>
+              <p id="testo-riassunto"></p>
+              <p class="fonte-notizie" id="fonte-riassunto"></p>
+            </div>
             <ul id="elenco-notizie"></ul>
             <p class="vuoto" id="nessuna-notizia" hidden></p>
             <button type="button" class="link" id="altre-notizie" hidden>Mostra altre</button>
@@ -931,6 +937,7 @@
   <script src="agenti/cacciatore.js"></script>
   <script src="agenti/avvocato.js"></script>
   <script src="agenti/mercato.js"></script>
+  <script src="agenti/notiziario.js"></script>
   <script src="agenti/oggi.js"></script>
   <script src="agenti/disciplina.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->

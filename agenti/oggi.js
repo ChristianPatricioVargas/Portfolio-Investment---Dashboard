@@ -412,6 +412,7 @@ function disegnaOggi() {
       c && c.oggi !== null ? "oggi " + percentuale(c.oggi) : "–",
       c && c.oggi !== null ? classeColore(c.oggi) : "",
       [
+        riassuntoDi(ticker) ? "In breve: " + riassuntoDi(ticker).riassunto : null,
         notizia ? `${notizia.titolo} (${[notizia.fonte, tempoFa(notizia.data)].filter(Boolean).join(", ")})` : "Nessuna notizia recente.",
         rischioPrincipale(ticker) ? "Rischio principale: " + rischioPrincipale(ticker) : null,
       ]));

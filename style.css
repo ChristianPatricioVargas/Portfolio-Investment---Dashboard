@@ -1602,3 +1602,11 @@ a.link { text-decoration: none; font-size: 12px; }
 #tabella-concorrenti { table-layout: fixed; }
 #tabella-concorrenti th:first-child { width: 34%; }
 #tabella-concorrenti .nome-cella b { overflow-wrap: anywhere; }
+
+/* ---------- Il riassunto delle notizie scritto dall'AI (agenti/notiziario.js) ---------- */
+.riassunto-notizie { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accento); border-radius: 4px; background: var(--carta-2); }
+.riassunto-notizie p { margin: 2px 0 0; }
+.riassunto-notizie #testo-riassunto { font-size: 14px; line-height: 1.45; }
+.riassunto-notizie .fonte-notizie { margin-top: 4px; }
+.etichetta-riassunto { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accento); }
+.riassunto-scheda { font-style: italic; }

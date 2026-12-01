@@ -21,7 +21,9 @@ Cosa fa, passo per passo:
      un'analisi pro e contro per pochi titoli al giorno (altrimenti resta spenta)
   7. il biografo prepara il profilo dell'azienda (cosa fa, sede, settore) e il confronto con
      i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
-  8. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
+  8. il cronista riassume in una riga le notizie della settimana di ogni titolo, con l'AI gratuita
+     di GitHub (GitHub Models): solo i titoli delle notizie, dati pubblici
+  9. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
      che la pagina legge e mostra
 
 Se un titolo non risponde, tiene la scheda del giorno prima.
@@ -41,7 +43,7 @@ from datetime import datetime, timedelta, timezone
 
 from aggiorna_mercato import INDIRIZZO_WIKIPEDIA, scarica_testo
 from aggiorna_prezzi import CARTELLA_DATI, FILE_NOTIZIE, FILE_TITOLI, leggi_json, notizie_di, scrivi_json
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
 from agenti.finnhub import Finnhub, FonteNonDisponibile, TitoloNonCoperto
 from agenti.yahoo import Yahoo
 
@@ -50,6 +52,7 @@ FILE_WATCHLIST = CARTELLA_DATI / "watchlist.json"   # le grandi aziende che il c
 FILE_AI = CARTELLA_DATI / "ai.json"          # le analisi scritte dall'AI e il contatore della spesa
 FILE_SERIE = CARTELLA_DATI / "serie.json"     # le linee del grafico tecnico (prezzo e medie mobili)
 FILE_MAPPA = CARTELLA_DATI / "mappa.json"     # la mappa del mercato: serve solo per i nomi dei concorrenti
+FILE_RIASSUNTI = CARTELLA_DATI / "riassunti.json"   # i riassunti delle notizie scritti dall'AI di GitHub
 # Un file per titolo con le candele giornaliere degli ultimi 5 anni, per il grafico della pagina.
 # Uno per titolo (e non uno solo) perché la pagina scarica solo quello del titolo che apri.
 CARTELLA_GRAFICI = CARTELLA_DATI / "grafici"
@@ -445,6 +448,17 @@ def main():
     except Exception as errore:
         errori.append(f"analisi con AI: {errore}")
         print(f"ERRORE analisi con AI: {errore}")
+
+    # --- Il cronista: una riga sulle notizie della settimana (AI gratuita di GitHub; se non risponde, niente si rompe) ---
+    try:
+        # Prima i titoli del portafoglio, poi le occasioni: se il limite gratuito finisce, restano fuori le ultime
+        con_notizie = sorted((t for t in notizie if t in schede), key=lambda t: schede[t]["gruppo"] != "portafoglio")
+        da_riassumere = {t: {"nome": schede[t]["nome"], "tipo": schede[t]["tipo"]} for t in con_notizie}
+        scrivi_json(FILE_RIASSUNTI, notiziario.lavora(leggi_json(FILE_RIASSUNTI, {}), da_riassumere, notizie,
+                                                       adesso.strftime(FORMATO_ORA)))
+    except Exception as errore:
+        errori.append(f"riassunti delle notizie: {errore}")
+        print(f"ERRORE riassunti delle notizie: {errore}")
 
     # --- Il biografo: chi è l'azienda (una volta a settimana per titolo) ---
     try:

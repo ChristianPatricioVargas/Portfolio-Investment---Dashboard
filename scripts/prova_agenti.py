@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -731,6 +731,102 @@ def prova_dividendi():
     assert vuoto["frequenza"] == 0 and vuoto["prossimo"] is None and vuoto["ultimi12"] is None
 
 
+
+# ---------- Il cronista: riassunti delle notizie con l'AI di GitHub ----------
+
+def notizie_finte(quante, inizio=0):
+    return [{"titolo": f"Notizia numero {i}", "fonte": "Giornale", "link": f"https://esempio.it/{i}", "data": "2026-11-13T08:00:00Z"}
+            for i in range(inizio, inizio + quante)]
+
+
+def prova_cronista():
+    import json as _json
+    from agenti import github_models
+    domande = []
+    def ai_finta(messaggi):
+        domande.append(messaggi)
+        return _json.dumps({"riassunto": "L'azienda ha presentato i conti del trimestre, con ricavi in crescita."})
+    titoli = {"A.DE": {"nome": "Azienda A", "tipo": "Azione"}, "E.DE": {"nome": "ETF Mondo", "tipo": "ETF"}, "Z": {"nome": "Zeta", "tipo": "Azione"}}
+    notizie = {"A.DE": notizie_finte(20), "E.DE": notizie_finte(2), "Z": [{"titolo": "Senza link sicuro", "link": "http://x"}]}
+    stato = notiziario.lavora({}, titoli, notizie, "2026-11-14T12:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 2 and sorted(stato["titoli"]) == ["A.DE", "E.DE"]     # Z non ha notizie valide
+    testo = domande[0][1]["content"]
+    assert "Azienda A" in testo and "15. Notizia numero 14" in testo and "Notizia numero 15" not in testo   # al massimo 15
+    assert "l'ETF ETF Mondo" in domande[1][1]["content"]
+    assert "consigli" in domande[0][0]["content"] and stato["chiamate"] == {"2026-11-14": 2} and stato["attiva"] is True
+    assert stato["titoli"]["A.DE"]["riassunto"].startswith("L'azienda ha presentato")
+    # Stesse notizie: nessuna nuova domanda. Notizie cambiate: una sola domanda, per quel titolo
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-14T21:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 2
+    notizie["E.DE"] = notizie_finte(3, 50)
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-14T21:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 3 and stato["chiamate"] == {"2026-11-14": 3}
+    # Le risposte con consigli, vuote o senza JSON si scartano (e resta il riassunto di prima)
+    assert notiziario.leggi_risposta('{"riassunto": "Titolo in calo: forse è il momento di comprare."}') is None
+    assert notiziario.leggi_risposta("non so") is None and notiziario.leggi_risposta('{"riassunto": ""}') is None
+    assert notiziario.leggi_risposta('Ecco: {"riassunto": "Nominato un nuovo consiglio di amministrazione dopo le dimissioni del presidente."}')
+    lungo = notiziario.leggi_risposta(_json.dumps({"riassunto": "parola " * 80}))
+    assert len(lungo["riassunto"]) <= notiziario.LUNGHEZZA_MASSIMA and lungo["riassunto"].endswith("…")
+    notizie["A.DE"] = notizie_finte(4, 100)
+    vecchio = stato["titoli"]["A.DE"]
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-15T12:00:00Z", chiedi=lambda m: '{"riassunto": "Da vendere subito, conviene."}', pausa=0)
+    assert stato["titoli"]["A.DE"] == vecchio
+    # GitHub dice "basta" (limite gratuito): ci si ferma, i riassunti di prima restano, la pagina lo sa
+    def ai_chiusa(messaggi):
+        raise github_models.AiNonDisponibile("limite raggiunto")
+    notizie["A.DE"], notizie["E.DE"] = notizie_finte(2, 200), notizie_finte(2, 300)
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-16T12:00:00Z", chiedi=ai_chiusa, pausa=0)
+    assert stato["errore"] == "limite raggiunto" and stato["chiamate"] == {"2026-11-16": 1}
+    assert sorted(stato["titoli"]) == ["A.DE", "E.DE"]
+    # Limite giornaliero: oltre MASSIMO_AL_GIORNO domande non se ne fanno
+    molti = {f"T{i}": {"nome": f"T{i}", "tipo": "Azione"} for i in range(notiziario.MASSIMO_AL_GIORNO + 5)}
+    domande.clear()
+    stato = notiziario.lavora({}, molti, {t: notizie_finte(1, i) for i, t in enumerate(molti)}, "2026-11-17T12:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == notiziario.MASSIMO_AL_GIORNO
+    # Senza gettone (es. in locale) il cronista resta spento e tiene quello che c'era
+    os.environ.pop("GITHUB_TOKEN", None)
+    spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
+
+
+
+def prova_github_models():
+    """Il fattorino dell'AI di GitHub, con un finto server: la richiesta giusta, e un secondo tentativo senza formato JSON."""
+    import io
+    import json as _json
+    import urllib.error
+    import urllib.request
+    from agenti import github_models
+    richieste = []
+    originale = urllib.request.urlopen
+    def finto_urlopen(richiesta, timeout=None):
+        corpo = _json.loads(richiesta.data)
+        richieste.append((richiesta, corpo))
+        if "response_format" in corpo:
+            raise urllib.error.HTTPError(richiesta.full_url, 400, "formato non accettato", {}, io.BytesIO(b""))
+        return io.BytesIO(_json.dumps({"choices": [{"message": {"content": '{"riassunto": "ok"}'}}]}).encode())
+    urllib.request.urlopen = finto_urlopen
+    try:
+        testo = github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+    finally:
+        urllib.request.urlopen = originale
+    assert testo == '{"riassunto": "ok"}' and len(richieste) == 2
+    richiesta, corpo = richieste[0]
+    assert richiesta.full_url == "https://models.github.ai/inference/chat/completions"
+    assert richiesta.get_header("Authorization") == "Bearer gettone-finto" and corpo["model"] == "openai/gpt-4.1-mini"
+    # Limite raggiunto (429): un errore "pulito", che non contiene il gettone
+    def limite(richiesta, timeout=None):
+        raise urllib.error.HTTPError(richiesta.full_url, 429, "troppe richieste", {}, io.BytesIO(b""))
+    urllib.request.urlopen = limite
+    try:
+        github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+        assert False, "doveva fermarsi"
+    except github_models.AiNonDisponibile as errore:
+        assert "gettone" not in str(errore) and "limite" in str(errore)
+    finally:
+        urllib.request.urlopen = originale
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -738,7 +834,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
-         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi]
+         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
+         prova_cronista, prova_github_models]
 
 
 # ---------- Prova dal vivo (con internet) ----------
