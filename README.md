@@ -23,7 +23,7 @@ e un file JavaScript che li mostra nella pagina.
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
 | 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
-| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
+| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -76,7 +76,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
 (dettagli più sotto, in "Il grafico del prezzo").
 
 - **Oggi** (pagina iniziale), a riquadri come una piattaforma di trading: quattro numeri chiave (valore, guadagno,
-  oggi, netto se vendessi tutto), la riga "Mercato oggi" (e "Nuove quotazioni" la settimana di una quotazione), grafico a candele di un mio titolo, tabella delle posizioni (prezzo, variazione,
+  oggi, netto se vendessi tutto), la riga "Mercato oggi" (e "Nuove quotazioni" la settimana di una quotazione,
+  "Dividendo in arrivo" quando un mio titolo stacca il dividendo entro 14 giorni), grafico a candele di un mio titolo, tabella delle posizioni (prezzo, variazione,
   RSI, mini-grafico del mese, avanzamento verso il mio target, rischi), le 5 occasioni, i campanelli d'allarme,
   la composizione del portafoglio, le prossime trimestrali, lo stato delle tesi e **Copia per l'analisi**.
 - **Portafoglio**: totale, grafico, schede dei titoli, backup (com'era prima).
@@ -153,6 +154,21 @@ che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a 
     (verde in su, rossa in giù, sotto il numero di anni in salita); toccando un mese compaiono i suoi numeri, e
     "Vedi tutti i numeri" apre la tabella. C'è sempre la nota **"statistica del passato, non una previsione"**,
     e compare **solo nella pagina del titolo** (non nelle pagine generali né in "Copia per l'analisi").
+- **Dividendi e split**: arrivano da Yahoo nella stessa richiesta dei prezzi (`events=div|split`, nessuna richiesta in più):
+  dividendi degli ultimi 5 anni, split degli ultimi 10 (quelli più vecchi di 5 anni arrivano con la richiesta mensile
+  della stagionalità). La pagina dice quante volte l'anno paga (dalla distanza tipica tra un dividendo e l'altro),
+  quanto in un anno e il rendimento al prezzo di oggi, e mostra gli ultimi pagamenti.
+  - Il **prossimo dividendo è una stima**: nessuna fonte gratuita dà la data già annunciata. Ogni dividendo degli
+    ultimi 13 mesi "si ripete" un anno dopo nello stesso giorno; si scartano le ripetizioni già avvenute e si prende la
+    prima da venire. Importo: l'ultimo pagato per chi paga ogni 3 mesi o più spesso, quello dello stesso periodo
+    dell'anno prima per chi paga una o due volte l'anno. Una data stimata passata da meno di 10 giorni resta
+    (l'annuncio può slittare); se l'ultimo dividendo ha più di 400 giorni non si stima niente.
+  - Per i miei titoli, **incasso netto** = quote di oggi × importo × (1 − 26%), calcolato nel browser (le quote non
+    escono dal dispositivo). Sui dividendi esteri può esserci anche una ritenuta del paese dell'azienda: la pagina lo ricorda.
+  - Se c'è stato uno **split dopo il mio primo acquisto**, la pagina avvisa di controllare le quote degli acquisti
+    (i prezzi di Yahoo sono già "dopo lo split").
+  - Nella pagina **Oggi** compare la riga **Dividendo in arrivo** (bordo verde) quando un mio titolo stacca entro
+    14 giorni, con il netto stimato.
 
 ### La scheda tesi e "Se vendo oggi"
 
@@ -407,7 +423,7 @@ direttamente al riquadro nella pagina Mercato.
 
 | Dato | Fonte | Note |
 |---|---|---|
-| Prezzi, storico, analisi tecnica | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
+| Prezzi, storico, analisi tecnica, dividendi e split | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |

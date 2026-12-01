@@ -4,6 +4,8 @@ statistiche.py = lo STATISTICO: guarda la storia dei prezzi e la riassume in poc
   - volatilità: quanto si muove di solito il prezzo in un anno, rispetto al FTSE All-World
     (l'insieme delle Borse mondiali, rappresentato dall'ETF Vanguard FTSE All-World, VWCE), e il beta
   - stagionalità: come è andato in media ogni mese dell'anno negli ultimi 10 anni
+  - dividendi e split: lo storico (da Yahoo) e una STIMA del prossimo dividendo, ricavata dalla storia
+    (nessuna fonte gratuita dà la data già annunciata)
 
 Sono statistiche del PASSATO: descrivono com'è andata, non dicono come andrà.
 Questo file fa solo calcoli sui prezzi già scaricati: per questo si può provare con dati finti.
@@ -20,6 +22,8 @@ SETTIMANE_BETA = 104              # il beta si calcola su 2 anni di variazioni s
 SETTIMANE_MINIME = 40
 ANNI_STAGIONALITA = 10            # quanti anni guarda la stagionalità
 ANNI_MINIMI_MESE = 5              # con meno anni di così un mese non si mostra (troppo pochi per dire qualcosa)
+GIORNI_DIVIDENDO_ATTIVO = 400     # se l'ultimo dividendo è più vecchio di così, l'azienda non lo paga più (o l'ha sospeso)
+GIORNI_RITARDO = 10               # una data stimata passata da meno di così resta "prevista" (l'annuncio può slittare)
 
 
 def tondo(valore, cifre=4):
@@ -149,3 +153,99 @@ def stagionalita(mesi, oggi, anni=ANNI_STAGIONALITA):
     if sum(1 for r in risultato if r["media"] is not None) < 6 or not usati:
         return None
     return {"mesi": risultato, "da": usati[0], "a": usati[-1], "calcolata": corrente}
+
+
+# ---------- Dividendi e split ----------
+
+def giorno_evento(istante, fuso_secondi):
+    """Il giorno di un evento di Yahoo nell'ora della sua Borsa (come fa l'analista tecnico per i prezzi)."""
+    return (datetime.fromtimestamp(istante, timezone.utc) + timedelta(seconds=fuso_secondi)).strftime("%Y-%m-%d")
+
+
+def eventi(grafico):
+    """Dividendi e split dalla risposta di Yahoo (chiesti con "events=div|split").
+    Il giorno del dividendo è quello dello "stacco" (ex-date): chi ha l'azione la sera prima lo riceve."""
+    fuso = (grafico.get("meta") or {}).get("gmtoffset") or 0
+    grezzi = grafico.get("events") or {}
+    dividendi = {}
+    for voce in (grezzi.get("dividends") or {}).values():
+        importo = voce.get("amount")
+        if isinstance(voce.get("date"), (int, float)) and isinstance(importo, (int, float)) and importo > 0:
+            dividendi[giorno_evento(voce["date"], fuso)] = round(importo, 4)
+    split = {}
+    for voce in (grezzi.get("splits") or {}).values():
+        sopra, sotto = voce.get("numerator"), voce.get("denominator")
+        if isinstance(voce.get("date"), (int, float)) and sopra and sotto:
+            split[giorno_evento(voce["date"], fuso)] = {"da": sotto, "a": sopra}
+    return ([{"data": g, "importo": dividendi[g]} for g in sorted(dividendi)],
+            [{"data": g, **split[g]} for g in sorted(split)])
+
+
+def unisci_split(*elenchi):
+    """Mette insieme gli split di più risposte (5 anni giornalieri, 10 anni mensili), senza doppioni."""
+    per_giorno = {}
+    for elenco in elenchi:
+        for voce in elenco or []:
+            per_giorno[voce["data"]] = voce
+    return [per_giorno[g] for g in sorted(per_giorno)]
+
+
+def tra_un_anno(giorno):
+    data = datetime.strptime(giorno, "%Y-%m-%d")
+    try:
+        return data.replace(year=data.year + 1)
+    except ValueError:                     # 29 febbraio
+        return data.replace(year=data.year + 1, day=28)
+
+
+def dividendi(storia, oggi, valuta="", prezzo=None):
+    """Il riassunto dei dividendi: quanti all'anno, quanto negli ultimi 12 mesi, rendimento e il PROSSIMO stimato.
+
+    Come stimiamo il prossimo: ogni dividendo degli ultimi 13 mesi "si ripete" un anno dopo, nello stesso
+    giorno (le aziende tendono a pagare negli stessi mesi). Scartiamo le ripetizioni già avvenute (c'è già
+    un dividendo vicino a quella data) e prendiamo la prima ancora da venire. L'importo: per chi paga ogni
+    3 mesi (o più spesso) l'ultimo pagato; per chi paga una o due volte l'anno quello dello stesso periodo
+    dell'anno prima (spesso l'acconto e il saldo sono diversi). È una STIMA: la data vera la annuncia l'azienda."""
+    giorno_oggi = datetime.strptime(oggi, "%Y-%m-%d")
+    storia = sorted(storia or [], key=lambda d: d["data"])
+    leggi = lambda d: datetime.strptime(d["data"], "%Y-%m-%d")
+    # Quanti dividendi all'anno: guardiamo la distanza tipica (la mediana) tra un dividendo e l'altro negli
+    # ultimi 2 anni: circa 91 giorni = 4 all'anno, 182 = 2, 365 = 1. Contare quelli degli ultimi 12 mesi
+    # sbaglierebbe facilmente: le date si spostano di qualche giorno e uno può cadere appena fuori.
+    attivi = any(leggi(d) > giorno_oggi - timedelta(days=GIORNI_DIVIDENDO_ATTIVO) for d in storia)
+    ultimi = [d for d in storia if leggi(d) > giorno_oggi - timedelta(days=730)]
+    distanze = [(leggi(b) - leggi(a)).days for a, b in zip(ultimi, ultimi[1:])]
+    if not attivi:
+        frequenza = 0
+    elif not distanze:
+        frequenza = 1
+    else:
+        frequenza = min((1, 2, 3, 4, 6, 12), key=lambda f: abs(365 / f - mediana(distanze)))
+    # "Dividendo annuo": la somma degli ultimi pagamenti di un anno tipo (es. gli ultimi 4 per chi paga ogni 3 mesi)
+    somma = sum(d["importo"] for d in storia[-frequenza:]) if frequenza else 0
+    risultato = {
+        "valuta": valuta,
+        "storia": storia[-20:],
+        "frequenza": frequenza,                 # quanti dividendi all'anno
+        "ultimi12": round(somma, 4) if frequenza else None,     # gli ultimi pagamenti di un anno tipo
+        "rendimento": round(somma / prezzo, 4) if frequenza and prezzo else None,   # dividendi di un anno ÷ prezzo di oggi
+        "prossimo": None,
+    }
+    recenti = [d for d in storia if leggi(d) > giorno_oggi - timedelta(days=GIORNI_DIVIDENDO_ATTIVO)]
+    if not recenti:
+        return risultato
+    distanza = timedelta(days=365 / max(frequenza, 1) / 2)     # metà dell'intervallo tra due dividendi
+    candidati = []
+    for d in recenti:
+        data = tra_un_anno(d["data"])
+        if data < giorno_oggi - timedelta(days=GIORNI_RITARDO):
+            continue
+        gia_pagato = any(abs(datetime.strptime(a["data"], "%Y-%m-%d") - data) < distanza for a in storia if a["data"] > d["data"])
+        if not gia_pagato:
+            candidati.append((data, d))
+    if candidati:
+        data, simile = min(candidati, key=lambda c: c[0])
+        importo = storia[-1]["importo"] if frequenza >= 4 else simile["importo"]
+        risultato["prossimo"] = {"data": data.strftime("%Y-%m-%d"), "importo": importo, "stima": True,
+                                 "come": f"un anno dopo quello del {simile['data']}"}
+    return risultato

@@ -12,7 +12,8 @@ Cosa fa, passo per passo:
   3. per ogni titolo scarica cinque anni di prezzi: gli ultimi due li passa all'analista tecnico,
      tutti finiscono nel file del grafico del titolo (data/grafici/<sigla>.json)
      Lo statistico confronta quanto si muove ogni titolo con il FTSE All-World (volatilità)
-     e, una volta al mese, calcola la stagionalità su 10 anni di prezzi mensili
+     e, una volta al mese, calcola la stagionalità su 10 anni di prezzi mensili;
+     dividendi e split arrivano insieme ai prezzi
   4. il cacciatore controlla i suoi criteri e prepara la classifica delle occasioni;
      per i titoli in classifica scarica anche le notizie
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
@@ -290,6 +291,8 @@ def aggiorna_stagionalita(yahoo, schede, oggi, errori):
             continue
         try:
             grafico = yahoo.grafico(ticker, "10y", "1mo")
+            # Gli split di 10 anni (quelli giornalieri arrivano solo fino a 5 anni fa)
+            scheda["split"] = statistiche.unisci_split(scheda.get("split"), statistiche.eventi(grafico)[1])
             risultato = statistiche.stagionalita(statistiche.chiusure_mensili(grafico), oggi)
             if risultato:
                 scheda["stagionalita"] = risultato
@@ -353,6 +356,10 @@ def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
             raise ValueError("storia dei prezzi troppo breve")
         scheda["tecnica"] = nuova
         linee["candele"] = tecnico.candele(grafico, linee["giorni"])     # per il grafico a candele
+        # Lo statistico: dividendi e split arrivano nella stessa risposta dei prezzi (5 anni)
+        storia_dividendi, split = statistiche.eventi(grafico)
+        scheda["dividendi"] = statistiche.dividendi(storia_dividendi, oggi, nuova["valuta"], nuova["prezzo"])
+        scheda["split"] = statistiche.unisci_split(scheda.get("split"), split)
         serie[ticker] = linee
         print(f"OK   tecnica {ticker}: RSI {nuova['rsi']}, {nuova['dalMassimo'] * 100:.0f}% dal massimo")
     except Exception as errore:

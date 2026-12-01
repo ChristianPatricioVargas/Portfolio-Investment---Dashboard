@@ -1575,3 +1575,8 @@ a.link { text-decoration: none; font-size: 12px; }
 .anni-mese { font-size: 10px; font-variant-numeric: tabular-nums; }
 .lettura-stagionalita { margin: 8px 0 2px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.4em; }
 #blocco-stagionalita h3:first-child { margin-top: 16px; }
+
+/* ---------- Dividendi e split (agenti/statistiche.js) ---------- */
+#corpo-dividendi .numeri-agente { margin-bottom: 8px; }
+.avviso-split { margin-top: 10px; padding: 6px 10px; border-left: 3px solid var(--ambra); background: var(--ambra-sfondo); border-radius: 4px; color: var(--testo); }
+.riga-dividendi { border-left-color: var(--verde); }

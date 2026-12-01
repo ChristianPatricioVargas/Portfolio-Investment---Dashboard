@@ -342,6 +342,8 @@ function disegnaOggi() {
   if (serieTecniche === null) caricaSerie().then(disegnaRigaMercato);
   // e, se ce ne sono, le nuove quotazioni in Borsa di questa settimana (agenti/mercato.js)
   disegnaAvvisoQuotazioni();
+  // e i dividendi dei tuoi titoli in arrivo entro 14 giorni (agenti/statistiche.js)
+  disegnaAvvisoDividendi();
 
   // ---- 3. Il grafico ----
   disegnaGraficoOggi();

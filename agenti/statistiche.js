@@ -130,3 +130,133 @@ function disegnaStagionalita(scheda) {
       crea("td", "destra numero", m.salito === null ? "–" : `${m.salito} su ${m.anni}`));
   }
 }
+
+// ---------- Dividendi e split ----------
+// Lo storico arriva da Yahoo; il PROSSIMO dividendo è una stima ricavata dalla storia (nessuna fonte gratuita
+// dà la data già annunciata). L'incasso netto lo calcoliamo qui, nel browser, perché usa le TUE quote:
+// le quote non escono mai dal dispositivo.
+
+const TASSA_DIVIDENDI = 0.26;            // in Italia: 26% sui dividendi
+const GIORNI_AVVISO_DIVIDENDO = 14;      // la pagina Oggi avvisa quando lo stacco stimato è entro 14 giorni
+const NOMI_FREQUENZA = { 1: "una volta all'anno", 2: "due volte all'anno", 3: "tre volte all'anno", 4: "ogni tre mesi", 6: "ogni due mesi", 12: "ogni mese" };
+
+// Il prossimo dividendo di un titolo che possiedi: lordo e netto con le quote di oggi
+function incassoDividendo(ticker) {
+  const d = ((analisi.titoli[ticker] || {}).dividendi || {});
+  const posizione = posizioni.find((p) => p.ticker === ticker);
+  if (!d.prossimo || !posizione) return null;
+  const quoteOggi = totali(posizione).quote;
+  if (!(quoteOggi > 0)) return null;
+  const lordo = quoteOggi * d.prossimo.importo;
+  return { quote: quoteOggi, lordo, netto: lordo * (1 - TASSA_DIVIDENDI), valuta: d.valuta };
+}
+
+// Gli split dopo il tuo primo acquisto: le quote che hai scritto potrebbero essere quelle di prima dello split
+function splitDopoAcquisto(ticker) {
+  const posizione = posizioni.find((p) => p.ticker === ticker);
+  const primo = posizione ? posizione.acquisti.map((a) => a.data).filter(Boolean).sort()[0] : null;
+  return primo ? (((analisi.titoli[ticker] || {}).split) || []).filter((s) => s.data > primo) : [];
+}
+
+function testoSplit(s) {
+  const a = numeroIt(s.a, Number.isInteger(s.a) ? 0 : 2), da = numeroIt(s.da, Number.isInteger(s.da) ? 0 : 2);
+  return s.a > s.da ? `${a} per ${da}: ogni ${da === "1" ? "azione è diventata" : da + " azioni sono diventate"} ${a}`
+    : `raggruppamento ${a} per ${da}: ogni ${da} azioni ne è rimasta ${a}`;
+}
+
+function disegnaDividendi() {
+  const scheda = analisi.titoli[tickerAperto] || {};
+  const d = scheda.dividendi;
+  $("sezione-dividendi").hidden = !d;
+  if (!d) return;
+  const valuta = d.valuta;
+  const corpo = $("corpo-dividendi");
+  corpo.innerHTML = "";
+
+  // La frase principale
+  if (d.frequenza) {
+    corpo.append(crea("p", "frase-agente", `Paga un dividendo ${NOMI_FREQUENZA[d.frequenza] || d.frequenza + " volte all'anno"}: ` +
+      `in un anno ${prezzoIn(d.ultimi12, valuta)} per azione` + (d.rendimento ? ` (rendimento: ${percUno(d.rendimento)} del prezzo di oggi).` : ".")));
+  } else if (scheda.tipo === "ETF") {
+    corpo.append(crea("p", "frase-agente", "Questo ETF non ha pagato dividendi negli ultimi 5 anni: è ad accumulazione, cioè li reinveste nel fondo."));
+  } else {
+    corpo.append(crea("p", "frase-agente", d.storia.length
+      ? `Nessun dividendo nell'ultimo anno (l'ultimo è del ${dataBreve(d.storia[d.storia.length - 1].data)}).`
+      : "Nessun dividendo negli ultimi 5 anni."));
+  }
+
+  // Il prossimo (stimato) e, se hai il titolo, quanto incasseresti
+  if (d.prossimo) {
+    const giorni = giorniA(d.prossimo.data);
+    const griglia = crea("dl", "numeri-agente");
+    aggiungiDato(griglia, "Prossimo stacco", (giorni < 0 ? "circa " : "circa il ") + dataBreve(d.prossimo.data), giorni >= 0 && giorni <= GIORNI_AVVISO_DIVIDENDO ? "attenzione" : "",
+      giorni < 0 ? "la data stimata è appena passata: forse l'annuncio è in ritardo" : giorni === 0 ? "oggi" : `tra ${giorni} giorni · stima`);
+    aggiungiDato(griglia, "Importo previsto", prezzoIn(d.prossimo.importo, valuta), "", "per azione, prima delle tasse · stima");
+    const incasso = incassoDividendo(tickerAperto);
+    if (incasso) {
+      aggiungiDato(griglia, "Con le tue quote", prezzoIn(incasso.netto, valuta), "positivo",
+        `netto: ${numeroIt(incasso.quote, incasso.quote % 1 ? 2 : 0)} quote × ${prezzoIn(d.prossimo.importo, valuta)} = ${prezzoIn(incasso.lordo, valuta)} lordi, meno il 26% di tasse`);
+    }
+    corpo.appendChild(griglia);
+    corpo.append(crea("p", "suggerimento", `Data e importo sono stimati dalla storia (${d.prossimo.come.replace(/(\d{4}-\d{2}-\d{2})/, (x) => dataBreve(x))}): ` +
+      "l'azienda annuncia quelli veri qualche settimana prima. Per ricevere il dividendo bisogna avere l'azione la sera prima dello stacco."));
+  }
+
+  // Gli ultimi dividendi pagati
+  if (d.storia.length) {
+    corpo.append(crea("h3", "", "Ultimi dividendi"));
+    const elenco = crea("div", "righe-brevi");
+    for (const x of d.storia.slice(-6).reverse()) {
+      const riga = crea("div");
+      riga.append(crea("span", "", dataBreve(x.data)), crea("span", "numero", prezzoIn(x.importo, valuta)));
+      elenco.appendChild(riga);
+    }
+    corpo.appendChild(elenco);
+  }
+
+  // Gli split degli ultimi 10 anni
+  corpo.append(crea("h3", "", "Split"));
+  const split = scheda.split || [];
+  if (split.length === 0) corpo.append(crea("p", "vuoto", "Nessuno split negli ultimi 10 anni."));
+  const elencoSplit = crea("div", "righe-brevi");
+  for (const s of split.slice().reverse()) {
+    const riga = crea("div");
+    riga.append(crea("span", "", dataBreve(s.data)), crea("span", "", testoSplit(s)));
+    elencoSplit.appendChild(riga);
+  }
+  if (split.length) corpo.appendChild(elencoSplit);
+  // Uno split dopo il tuo primo acquisto: le quote vanno ricontrollate (i prezzi di Yahoo sono già "dopo lo split")
+  const dopo = splitDopoAcquisto(tickerAperto);
+  if (dopo.length) {
+    corpo.append(crea("p", "suggerimento avviso-split",
+      `⚠ C'è stato uno split il ${dataBreve(dopo[dopo.length - 1].data)}, dopo il tuo primo acquisto: controlla che le quote dei tuoi acquisti ` +
+      "siano quelle di oggi (dopo lo split), altrimenti valore e guadagno risultano sbagliati."));
+  }
+
+  $("fonte-dividendi").textContent = "Fonte: Yahoo Finance (dividendi degli ultimi 5 anni, split degli ultimi 10)" +
+    (valuta && valuta !== "EUR" ? ` · importi in ${valuta}` : "") + ".";
+}
+
+// ---------- L'avviso nella pagina Oggi ----------
+// Una riga (come quella delle nuove quotazioni) quando un tuo titolo stacca il dividendo entro 14 giorni.
+function disegnaAvvisoDividendi() {
+  const vicini = posizioni
+    .map((p) => ({ ticker: p.ticker, d: ((analisi.titoli[p.ticker] || {}).dividendi || {}).prossimo }))
+    .filter((x) => x.d && giorniA(x.d.data) >= 0 && giorniA(x.d.data) <= GIORNI_AVVISO_DIVIDENDO)
+    .sort((a, b) => a.d.data.localeCompare(b.d.data));
+  const voci = $("voci-dividendi");
+  voci.innerHTML = "";
+  for (const { ticker, d } of vicini) {
+    const incasso = incassoDividendo(ticker);
+    const giorni = giorniA(d.data);
+    const voce = crea("span", "voce-mercato");
+    voce.append(crea("b", "", nomeCorto(ticker)),
+      crea("span", "tenue", `circa ${dataBreve(d.data).replace(/ \d{4}$/, "")} (${giorni === 0 ? "oggi" : giorni === 1 ? "domani" : "tra " + giorni + " giorni"})` +
+        (incasso ? ` · netto stimato ${prezzoIn(incasso.netto, incasso.valuta)}` : "")));
+    voce.onclick = (evento) => { evento.preventDefault(); vaiAlTitolo(ticker); };
+    voci.appendChild(voce);
+  }
+  $("oggi-dividendi").hidden = vicini.length === 0;
+  // La riga porta alla pagina del primo titolo dell'elenco
+  if (vicini.length) $("oggi-dividendi").href = "#titolo=" + encodeURIComponent(vicini[0].ticker);
+}

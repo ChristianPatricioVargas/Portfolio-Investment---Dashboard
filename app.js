@@ -483,6 +483,7 @@ function disegnaTitolo() {
   disegnaComeSiMuove();
   disegnaFondamentali();
   disegnaConcorrenti();
+  disegnaDividendi();
   disegnaCacciatore();
   disegnaAvvocato();
   disegnaTesi();

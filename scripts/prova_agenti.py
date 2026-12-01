@@ -692,6 +692,45 @@ def prova_stagionalita():
     assert statistiche.stagionalita(recenti, "2026-12-01") is None
 
 
+
+def prova_dividendi():
+    from datetime import datetime, timezone
+    momento = lambda giorno: int(datetime.strptime(giorno, "%Y-%m-%d").replace(hour=7, tzinfo=timezone.utc).timestamp())
+    # Gli eventi come li manda Yahoo: alle 7 UTC, cioè alle 8 a Francoforte (gmtoffset 3600)
+    grafico = {"meta": {"gmtoffset": 3600}, "events": {
+        "dividends": {"1": {"amount": 2.2, "date": momento("2024-05-16")}, "2": {"amount": 2.35, "date": momento("2025-05-14")},
+                      "3": {"amount": 2.5, "date": momento("2026-05-06")}, "4": {"amount": 0, "date": momento("2026-06-01")}},
+        "splits": {"1": {"date": momento("2024-06-10"), "numerator": 10.0, "denominator": 1.0, "splitRatio": "10:1"}}}}
+    storia, split = statistiche.eventi(grafico)
+    assert storia == [{"data": "2024-05-16", "importo": 2.2}, {"data": "2025-05-14", "importo": 2.35}, {"data": "2026-05-06", "importo": 2.5}]
+    assert split == [{"data": "2024-06-10", "da": 1.0, "a": 10.0}]
+    assert statistiche.unisci_split(split, [{"data": "2019-01-02", "da": 1, "a": 2}], split)[0]["data"] == "2019-01-02"
+    # Una volta all'anno: il prossimo è stimato un anno dopo l'ultimo, con lo stesso importo
+    d = statistiche.dividendi(storia, "2026-12-01", "EUR", 189.0)
+    assert d["frequenza"] == 1 and d["ultimi12"] == 2.5 and uguale(d["rendimento"], 2.5 / 189, 1e-4)
+    assert d["prossimo"]["data"] == "2027-05-06" and d["prossimo"]["importo"] == 2.5 and d["prossimo"]["stima"] is True
+    # Ogni 3 mesi: il prossimo è quello di febbraio, con l'ultimo importo (non quello di un anno fa)
+    trimestrali = [{"data": g, "importo": v} for g, v in [("2025-11-12", 0.25), ("2026-02-11", 0.26), ("2026-05-12", 0.26),
+                                                          ("2026-08-11", 0.26), ("2026-11-10", 0.27)]]
+    d = statistiche.dividendi(trimestrali, "2026-12-01")
+    assert d["frequenza"] == 4 and d["prossimo"]["data"] == "2027-02-11" and d["prossimo"]["importo"] == 0.27
+    assert uguale(d["ultimi12"], 0.26 + 0.26 + 0.26 + 0.27)
+    # Un dividendo appena oltre i 12 mesi non fa sembrare 3 i dividendi di chi ne paga 4
+    a_cavallo = [{"data": g, "importo": 0.5} for g in ("2024-12-02", "2025-03-14", "2025-06-13", "2025-09-15", "2025-11-30",
+                                                       "2026-03-13", "2026-06-12", "2026-09-15")]
+    assert statistiche.dividendi(a_cavallo, "2026-12-01")["frequenza"] == 4
+    # Acconto e saldo diversi (due volte l'anno): il prossimo prende l'importo dello stesso periodo dell'anno prima
+    semestrali = [{"data": "2025-12-03", "importo": 1.0}, {"data": "2026-06-02", "importo": 3.0}]
+    d = statistiche.dividendi(semestrali, "2026-11-20")
+    assert d["prossimo"]["data"] == "2026-12-03" and d["prossimo"]["importo"] == 1.0
+    # Una data stimata appena passata (l'annuncio può slittare) resta prevista per qualche giorno
+    assert statistiche.dividendi(semestrali, "2026-12-08")["prossimo"]["data"] == "2026-12-03"
+    # Un'azienda che non paga più da oltre un anno, o un ETF ad accumulazione: nessuna stima
+    assert statistiche.dividendi([{"data": "2024-05-02", "importo": 1.0}], "2026-12-01")["prossimo"] is None
+    vuoto = statistiche.dividendi([], "2026-12-01")
+    assert vuoto["frequenza"] == 0 and vuoto["prossimo"] is None and vuoto["ultimi12"] is None
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -699,7 +738,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
-         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita]
+         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi]
 
 
 # ---------- Prova dal vivo (con internet) ----------

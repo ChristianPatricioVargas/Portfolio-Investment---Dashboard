@@ -103,6 +103,13 @@
       </a>
 
       <!-- L'avviso delle nuove quotazioni in Borsa di questa settimana (lo riempie agenti/mercato.js) -->
+      <!-- Un dividendo di un tuo titolo in arrivo entro 14 giorni (lo riempie agenti/statistiche.js) -->
+      <a class="riga-mercato riga-quotazioni riga-dividendi" id="oggi-dividendi" href="#portafoglio" hidden>
+        <span class="etichetta">Dividendo in arrivo</span>
+        <span class="voci-mercato" id="voci-dividendi"></span>
+        <span class="freccia-mercato" aria-hidden="true">›</span>
+      </a>
+
       <a class="riga-mercato riga-quotazioni" id="oggi-quotazioni" href="#mercato" hidden>
         <span class="etichetta">Nuove quotazioni</span>
         <span class="voci-mercato" id="voci-quotazioni"></span>
@@ -699,6 +706,15 @@
             <div class="scorri"><table class="tabella" id="tabella-concorrenti"></table></div>
             <p class="fonte-notizie" id="fonte-concorrenti"></p>
             <p class="avvertenza">Numeri di terzi, delle quotazioni americane: servono a confrontare, non sono consulenza finanziaria.</p>
+          </section>
+
+          <!-- Dividendi e split (lo riempie agenti/statistiche.js) -->
+          <section class="riquadro" id="sezione-dividendi" hidden>
+            <h2>Dividendi e split <span class="ruolo">cosa paga l'azienda</span></h2>
+            <div id="corpo-dividendi"></div>
+            <p class="fonte-notizie" id="fonte-dividendi"></p>
+            <p class="avvertenza">Stima con il 26% di tasse italiane. Sui dividendi di aziende estere può esserci anche una ritenuta del loro paese
+              (in parte recuperabile): l'incasso vero può essere più basso. Non è consulenza fiscale né finanziaria.</p>
           </section>
 
           <!-- Il cacciatore: i quattro criteri delle occasioni, uno per uno (lo riempie agenti/cacciatore.js) -->
