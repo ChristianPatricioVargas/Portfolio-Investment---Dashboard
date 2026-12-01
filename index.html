@@ -373,11 +373,25 @@
           <h2>Mappa del mercato</h2>
           <p class="riassunto-mappa" id="riassunto-mappa"></p>
         </div>
+        <!-- Ogni gruppo di pulsanti ha il suo nome e un tasto "i" che ne spiega le scelte (agenti/mercato.js) -->
         <div class="comandi-mappa">
-          <div class="selettore" id="indice-mappa" role="group" aria-label="Indice"></div>
-          <div class="selettore" id="periodo-mappa" role="group" aria-label="Periodo"></div>
-          <div class="selettore" id="grandezza-mappa" role="group" aria-label="Grandezza dei riquadri"></div>
+          <div class="gruppo-comando">
+            <span class="nome-comando">Indice</span>
+            <div class="selettore" id="indice-mappa" role="group" aria-label="Indice"></div>
+            <button type="button" class="tasto-info" data-spiega="indice" aria-label="Cosa vuol dire Indice?" title="Tocca per la spiegazione" aria-controls="spiega-mappa">i</button>
+          </div>
+          <div class="gruppo-comando">
+            <span class="nome-comando">Periodo</span>
+            <div class="selettore" id="periodo-mappa" role="group" aria-label="Periodo"></div>
+            <button type="button" class="tasto-info" data-spiega="periodo" aria-label="Cosa vuol dire Periodo?" title="Tocca per la spiegazione" aria-controls="spiega-mappa">i</button>
+          </div>
+          <div class="gruppo-comando">
+            <span class="nome-comando">Grandezza</span>
+            <div class="selettore" id="grandezza-mappa" role="group" aria-label="Grandezza dei riquadri"></div>
+            <button type="button" class="tasto-info" data-spiega="grandezza" aria-label="Cosa vuol dire Grandezza?" title="Tocca per la spiegazione" aria-controls="spiega-mappa">i</button>
+          </div>
         </div>
+        <div class="spiega-mappa" id="spiega-mappa" hidden></div>
         <div class="percorso-mappa" id="percorso-mappa" hidden>
           <button type="button" class="link" id="esci-settore">‹ Tutti i settori</button>
           <span id="nome-settore"></span>

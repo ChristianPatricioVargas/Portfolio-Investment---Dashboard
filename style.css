@@ -1346,6 +1346,24 @@ a.link { text-decoration: none; font-size: 12px; }
 .comandi-mappa .selettore { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .comandi-mappa .selettore::-webkit-scrollbar { display: none; }
 .comandi-mappa .selettore button { white-space: nowrap; }
+/* Ogni gruppo: il nome piccolo, i pulsanti e il tasto "i" sulla stessa riga */
+.gruppo-comando { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.gruppo-comando .selettore { min-width: 0; }
+.nome-comando { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--testo-tenue); white-space: nowrap; }
+/* Il tasto "i": un cerchietto, abbastanza grande da toccarlo con il dito */
+.tasto-info {
+  flex: none; width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--bordo); background: var(--carta); color: var(--accento);
+  font: italic 600 13px/1 Georgia, serif; cursor: pointer;
+}
+.tasto-info.attivo { background: var(--accento-forte); border-color: var(--accento-forte); color: #fff; }
+/* Il riquadro con le spiegazioni, sotto i pulsanti */
+.spiega-mappa { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--bordo); border-left: 3px solid var(--accento); border-radius: 6px; background: var(--carta-2); font-size: 13px; color: var(--testo-tenue); }
+.spiega-mappa p { margin: 4px 0; }
+.spiega-mappa b { color: var(--testo); font-weight: 600; }
+.spiega-mappa .titolo-spiega { margin-top: 0; font-weight: 600; color: var(--testo); }
+.spiega-mappa .scelta-attiva { color: var(--testo); }
+.spiega-mappa .scelta-attiva b { color: var(--accento); }
 .percorso-mappa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; font-size: 13px; }
 .percorso-mappa .link { font-size: 13px; padding: 4px 0; }
 #nome-settore { color: var(--testo-tenue); }
