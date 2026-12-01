@@ -659,3 +659,8 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
+19. ✅ Pagina del titolo e notizie: profilo dell'azienda (Wikipedia e Finnhub), confronto con i concorrenti, volatilità
+    rispetto al FTSE All-World, stagionalità degli ultimi 10 anni, dividendi e split con l'avviso in Oggi, glossario con la "i"
+    in tutta la dashboard, riassunto delle notizie in una riga con l'AI gratuita di Groq e interruttore "Solo importanti"
+20. ⏳ Da dove guadagna un'azienda (ricavi per attività e per paese): oggi solo con fonti a pagamento, da rivedere
+    se ne compare una gratuita
