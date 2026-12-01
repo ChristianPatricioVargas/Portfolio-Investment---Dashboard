@@ -1542,3 +1542,13 @@ a.link { text-decoration: none; font-size: 12px; }
 /* Sul telefono le intestazioni vanno a capo, così le quattro colonne stanno nel riquadro */
 #tabella-concorrenti th { white-space: normal; vertical-align: bottom; }
 #tabella-concorrenti .nome-cella { min-width: 90px; }
+
+/* ---------- Lo statistico: volatilità (agenti/statistiche.js) ---------- */
+.barre-volatilita { display: grid; gap: 6px; margin: 0 0 12px; }
+.riga-barra { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.nome-barra { color: var(--testo-tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.traccia { height: 10px; border-radius: 3px; background: var(--carta-2); overflow: hidden; }
+.barra { display: block; height: 100%; border-radius: 3px; }
+.barra-titolo { background: var(--accento); }
+.barra-indice { background: var(--linea-investito); }
+.valore-barra { font-weight: 600; min-width: 44px; text-align: right; }

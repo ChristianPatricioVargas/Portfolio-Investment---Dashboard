@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -639,6 +639,31 @@ def prova_concorrenti():
     assert finto.chiesti == ["BBB", "CCC", "DDD"]
 
 
+# ---------- Lo statistico ----------
+
+def prova_volatilita():
+    import random
+    caso = random.Random(7)
+    giorni = [f"{2024 + i // 336}-{1 + i // 28 % 12:02d}-{1 + i % 28:02d}" for i in range(600)]
+    # L'indice si muove a caso; il titolo fa esattamente il doppio di ogni movimento dell'indice
+    indice, titolo = [100.0], [50.0]
+    for _ in giorni[1:]:
+        r = caso.gauss(0, 0.01)
+        indice.append(indice[-1] * (1 + r))
+        titolo.append(titolo[-1] * (1 + 2 * r))
+    v = statistiche.volatilita(giorni, titolo, giorni, indice)
+    assert v["rapporto"] == 2.0 and v["beta"] == 2.0 and v["sedute"] == statistiche.SEDUTE_ANNO
+    assert uguale(v["titolo"], 2 * v["indice"], 1e-3) and 0.10 < v["indice"] < 0.22   # circa 1% al giorno = 16% all'anno
+    assert v["a"] == giorni[-1] and v["nomeIndice"] == "FTSE All-World"
+    # Festività diverse: i giorni che mancano a uno dei due vengono saltati, senza errori
+    v2 = statistiche.volatilita(giorni[::2], titolo[::2], giorni, indice)
+    assert v2["sedute"] == statistiche.SEDUTE_ANNO and v2["rapporto"] > 1.5
+    # Il beta settimanale: con meno di 40 settimane non c'è
+    assert statistiche.volatilita(giorni[-150:], titolo[-150:], giorni, indice)["beta"] is None
+    # Troppi pochi giorni: niente numero
+    assert statistiche.volatilita(giorni[:50], titolo[:50], giorni, indice) is None
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -646,7 +671,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
-         prova_profilo, prova_concorrenti]
+         prova_profilo, prova_concorrenti, prova_volatilita]
 
 
 # ---------- Prova dal vivo (con internet) ----------

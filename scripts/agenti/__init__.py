@@ -8,6 +8,7 @@ La "squadra di agenti" della dashboard. Ogni file è un agente con un compito so
   avvocato.py      l'avvocato del diavolo: i campanelli d'allarme (i rischi)
   avvocato_ai.py   la versione con AI dell'avvocato (spenta finché non crei il segreto)
   profilo.py       il biografo: chi è l'azienda e i suoi concorrenti
+  statistiche.py   lo statistico: volatilità rispetto al FTSE All-World
 
 Il "direttore" che li fa lavorare in ordine è scripts/aggiorna_analisi.py.
 Nessun agente conosce i tuoi dati personali: lavorano solo su dati pubblici.

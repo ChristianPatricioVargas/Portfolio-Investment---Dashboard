@@ -11,6 +11,7 @@ Cosa fa, passo per passo:
      (serve il segreto FINNHUB_API_KEY; senza, i fondamentali restano vuoti)
   3. per ogni titolo scarica cinque anni di prezzi: gli ultimi due li passa all'analista tecnico,
      tutti finiscono nel file del grafico del titolo (data/grafici/<sigla>.json)
+     Lo statistico confronta quanto si muove ogni titolo con il FTSE All-World (volatilità)
   4. il cacciatore controlla i suoi criteri e prepara la classifica delle occasioni;
      per i titoli in classifica scarica anche le notizie
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
@@ -38,7 +39,7 @@ from datetime import datetime, timedelta, timezone
 
 from aggiorna_mercato import INDIRIZZO_WIKIPEDIA, scarica_testo
 from aggiorna_prezzi import CARTELLA_DATI, FILE_NOTIZIE, FILE_TITOLI, leggi_json, notizie_di, scrivi_json
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, statistiche, tecnico
 from agenti.finnhub import Finnhub, FonteNonDisponibile, TitoloNonCoperto
 from agenti.yahoo import Yahoo
 
@@ -247,6 +248,38 @@ def cerca_concorrenti(finnhub, sigla, conosciute, oggi):
     return {"elenco": elenco, "fonte": "Finnhub", "aggiornato": oggi}
 
 
+def leggi_grafico(ticker):
+    """Giorni e chiusure dal file del grafico di un titolo (quello appena scritto), o None."""
+    try:
+        storia = json.loads((CARTELLA_GRAFICI / nome_file_grafico(ticker)).read_text(encoding="utf-8"))
+        return storia["giorni"], storia["chiusura"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def calcola_volatilita(yahoo, schede, errori):
+    """Lo statistico: la volatilità di ogni titolo nell'ultimo anno, confrontata con il FTSE All-World.
+    I prezzi ci sono già (i file dei grafici): serve al massimo una richiesta, per l'ETF del FTSE All-World
+    se non è tra i titoli seguiti."""
+    indice = leggi_grafico(statistiche.INDICE_MONDO)
+    if indice is None:
+        try:
+            indice = tecnico.chiusure(yahoo.grafico(statistiche.INDICE_MONDO, "2y"))
+        except Exception as errore:
+            errori.append(f"volatilità: prezzi del {statistiche.NOME_INDICE_MONDO} non disponibili ({errore})")
+            print(f"ERRORE volatilità: {errore} (tengo quella di prima)")
+            return
+    for ticker, scheda in schede.items():
+        prezzi = leggi_grafico(ticker)
+        if prezzi is None:
+            continue
+        risultato = statistiche.volatilita(*prezzi, *indice)
+        if risultato:
+            risultato["eIndice"] = ticker == statistiche.INDICE_MONDO   # l'ETF del FTSE All-World è il metro stesso
+            scheda["volatilita"] = risultato
+    print(f"STATISTICO: volatilità di {sum(1 for s in schede.values() if s.get('volatilita'))} titoli.")
+
+
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     """Fa lavorare gli agenti su un titolo: aggiorna la sua scheda e la sua serie per il grafico.
     Restituisce gli errori incontrati."""
@@ -340,6 +373,13 @@ def main():
         if industria:
             scheda["settore"] = mercato.settore_italiano(industria)
         schede[voce["ticker"]] = scheda
+
+    # --- Lo statistico: quanto si muove ogni titolo rispetto al FTSE All-World ---
+    try:
+        calcola_volatilita(yahoo, schede, errori)
+    except Exception as errore:
+        errori.append(f"volatilità: {errore}")
+        print(f"ERRORE volatilità: {errore}")
 
     # --- Cacciatore: controlla i criteri su ogni azione con dati recenti ---
     for scheda in schede.values():

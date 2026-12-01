@@ -654,6 +654,13 @@
               Non è consulenza finanziaria. La decisione è tua.</p>
           </section>
 
+          <!-- Lo statistico: come si è mosso il prezzo in passato (lo riempie agenti/statistiche.js) -->
+          <section class="riquadro" id="sezione-statistiche" hidden>
+            <h2>Come si muove <span class="ruolo">statistiche del passato</span></h2>
+            <div id="blocco-volatilita"></div>
+            <p class="avvertenza">Statistiche del passato, non una previsione. Non è consulenza finanziaria.</p>
+          </section>
+
           <!-- L'analista fondamentale: i conti dell'azienda (lo riempie agenti/fondamentale.js) -->
           <section class="riquadro" id="sezione-fondamentali">
             <h2>Analista fondamentale <span class="ruolo">i conti dell'azienda</span></h2>
@@ -886,6 +893,7 @@
   <!-- Gli "agenti": ogni file aggiunge alla pagina le funzioni di un agente -->
   <script src="agenti/fondamentale.js"></script>
   <script src="agenti/profilo.js"></script>
+  <script src="agenti/statistiche.js"></script>
   <script src="agenti/tecnico.js"></script>
   <script src="agenti/grafico.js"></script>
   <script src="agenti/cacciatore.js"></script>

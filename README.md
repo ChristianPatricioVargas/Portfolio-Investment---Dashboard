@@ -23,6 +23,7 @@ e un file JavaScript che li mostra nella pagina.
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
 | 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
+| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -84,8 +85,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   e le nuove quotazioni (dettagli più sotto, in "La pagina Mercato"). La riga "Mercato oggi" della pagina Oggi porta qui.
 - **Disciplina**: punteggio di disciplina, cose da fare, revisione mensile guidata, diario delle operazioni,
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
-- **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, analista fondamentale,
-  criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
+- **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
+  analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
 
 ### Il grafico del prezzo
@@ -136,6 +137,15 @@ che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a 
   (`/stock/metric`), ricordata per tutto il giro. Si rinnovano insieme al profilo, una volta a settimana.
   I nomi arrivano dalla watchlist o dalla mappa del mercato; se mancano si vede la sigla. Toccando un concorrente
   che ha una sua pagina, la si apre.
+- **Come si muove** (lo statistico, `scripts/agenti/statistiche.py`), calcolato a ogni giro degli agenti sui prezzi
+  che abbiamo già (i file dei grafici), senza richieste in più:
+  - **volatilità in un anno** = deviazione standard delle variazioni giornaliere degli ultimi 252 giorni di Borsa × √252,
+    per il titolo e per il **FTSE All-World** (rappresentato dall'ETF Vanguard VWCE) negli stessi giorni; la frase dice
+    quante volte il titolo si è mosso più (o meno) dell'indice, e due barre lo mostrano;
+  - **beta** = di quanto si è mosso in media il titolo quando l'indice si è mosso dell'1%, calcolato su 2 anni di
+    variazioni **settimanali** (5 giorni di Borsa): le Borse americane chiudono 6 ore dopo Xetra, e con le variazioni
+    giornaliere il beta delle azioni americane verrebbe troppo basso.
+  Si usano solo i giorni in cui hanno lavorato entrambe le Borse. Servono almeno 120 giorni (e 40 settimane per il beta).
 
 ### La scheda tesi e "Se vendo oggi"
 

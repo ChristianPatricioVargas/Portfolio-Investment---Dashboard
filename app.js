@@ -480,6 +480,7 @@ function disegnaTitolo() {
   disegnaSeVendo();
   disegnaProfilo();
   disegnaTecnico();
+  disegnaComeSiMuove();
   disegnaFondamentali();
   disegnaConcorrenti();
   disegnaCacciatore();
