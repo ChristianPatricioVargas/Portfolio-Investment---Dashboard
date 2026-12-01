@@ -582,6 +582,11 @@ titoli" della pagina Oggi c'è **una riga che riassume le notizie della settiman
   titoli e poi le occasioni. Al primo rifiuto di GitHub ci si ferma fino al giro dopo.
 - **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
   Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Rimandi**: se l'indirizzo dell'AI rimanda altrove, il programma ripete la stessa domanda al nuovo indirizzo,
+  solo se è un server dell'AI di GitHub (il gettone non va mai ad altri siti). Se la risposta non è quella attesa, il
+  registro di GitHub Actions scrive cosa è arrivato e il cronista si ferma fino al giro dopo.
+- **Prova dal vivo**: "Prova agenti" (a ogni pull request sui programmi, o a mano) chiede un riassunto di prova
+  all'AI e scrive il risultato sotto "Summary".
 - **Se non risponde** restano i riassunti di prima (per 7 giorni) e la pagina funziona lo stesso. Il riassunto dice
   sempre che è automatico e può sbagliare. I riassunti stanno in `data/riassunti.json` (non nel repository).
 

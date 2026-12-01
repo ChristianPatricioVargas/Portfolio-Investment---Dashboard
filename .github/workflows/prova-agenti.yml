@@ -24,6 +24,7 @@ on:
 
 permissions:
   contents: read
+  models: read      # per provare dal vivo l'AI gratuita di GitHub (riassunti delle notizie)
 
 jobs:
   prova:
@@ -39,12 +40,14 @@ jobs:
       - name: Prove dei calcoli (con dati finti, senza internet)
         run: python3 scripts/prova_agenti.py
 
-      - name: Prova dal vivo delle fonti (Yahoo Finance per i prezzi, Finnhub per i fondamentali)
+      - name: Prova dal vivo delle fonti (Yahoo Finance per i prezzi, Finnhub per i fondamentali, AI di GitHub)
         # La tabella con il risultato compare nella pagina dell'esecuzione, sotto "Summary"
         run: python3 scripts/prova_agenti.py --dal-vivo
         env:
           # La chiave gratuita di Finnhub (fondamentali): sta nei Secrets, non nel codice
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          # Il gettone automatico di GitHub, per provare l'AI gratuita (GitHub Models): niente da creare
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Prova delle sigle di Yahoo scritte a mano (solo se ce ne sono)
         if: ${{ always() && inputs.sigle != '' }}

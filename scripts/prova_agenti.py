@@ -803,41 +803,53 @@ def prova_cronista():
 
 
 def prova_github_models():
-    """Il fattorino dell'AI di GitHub, con un finto server: la richiesta giusta, e un secondo tentativo senza formato JSON."""
+    """Il fattorino dell'AI di GitHub, con un finto server: la richiesta giusta, i rimandi seguiti ripetendo
+    la domanda (solo verso GitHub), un secondo tentativo senza formato JSON, le risposte strane."""
     import io
     import json as _json
     import urllib.error
-    import urllib.request
     from agenti import github_models
     richieste = []
-    originale = urllib.request.urlopen
-    def finto_urlopen(richiesta, timeout=None):
+    def rimando(richiesta, dove, codice=307):
+        return urllib.error.HTTPError(richiesta.full_url, codice, "rimando", {"Location": dove}, io.BytesIO(b""))
+    def finto_server(richiesta, timeout=None):
         corpo = _json.loads(richiesta.data)
         richieste.append((richiesta, corpo))
+        if richiesta.full_url == github_models.INDIRIZZO:
+            raise rimando(richiesta, "https://models.github.ai/v2/chat")      # 1. l'indirizzo rimanda altrove
         if "response_format" in corpo:
             raise urllib.error.HTTPError(richiesta.full_url, 400, "formato non accettato", {}, io.BytesIO(b""))
         return io.BytesIO(_json.dumps({"choices": [{"message": {"content": '{"riassunto": "ok"}'}}]}).encode())
-    urllib.request.urlopen = finto_urlopen
+    originale = github_models.apri
+    github_models.apri = finto_server
     try:
         testo = github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
     finally:
-        urllib.request.urlopen = originale
-    assert testo == '{"riassunto": "ok"}' and len(richieste) == 2
-    richiesta, corpo = richieste[0]
-    assert richiesta.full_url == "https://models.github.ai/inference/chat/completions"
+        github_models.apri = originale
+    assert testo == '{"riassunto": "ok"}'
+    # Domanda, rimando (ripetuta lì con la stessa domanda), poi di nuovo senza il formato JSON (con il suo rimando)
+    assert [r.full_url for r, _ in richieste] == [github_models.INDIRIZZO, "https://models.github.ai/v2/chat",
+                                                   github_models.INDIRIZZO, "https://models.github.ai/v2/chat"]
+    richiesta, corpo = richieste[1]
+    assert richiesta.get_method() == "POST" and corpo["messages"] == [{"role": "user", "content": "ciao"}]
     assert richiesta.get_header("Authorization") == "Bearer gettone-finto" and corpo["model"] == "openai/gpt-4.1-mini"
-    # Limite raggiunto (429): un errore "pulito", che non contiene il gettone
-    def limite(richiesta, timeout=None):
-        raise urllib.error.HTTPError(richiesta.full_url, 429, "troppe richieste", {}, io.BytesIO(b""))
-    urllib.request.urlopen = limite
-    try:
-        github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
-        assert False, "doveva fermarsi"
-    except github_models.AiNonDisponibile as errore:
-        assert "gettone" not in str(errore) and "limite" in str(errore)
-    finally:
-        urllib.request.urlopen = originale
 
+    def errore_atteso(server, parola):
+        github_models.apri = server
+        try:
+            github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+            assert False, "doveva fermarsi"
+        except github_models.AiNonDisponibile as errore:
+            assert "gettone" not in str(errore) and parola in str(errore), str(errore)
+        finally:
+            github_models.apri = originale
+    # Un rimando verso un sito che non è GitHub: il gettone non ci va
+    errore_atteso(lambda r, timeout=None: (_ for _ in ()).throw(rimando(r, "https://sito-strano.example/x")), "inatteso")
+    # Limite raggiunto (429)
+    errore_atteso(lambda r, timeout=None: (_ for _ in ()).throw(
+        urllib.error.HTTPError(r.full_url, 429, "troppe", {}, io.BytesIO(b""))), "limite")
+    # Una risposta che non è JSON: il registro dice cosa è arrivato
+    errore_atteso(lambda r, timeout=None: io.BytesIO(b"<html>pagina strana</html>"), "pagina strana")
 
 
 def prova_biografo_wikipedia():
@@ -953,7 +965,22 @@ def prova_dal_vivo():
             if not errori_nasdaq else f"ERRORE {errori_nasdaq[0]}"
     except Exception as errore:
         stato_nasdaq = f"ERRORE {type(errore).__name__}: {errore}"
+    # L'AI gratuita di GitHub (riassunti delle notizie): risponde? Solo informativo, non fa fallire la prova
+    token = (os.environ.get("GITHUB_TOKEN") or "").strip()
+    if token:
+        from agenti import github_models, notiziario
+        try:
+            prova = [{"titolo": "SAP presenta i conti del terzo trimestre: ricavi in crescita del 10%", "fonte": "Prova",
+                      "link": "https://esempio.it/1", "data": oggi}]
+            letto = notiziario.leggi_risposta(github_models.chiedi(notiziario.messaggi("SAP", "Azione", prova), token), prova)
+            stato_ai = f"risponde: «{letto['riassunto']}» ({len(letto['importanti'])} notizia importante)" if letto \
+                else "risponde, ma la risposta è stata scartata"
+        except Exception as errore:
+            stato_ai = f"ERRORE {type(errore).__name__}: {errore}"
+    else:
+        stato_ai = "non provata (manca GITHUB_TOKEN)"
     righe += ["", f"Prezzi storici (analisi tecnica): {prezzi_ok} titoli su {len(campione)}.",
+              f"AI gratuita di GitHub (riassunti delle notizie): {stato_ai}.",
               f"Capitalizzazioni dal Nasdaq (mappa del mercato): {stato_nasdaq}.",
               f"Fondamentali e analisti: {conti_ok} titoli su {len(campione)}.",
               f"Grafico a 5 anni (SAP.DE): {stato_storia}."]
