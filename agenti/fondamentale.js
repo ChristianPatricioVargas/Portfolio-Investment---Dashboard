@@ -48,6 +48,7 @@ function aggiungiDato(griglia, etichetta, valore, classe = "", nota = "") {
   const blocco = document.createElement("div");
   blocco.innerHTML = "<dt></dt><dd></dd>";
   blocco.querySelector("dt").textContent = etichetta;
+  aggiungiGlossario(blocco.querySelector("dt"), etichetta);   // la "i" del glossario, se il termine c'è (agenti/glossario.js)
   const dd = blocco.querySelector("dd");
   dd.textContent = valore;
   if (classe) dd.className = classe;
@@ -65,6 +66,7 @@ function aggiungiGruppo(contenitore, titolo, dati) {
   if (visibili.length === 0) return;
   const intestazione = document.createElement("h3");
   intestazione.textContent = titolo;
+  aggiungiGlossario(intestazione, titolo);
   const griglia = document.createElement("dl");
   griglia.className = "numeri-agente";
   for (const dato of visibili) aggiungiDato(griglia, ...dato);
@@ -502,6 +504,7 @@ function disegnaSeVendo() {
     if (classe.includes("totale-riga")) blocco.className = "totale-riga";
     blocco.innerHTML = "<dt></dt><dd></dd>";
     blocco.querySelector("dt").textContent = etichetta;
+    aggiungiGlossario(blocco.querySelector("dt"), etichetta);
     blocco.querySelector("dd").textContent = valore;
     blocco.querySelector("dd").className = classe.replace("totale-riga", "").trim();
     righe.appendChild(blocco);

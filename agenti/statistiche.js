@@ -204,7 +204,9 @@ function disegnaDividendi() {
 
   // Gli ultimi dividendi pagati
   if (d.storia.length) {
-    corpo.append(crea("h3", "", "Ultimi dividendi"));
+    const titolo = crea("h3", "", "Ultimi dividendi");
+    aggiungiGlossario(titolo, "Ultimi dividendi");
+    corpo.append(titolo);
     const elenco = crea("div", "righe-brevi");
     for (const x of d.storia.slice(-6).reverse()) {
       const riga = crea("div");
@@ -215,7 +217,9 @@ function disegnaDividendi() {
   }
 
   // Gli split degli ultimi 10 anni
-  corpo.append(crea("h3", "", "Split"));
+  const titoloSplit = crea("h3", "", "Split");
+  aggiungiGlossario(titoloSplit, "Split");
+  corpo.append(titoloSplit);
   const split = scheda.split || [];
   if (split.length === 0) corpo.append(crea("p", "vuoto", "Nessuno split negli ultimi 10 anni."));
   const elencoSplit = crea("div", "righe-brevi");

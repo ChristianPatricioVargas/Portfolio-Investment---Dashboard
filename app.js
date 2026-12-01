@@ -1528,6 +1528,7 @@ async function avvia() {
   collegaMercato();
   collegaOggi();
   collegaDisciplina();
+  collegaGlossario();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applicaTema(temaScelto()));

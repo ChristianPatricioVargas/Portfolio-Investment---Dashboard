@@ -72,6 +72,7 @@ function intestaTabella(tabella, colonne) {
   const riga = tabella.createTHead().insertRow();
   for (const [nome, classe] of colonne) {
     const cella = crea("th", classe, nome);
+    aggiungiGlossario(cella, nome);   // la "i" del glossario, se il termine c'è
     cella.scope = "col";
     riga.appendChild(cella);
   }

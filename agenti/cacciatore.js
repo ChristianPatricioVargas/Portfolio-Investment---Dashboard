@@ -338,6 +338,7 @@ function disegnaCacciatore() {
     voce.querySelector(".simbolo").textContent = simbolo;
     voce.querySelector(".simbolo").title = stato;
     voce.querySelector("b").textContent = criterio.nome;
+    aggiungiGlossario(voce.querySelector("b"), criterio.nome);
     voce.querySelector("div span").textContent = criterio.testo;
     elenco.appendChild(voce);
   }

@@ -1541,7 +1541,9 @@ a.link { text-decoration: none; font-size: 12px; }
 #tabella-concorrenti .motivo-tesi { display: block; }
 /* Sul telefono le intestazioni vanno a capo, così le quattro colonne stanno nel riquadro */
 #tabella-concorrenti th { white-space: normal; vertical-align: bottom; }
-#tabella-concorrenti .nome-cella { min-width: 90px; }
+#tabella-concorrenti .nome-cella { min-width: 0; }
+#tabella-concorrenti th, #tabella-concorrenti td { padding-left: 4px; padding-right: 4px; }
+#tabella-concorrenti td.numero { font-size: 12px; }
 
 /* ---------- Lo statistico: volatilità (agenti/statistiche.js) ---------- */
 .barre-volatilita { display: grid; gap: 6px; margin: 0 0 12px; }
@@ -1580,3 +1582,23 @@ a.link { text-decoration: none; font-size: 12px; }
 #corpo-dividendi .numeri-agente { margin-bottom: 8px; }
 .avviso-split { margin-top: 10px; padding: 6px 10px; border-left: 3px solid var(--ambra); background: var(--ambra-sfondo); border-radius: 4px; color: var(--testo); }
 .riga-dividendi { border-left-color: var(--verde); }
+
+/* ---------- Il glossario: la "i" accanto ai termini e il riquadro con la spiegazione (agenti/glossario.js) ---------- */
+.tasto-glossario {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 18px; height: 18px; margin-left: 2px; font-size: 11px; text-transform: none; letter-spacing: 0;
+  position: relative;
+}
+/* Il tasto è piccolo, ma la zona che si può toccare è più grande (più comodo con il dito) */
+.tasto-glossario::after { content: ""; position: absolute; inset: -8px 0; }
+.fumetto-glossario {
+  position: absolute; z-index: 60; padding: 10px 12px; border: 1px solid var(--bordo); border-left: 3px solid var(--accento);
+  border-radius: 6px; background: var(--carta); color: var(--testo); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  font-size: 13px; line-height: 1.4; text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.fumetto-glossario b { display: block; margin-bottom: 4px; font-weight: 600; }
+.fumetto-glossario p { margin: 0; color: var(--testo-tenue); }
+/* Colonne di larghezza fissa: la prima per il nome, le altre tre uguali (così sul telefono non serve scorrere) */
+#tabella-concorrenti { table-layout: fixed; }
+#tabella-concorrenti th:first-child { width: 34%; }
+#tabella-concorrenti .nome-cella b { overflow-wrap: anywhere; }

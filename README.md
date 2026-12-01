@@ -90,6 +90,16 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
 
+### Il glossario
+
+Accanto ai termini tecnici (P/E, RSI, media a 200 giorni, margini, beta, volatilità, stacco del dividendo, split,
+tasso BCE...) c'è un piccolo tasto **"i"**: toccandolo si apre un riquadro con **due righe di spiegazione**; si chiude
+toccando fuori, toccando di nuovo la "i" o con Esc. Vale in tutta la dashboard: la pagina del titolo, le tabelle
+della pagina Oggi, i criteri del cacciatore, "Se vendo oggi" e i numeri dell'economia della pagina Mercato.
+Le spiegazioni stanno in `agenti/glossario.js` (`GLOSSARIO`); l'elenco `ETICHETTE_GLOSSARIO` dice quale etichetta
+della pagina usa quale spiegazione. Le funzioni che disegnano i numeri (`aggiungiDato`) e le intestazioni delle tabelle
+(`intestaTabella`) aggiungono la "i" da sole: per spiegare un termine nuovo basta aggiungerlo lì.
+
 ### Il grafico del prezzo
 
 Lo disegna [Lightweight Charts](https://github.com/tradingview/lightweight-charts) di TradingView, una libreria
@@ -474,7 +484,7 @@ trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |

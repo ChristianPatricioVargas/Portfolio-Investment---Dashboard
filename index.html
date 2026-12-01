@@ -666,7 +666,9 @@
             <h2>Come si muove <span class="ruolo">statistiche del passato</span></h2>
             <div id="blocco-volatilita"></div>
             <div id="blocco-stagionalita" hidden>
-              <h3>Stagionalità · ogni mese negli ultimi 10 anni</h3>
+              <h3>Stagionalità · ogni mese negli ultimi 10 anni
+                <button type="button" class="tasto-info tasto-glossario" data-glossario="stagionalita" aria-label="Cosa vuol dire Stagionalità?"
+                  aria-expanded="false" aria-controls="fumetto-glossario">i</button></h3>
               <p class="nota-stagionalita"><b>Statistica del passato, non una previsione.</b> Che un mese sia andato bene in media non dice niente
                 su come andrà quest'anno.</p>
               <p class="frase-agente" id="frase-stagionalita"></p>
@@ -920,6 +922,7 @@
        il grafico del prezzo. È salvata qui, nella cartella librerie/: non dipende da altri siti. -->
   <script src="librerie/lightweight-charts-5.2.1.js"></script>
   <!-- Gli "agenti": ogni file aggiunge alla pagina le funzioni di un agente -->
+  <script src="agenti/glossario.js"></script>
   <script src="agenti/fondamentale.js"></script>
   <script src="agenti/profilo.js"></script>
   <script src="agenti/statistiche.js"></script>
