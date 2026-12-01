@@ -569,6 +569,11 @@ Per gli ETF si cercano notizie sull'indice e sui mercati, perché di notizie sul
 
 ### In breve: il riassunto con l'AI gratuita di GitHub
 
+> ⚠️ **Stato (1° dicembre 2026): i riassunti non compaiono.** GitHub ha chiuso GitHub Models il 30 luglio 2026
+> ([annuncio](https://github.blog/changelog/2026-07-01-github-models-is-being-fully-retired-on-july-30-2026/)):
+> l'indirizzo risponde solo "OK". Il cronista se ne accorge alla prima richiesta e si ferma; la pagina funziona lo stesso
+> e le notizie importanti sono segnate con le parole chiave. Per riaccendere i riassunti serve un'altra AI gratuita.
+
 Sopra le notizie di ogni titolo (miei e occasioni), nelle schede della pagina Occasioni e in "Cosa è successo ai miei
 titoli" della pagina Oggi c'è **una riga che riassume le notizie della settimana**. La scrive il cronista
 (`scripts/agenti/notiziario.py`) nei due giri degli agenti, con **GitHub Models**, l'AI gratuita di GitHub

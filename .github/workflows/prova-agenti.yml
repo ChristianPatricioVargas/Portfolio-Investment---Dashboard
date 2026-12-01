@@ -49,11 +49,6 @@ jobs:
           # Il gettone automatico di GitHub, per provare l'AI gratuita (GitHub Models): niente da creare
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Diagnosi dell'AI di GitHub (temporanea)
-        run: python3 scripts/diagnosi_ai_github.py
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
       - name: Prova delle sigle di Yahoo scritte a mano (solo se ce ne sono)
         if: ${{ always() && inputs.sigle != '' }}
         # La sigla passa da una variabile, non dentro il comando: così un testo strano non può fare danni
