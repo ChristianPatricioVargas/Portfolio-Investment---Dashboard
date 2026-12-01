@@ -13,7 +13,8 @@ import time
 import urllib.parse
 import urllib.request
 
-INDIRIZZO = "https://query1.finance.yahoo.com/v8/finance/chart/{}?range={}&interval={}"
+# "events=div|split" aggiunge alla stessa risposta i dividendi e gli split del periodo (gratis, nessuna richiesta in più)
+INDIRIZZO = "https://query1.finance.yahoo.com/v8/finance/chart/{}?range={}&interval={}&events=div%7Csplit"
 # Per la mappa del mercato servono i prezzi di centinaia di titoli: questa richiesta ne dà
 # fino a 20 alla volta (solo le chiusure, senza candele). Con 21 Yahoo risponde "errore 400".
 INDIRIZZO_GRUPPO = "https://query1.finance.yahoo.com/v8/finance/spark?symbols={}&range={}&interval={}"
@@ -25,7 +26,7 @@ class Yahoo:
         self.pausa = pausa            # secondi di attesa tra una richiesta e l'altra (per educazione)
 
     def grafico(self, ticker, periodo="2y", intervallo="1d"):
-        """I prezzi passati di un titolo (dati grezzi)."""
+        """I prezzi passati di un titolo (dati grezzi), con i dividendi e gli split del periodo."""
         time.sleep(self.pausa)
         richiesta = urllib.request.Request(INDIRIZZO.format(urllib.parse.quote(ticker), periodo, intervallo),
                                            headers={"User-Agent": "Mozilla/5.0"})

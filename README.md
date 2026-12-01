@@ -22,6 +22,9 @@ e un file JavaScript che li mostra nella pagina.
 | 🔎 **Analista fondamentale** | *Se* è una buona azienda | P/E, crescita di ricavi e utili, debito, margini, giudizi degli analisti (positivi, neutri, negativi) e giudizio medio, prossima trimestrale | `scripts/agenti/fondamentale.py` | `agenti/fondamentale.js` |
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
+| 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
+| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
+| 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di GitHub | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -74,7 +77,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
 (dettagli più sotto, in "Il grafico del prezzo").
 
 - **Oggi** (pagina iniziale), a riquadri come una piattaforma di trading: quattro numeri chiave (valore, guadagno,
-  oggi, netto se vendessi tutto), la riga "Mercato oggi" (e "Nuove quotazioni" la settimana di una quotazione), grafico a candele di un mio titolo, tabella delle posizioni (prezzo, variazione,
+  oggi, netto se vendessi tutto), la riga "Mercato oggi" (e "Nuove quotazioni" la settimana di una quotazione,
+  "Dividendo in arrivo" quando un mio titolo stacca il dividendo entro 14 giorni), grafico a candele di un mio titolo, tabella delle posizioni (prezzo, variazione,
   RSI, mini-grafico del mese, avanzamento verso il mio target, rischi), le 5 occasioni, i campanelli d'allarme,
   la composizione del portafoglio, le prossime trimestrali, lo stato delle tesi e **Copia per l'analisi**.
 - **Portafoglio**: totale, grafico, schede dei titoli, backup (com'era prima).
@@ -83,9 +87,19 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   e le nuove quotazioni (dettagli più sotto, in "La pagina Mercato"). La riga "Mercato oggi" della pagina Oggi porta qui.
 - **Disciplina**: punteggio di disciplina, cose da fare, revisione mensile guidata, diario delle operazioni,
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
-- **Pagina di un titolo** (mio o della watchlist): analista tecnico, analista fondamentale, criteri del cacciatore,
-  avvocato del diavolo, notizie. Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
+- **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
+  analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
+
+### Il glossario
+
+Accanto ai termini tecnici (P/E, RSI, media a 200 giorni, margini, beta, volatilità, stacco del dividendo, split,
+tasso BCE...) c'è un piccolo tasto **"i"**: toccandolo si apre un riquadro con **due righe di spiegazione**; si chiude
+toccando fuori, toccando di nuovo la "i" o con Esc. Vale in tutta la dashboard: la pagina del titolo, le tabelle
+della pagina Oggi, i criteri del cacciatore, "Se vendo oggi" e i numeri dell'economia della pagina Mercato.
+Le spiegazioni stanno in `agenti/glossario.js` (`GLOSSARIO`); l'elenco `ETICHETTE_GLOSSARIO` dice quale etichetta
+della pagina usa quale spiegazione. Le funzioni che disegnano i numeri (`aggiungiDato`) e le intestazioni delle tabelle
+(`intestaTabella`) aggiungono la "i" da sole: per spiegare un termine nuovo basta aggiungerlo lì.
 
 ### Il grafico del prezzo
 
@@ -116,6 +130,61 @@ lo facciamo con una riga in fondo a ogni pagina (al posto del logo sul grafico, 
 Da dove vengono i dati: ogni giro degli agenti salva, per ogni titolo, il file `data/grafici/<sigla>.json`
 (apertura, massimo, minimo, chiusura e volume di ogni giorno degli ultimi 5 anni). La pagina scarica solo il file del titolo
 che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a linea, candele solo degli ultimi mesi).
+
+### La pagina del titolo
+
+- **Profilo** (il biografo, `scripts/agenti/profilo.py`): due o tre frasi su **cosa fa l'azienda**, da Wikipedia
+  (prima in italiano, poi in inglese; si accetta solo una pagina che ha il nome dell'azienda nel titolo, e le parentesi
+  con pronunce e nomi stranieri vengono tolte), più settore, sede, anno di quotazione, sito e capitalizzazione dal profilo
+  gratuito di Finnhub (`/stock/profile2`, della quotazione americana). Per gli **ETF** la descrizione è scritta a mano
+  nel campo `descrizione` di `data/titoli.json`. Il biografo lavora in un **passo a parte** del workflow
+  (`aggiorna_analisi.py --solo-profili`, tempo massimo 45 minuti), nei due giri degli agenti: rinnova **tutte insieme**
+  le aziende il cui profilo ha più di una settimana (prima quelle del portafoglio). Di solito ci mette pochi secondi;
+  la prima volta, e poi una volta a settimana, fino a un quarto d'ora. Per farlo partire subito:
+  **Actions → Aggiorna prezzi e pubblica sito → Run workflow** con "Prepara subito profili e concorrenti" spuntato.
+  **Wikipedia**: la descrizione cambia di rado, quindi si richiede **ogni 3 mesi** (settore, sito e concorrenti da
+  Finnhub ogni settimana); 2 secondi tra una richiesta e l'altra; se risponde "troppe richieste" (errore 429) si aspetta
+  quanto chiede (al massimo un minuto) e si riprova; solo se insiste, le aziende rimaste si fanno al giro dopo.
+  **Da dove guadagna** (ricavi per attività e per paese) non c'è: Finnhub lo dà solo a pagamento. La pagina lo dice e
+  suggerisce la relazione annuale dell'azienda.
+- **Concorrenti**: una tabella con l'azienda, fino a 4 concorrenti e la loro **mediana**, con **P/E** (solo se positivo:
+  un'azienda in perdita non si confronta), **crescita degli utili** degli ultimi 12 mesi e **margine netto**.
+  I concorrenti li sceglie Finnhub (`/stock/peers`, gratuito: stesso settore, quotati in America). I numeri di
+  un concorrente che seguiamo già (watchlist) vengono dalla sua scheda; per gli altri basta una richiesta
+  (`/stock/metric`), ricordata per tutto il giro. Si rinnovano insieme al profilo, una volta a settimana.
+  I nomi arrivano dalla watchlist o dalla mappa del mercato; se mancano si vede la sigla. Toccando un concorrente
+  che ha una sua pagina, la si apre.
+- **Come si muove** (lo statistico, `scripts/agenti/statistiche.py`), calcolato a ogni giro degli agenti sui prezzi
+  che abbiamo già (i file dei grafici), senza richieste in più:
+  - **volatilità in un anno** = deviazione standard delle variazioni giornaliere degli ultimi 252 giorni di Borsa × √252,
+    per il titolo e per il **FTSE All-World** (rappresentato dall'ETF Vanguard VWCE) negli stessi giorni; la frase dice
+    quante volte il titolo si è mosso più (o meno) dell'indice, e due barre lo mostrano;
+  - **beta** = di quanto si è mosso in media il titolo quando l'indice si è mosso dell'1%, calcolato su 2 anni di
+    variazioni **settimanali** (5 giorni di Borsa): le Borse americane chiudono 6 ore dopo Xetra, e con le variazioni
+    giornaliere il beta delle azioni americane verrebbe troppo basso.
+  Si usano solo i giorni in cui hanno lavorato entrambe le Borse. Servono almeno 120 giorni (e 40 settimane per il beta).
+  - **stagionalità**: per ogni mese dell'anno, la variazione **media** degli ultimi 10 anni (e la mediana), e in quanti
+    anni è salito. Si usa la chiusura "aggiustata" di Yahoo (dividendi compresi), un prezzo al mese per 10 anni
+    (`range=10y&interval=1mo`): una richiesta per titolo **una volta al mese**, perché cambia solo quando un mese finisce.
+    Il mese in corso non conta; un mese con meno di 5 anni di dati non si mostra. Il grafico ha una barra per mese
+    (verde in su, rossa in giù, sotto il numero di anni in salita); toccando un mese compaiono i suoi numeri, e
+    "Vedi tutti i numeri" apre la tabella. C'è sempre la nota **"statistica del passato, non una previsione"**,
+    e compare **solo nella pagina del titolo** (non nelle pagine generali né in "Copia per l'analisi").
+- **Dividendi e split**: arrivano da Yahoo nella stessa richiesta dei prezzi (`events=div|split`, nessuna richiesta in più):
+  dividendi degli ultimi 5 anni, split degli ultimi 10 (quelli più vecchi di 5 anni arrivano con la richiesta mensile
+  della stagionalità). La pagina dice quante volte l'anno paga (dalla distanza tipica tra un dividendo e l'altro),
+  quanto in un anno e il rendimento al prezzo di oggi, e mostra gli ultimi pagamenti.
+  - Il **prossimo dividendo è una stima**: nessuna fonte gratuita dà la data già annunciata. Ogni dividendo degli
+    ultimi 13 mesi "si ripete" un anno dopo nello stesso giorno; si scartano le ripetizioni già avvenute e si prende la
+    prima da venire. Importo: l'ultimo pagato per chi paga ogni 3 mesi o più spesso, quello dello stesso periodo
+    dell'anno prima per chi paga una o due volte l'anno. Una data stimata passata da meno di 10 giorni resta
+    (l'annuncio può slittare); se l'ultimo dividendo ha più di 400 giorni non si stima niente.
+  - Per i miei titoli, **incasso netto** = quote di oggi × importo × (1 − 26%), calcolato nel browser (le quote non
+    escono dal dispositivo). Sui dividendi esteri può esserci anche una ritenuta del paese dell'azienda: la pagina lo ricorda.
+  - Se c'è stato uno **split dopo il mio primo acquisto**, la pagina avvisa di controllare le quote degli acquisti
+    (i prezzi di Yahoo sono già "dopo lo split").
+  - Nella pagina **Oggi** compare la riga **Dividendo in arrivo** (bordo verde) quando un mio titolo stacca entro
+    14 giorni, con il netto stimato.
 
 ### La scheda tesi e "Se vendo oggi"
 
@@ -370,9 +439,11 @@ direttamente al riquadro nella pagina Mercato.
 
 | Dato | Fonte | Note |
 |---|---|---|
-| Prezzi, storico, analisi tecnica | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
+| Prezzi, storico, analisi tecnica, dividendi e split | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
+| Riassunto delle notizie | GitHub Models (AI gratuita di GitHub) | Con il gettone automatico di GitHub Actions, nessun segreto |
+| Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
@@ -420,11 +491,11 @@ trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
-| `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie |
+| `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
@@ -495,6 +566,39 @@ e **Yahoo Finance** (inglese, ultima riserva: Google a volte rifiuta le richiest
 titolo, giornale e da quanto tempo è uscita; toccandola si apre l'articolo.
 Le parole da cercare sono nei campi `notizie` (italiano) e `notizie_en` (inglese, per Yahoo) di `data/titoli.json`.
 Per gli ETF si cercano notizie sull'indice e sui mercati, perché di notizie sul singolo ETF ce ne sono poche.
+
+### In breve: il riassunto con l'AI gratuita di GitHub
+
+Sopra le notizie di ogni titolo (miei e occasioni), nelle schede della pagina Occasioni e in "Cosa è successo ai miei
+titoli" della pagina Oggi c'è **una riga che riassume le notizie della settimana**. La scrive il cronista
+(`scripts/agenti/notiziario.py`) nei due giri degli agenti, con **GitHub Models**, l'AI gratuita di GitHub
+(modello predefinito `openai/gpt-4.1-mini`, si cambia con la Variable `AI_NOTIZIE_MODELLO`).
+
+- **Gratis e senza segreti**: usa il gettone che GitHub crea da solo a ogni giro (`GITHUB_TOKEN`), con il permesso
+  `models: read` nel workflow. Non c'è niente da creare né da pagare.
+- **Solo dati pubblici**: all'AI arrivano il nome del titolo e i titoli delle notizie (giornale e data), al massimo 15.
+- **Dentro i limiti gratuiti** (per i modelli piccoli circa 15 richieste al minuto e 150 al giorno): una richiesta per
+  titolo solo se le sue notizie sono cambiate, al massimo 60 al giorno, 4,5 secondi tra una e l'altra, prima i miei
+  titoli e poi le occasioni. Al primo rifiuto di GitHub ci si ferma fino al giro dopo.
+- **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
+  Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Se non risponde** restano i riassunti di prima (per 7 giorni) e la pagina funziona lo stesso. Il riassunto dice
+  sempre che è automatico e può sbagliare. I riassunti stanno in `data/riassunti.json` (non nel repository).
+
+### Solo notizie importanti
+
+Le notizie **importanti** hanno un'etichetta accanto al titolo: **Trimestrale** (conti appena pubblicati),
+**Acquisizione** (acquisizioni, fusioni, offerte), **Indagine** (indagini, cause, multe), **Dirigenti** (cambi di
+amministratore delegato, direttore finanziario, presidente), **Previsioni** (guidance tagliate, profit warning).
+L'interruttore **"Solo importanti"** (sopra le notizie del titolo e in "Cosa è successo ai miei titoli" della pagina
+Oggi) nasconde tutte le altre; la scelta resta salvata su questo dispositivo.
+
+- Le segna **la stessa AI** del riassunto, nella stessa richiesta (nessuna richiesta in più): risponde con il numero
+  delle notizie importanti e il loro tipo; numeri inesistenti e tipi inventati si scartano. Opinioni degli analisti e
+  commenti sul prezzo non contano come importanti.
+- **Riserva**: per le notizie che l'AI non ha visto (arrivate dopo il suo giro, o AI che non ha risposto) decidono
+  delle **parole chiave** italiane e inglesi (`PAROLE_IMPORTANTI` in `agenti/notiziario.js`: "trimestrale", "earnings",
+  "acquisizione", "antitrust", "CEO", "guidance"...).
 
 ## Allarmi (ntfy)
 

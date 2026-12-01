@@ -11,29 +11,41 @@ Cosa fa, passo per passo:
      (serve il segreto FINNHUB_API_KEY; senza, i fondamentali restano vuoti)
   3. per ogni titolo scarica cinque anni di prezzi: gli ultimi due li passa all'analista tecnico,
      tutti finiscono nel file del grafico del titolo (data/grafici/<sigla>.json)
+     Lo statistico confronta quanto si muove ogni titolo con il FTSE All-World (volatilità)
+     e, una volta al mese, calcola la stagionalità su 10 anni di prezzi mensili;
+     dividendi e split arrivano insieme ai prezzi
   4. il cacciatore controlla i suoi criteri e prepara la classifica delle occasioni;
      per i titoli in classifica scarica anche le notizie
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
   6. se esiste il segreto ANTHROPIC_API_KEY, la versione con AI dell'avvocato scrive
      un'analisi pro e contro per pochi titoli al giorno (altrimenti resta spenta)
-  7. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
+  7. (in un passo a parte, con --solo-profili) il biografo prepara il profilo dell'azienda e il
+     confronto con i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
+  8. il cronista riassume in una riga le notizie della settimana di ogni titolo, con l'AI gratuita
+     di GitHub (GitHub Models): solo i titoli delle notizie, dati pubblici
+  9. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
      che la pagina legge e mostra
 
 Se un titolo non risponde, tiene la scheda del giorno prima.
 Nessun dato personale passa di qui: solo dati pubblici.
 
 Opzioni:
-  --se-vecchia   lavora solo se l'ultima analisi ha più di 30 ore (o non esiste)
+  --se-vecchia    lavora solo se l'ultima analisi ha più di 30 ore (o non esiste)
+  --solo-profili  fa lavorare solo il biografo (profili e concorrenti), sull'analisi già salvata
 """
 
 import json
 import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 
+from aggiorna_mercato import INDIRIZZO_WIKIPEDIA, scarica_testo
 from aggiorna_prezzi import CARTELLA_DATI, FILE_NOTIZIE, FILE_TITOLI, leggi_json, notizie_di, scrivi_json
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
 from agenti.finnhub import Finnhub, FonteNonDisponibile, TitoloNonCoperto
 from agenti.yahoo import Yahoo
 
@@ -41,6 +53,8 @@ FILE_ANALISI = CARTELLA_DATI / "analisi.json"
 FILE_WATCHLIST = CARTELLA_DATI / "watchlist.json"   # le grandi aziende che il cacciatore tiene d'occhio
 FILE_AI = CARTELLA_DATI / "ai.json"          # le analisi scritte dall'AI e il contatore della spesa
 FILE_SERIE = CARTELLA_DATI / "serie.json"     # le linee del grafico tecnico (prezzo e medie mobili)
+FILE_MAPPA = CARTELLA_DATI / "mappa.json"     # la mappa del mercato: serve solo per i nomi dei concorrenti
+FILE_RIASSUNTI = CARTELLA_DATI / "riassunti.json"   # i riassunti delle notizie scritti dall'AI di GitHub
 # Un file per titolo con le candele giornaliere degli ultimi 5 anni, per il grafico della pagina.
 # Uno per titolo (e non uno solo) perché la pagina scarica solo quello del titolo che apri.
 CARTELLA_GRAFICI = CARTELLA_DATI / "grafici"
@@ -49,6 +63,9 @@ ORE_VALIDITA = 30   # dopo quante ore l'analisi è considerata "vecchia"
 GIORNI_DATI_VALIDI = 7      # fondamentali più vecchi di così non entrano in classifica
 NOTIZIE_PER_OCCASIONI = 12  # per quanti titoli della classifica scarichiamo le notizie
 OCCASIONI_PER_AI = 5        # quante occasioni (oltre alle azioni del portafoglio) può analizzare l'AI
+PAUSA_WIKIPEDIA = 2.0       # secondi tra una richiesta a Wikipedia e l'altra (lo chiede Wikipedia)
+ATTESA_MASSIMA_WIKIPEDIA = 60   # se Wikipedia dice "rallenta", aspettiamo al massimo così tanti secondi
+GIORNI_DESCRIZIONE = 90     # la descrizione di un'azienda cambia di rado: la richiediamo a Wikipedia ogni 3 mesi
 FORMATO_ORA = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -82,7 +99,7 @@ def elenco_titoli():
     for t in leggi_json(FILE_TITOLI, []):
         elenco.append({"ticker": t["ticker"], "nome": t["nome"], "tipo": t["tipo"], "gruppo": "portafoglio",
                        "usa": t.get("usa") or "", "notizie": t.get("notizie"),
-                       "notizie_en": t.get("notizie_en")})
+                       "notizie_en": t.get("notizie_en"), "descrizione": t.get("descrizione")})
     # La watchlist: saltiamo i doppioni e i titoli che sono già nel portafoglio
     gia_visti = {v["ticker"] for v in elenco}
     sigle_usa_mie = {v["usa"] for v in elenco if v["usa"]}
@@ -92,7 +109,8 @@ def elenco_titoli():
         gia_visti.add(t["ticker"])
         elenco.append({"ticker": t["ticker"], "nome": t.get("nome") or t["ticker"], "tipo": "Azione",
                        "gruppo": "watchlist", "area": t.get("area") or "", "usa": t.get("usa") or "",
-                       "notizie": t.get("notizie"), "notizie_en": t.get("notizie_en")})
+                       "notizie": t.get("notizie"), "notizie_en": t.get("notizie_en"),
+                       "descrizione": t.get("descrizione")})
     return elenco
 
 
@@ -128,6 +146,189 @@ def notizie_occasioni(elenco, da_seguire):
     dati.update({"notizie": notizie, "servizi": servizi})
     dati.setdefault("aggiornato", datetime.now(timezone.utc).strftime(FORMATO_ORA))
     scrivi_json(FILE_NOTIZIE, dati)
+
+
+def chiedi_a_wikipedia(indirizzo):
+    """Una richiesta a Wikipedia. Se risponde "troppe richieste" (errore 429) aspettiamo quanto chiede
+    (l'intestazione Retry-After, al massimo un minuto) e riproviamo una volta sola."""
+    for tentativo in range(2):
+        try:
+            return json.loads(scarica_testo(indirizzo))
+        except urllib.error.HTTPError as errore:
+            if errore.code != 429 or tentativo == 1:
+                raise
+            attesa = errore.headers.get("Retry-After") if errore.headers else None
+            attesa = min(int(attesa), ATTESA_MASSIMA_WIKIPEDIA) if attesa and attesa.isdigit() else 30
+            print(f"Wikipedia chiede di rallentare: aspetto {attesa} secondi e riprovo")
+            time.sleep(attesa)
+
+
+def cerca_su_wikipedia(nome, stato):
+    """Due o tre frasi su cosa fa l'azienda: prima da Wikipedia in italiano, poi da quella in inglese.
+    Aggiungiamo "azienda" (o "company") alla ricerca, così Wikipedia non propone altro con lo stesso nome.
+    Restituisce (testo, fonte, link) e segna in "stato" se qualcosa è andato storto. Wikipedia chiede
+    di non fare richieste troppo ravvicinate: aspettiamo un po' tra l'una e l'altra; se dice "troppe
+    richieste" aspettiamo e riproviamo, e solo se insiste non la disturbiamo più per questo giro."""
+    for lingua, parola, fonte in (("it", "azienda", "Wikipedia"), ("en", "company", "Wikipedia in inglese")):
+        if stato.get("wiki_chiusa"):
+            stato["errore"] = True
+            break
+        parametri = urllib.parse.urlencode({
+            "action": "query", "generator": "search", "gsrsearch": f"{nome} {parola}", "gsrlimit": 1,
+            "prop": "extracts", "exintro": 1, "explaintext": 1, "exsentences": 3,
+            "format": "json", "formatversion": 2})
+        time.sleep(PAUSA_WIKIPEDIA)
+        try:
+            trovata = profilo.descrizione_wiki(chiedi_a_wikipedia(INDIRIZZO_WIKIPEDIA.format(lingua=lingua, parametri=parametri)), nome)
+        except Exception as errore:
+            print(f"ERRORE Wikipedia ({lingua}) per {nome}: {errore}")
+            stato["errore"] = True
+            if "429" in str(errore):
+                stato["wiki_chiusa"] = True
+            continue
+        if trovata:
+            return trovata["testo"], fonte, f"https://{lingua}.wikipedia.org/wiki/" + urllib.parse.quote(trovata["pagina"].replace(" ", "_"))
+    return None, None, None
+
+
+def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
+    """Il biografo: rinnova il profilo delle aziende che non lo hanno o lo hanno da più di una settimana,
+    tutte nello stesso giro (prima i titoli del portafoglio, poi la watchlist). Lavora in un passo a parte
+    del workflow (aggiorna_analisi.py --solo-profili), così non rallenta gli altri agenti.
+    Da Finnhub: profilo e concorrenti ogni settimana. Da Wikipedia: la descrizione ogni 3 mesi.
+    Se una fonte non risponde, resta il profilo di prima."""
+    da_fare = [v for v in elenco if profilo.da_aggiornare(schede[v["ticker"]].get("profilo"), oggi)]
+    da_fare.sort(key=lambda v: v["gruppo"] != "portafoglio")
+    stato_wiki = {}
+    # Per i concorrenti: i nomi e i numeri delle aziende che conosciamo già (watchlist e mappa del mercato),
+    # così chiediamo a Finnhub solo quelli che mancano
+    conosciute = {}
+    for t in (leggi_json(FILE_MAPPA, {}).get("titoli") or {}).values():
+        if t.get("usa") and t.get("nome"):
+            conosciute[t["usa"]] = {"nome": t["nome"]}
+    for v in elenco:
+        if v["usa"]:
+            f = schede[v["ticker"]].get("fondamentali")
+            conosciute[v["usa"]] = {"nome": v["nome"], "ticker": v["ticker"],
+                                    "numeri": profilo.numeri_da_scheda(f) if f and dati_recenti(schede[v["ticker"]], oggi) else None}
+    for voce in da_fare:
+        ticker, scheda = voce["ticker"], schede[voce["ticker"]]
+        grezzo = {}
+        stato_wiki["errore"] = False
+        if finnhub and voce["usa"] and voce["tipo"] == "Azione":
+            try:
+                grezzo = finnhub.profilo(voce["usa"])
+            except (FonteNonDisponibile, TitoloNonCoperto) as errore:
+                print(f"SENZA profilo Finnhub {ticker}: {errore}")
+            except Exception as errore:
+                errori.append(f"profilo {ticker}: {errore}")
+                print(f"ERRORE profilo {ticker}: {errore}")
+        # La descrizione: quella scritta a mano (ETF); quella di Wikipedia se ha meno di 3 mesi; altrimenti la chiediamo
+        vecchio = scheda.get("profilo") or {}
+        descrizione_del = None
+        if voce.get("descrizione"):
+            testo, fonte, pagina = voce["descrizione"], "data/titoli.json", None
+        elif vecchio.get("descrizione") and vecchio.get("fonteDescrizione", "").startswith("Wikipedia") \
+                and not profilo.da_aggiornare({"aggiornato": vecchio.get("descrizioneDel")}, oggi, GIORNI_DESCRIZIONE):
+            testo, fonte, pagina = vecchio["descrizione"], vecchio["fonteDescrizione"], vecchio.get("linkDescrizione")
+            descrizione_del = vecchio["descrizioneDel"]
+        elif voce["tipo"] == "Azione":
+            testo, fonte, pagina = cerca_su_wikipedia(voce["nome"], stato_wiki)
+        else:
+            testo = fonte = pagina = None
+        if not grezzo and not testo and vecchio:
+            print(f"PROFILO {ticker}: nessuna fonte ha risposto, tengo quello di prima")
+            continue
+        nuovo = profilo.scheda_profilo(grezzo, testo, fonte, oggi, pagina, descrizione_del)
+        # Se oggi una fonte non ha risposto ma la volta scorsa sì, teniamo i suoi dati di prima
+        if not testo:
+            for campo in ("descrizione", "fonteDescrizione", "linkDescrizione", "descrizioneDel"):
+                nuovo[campo] = vecchio.get(campo)
+            # Wikipedia non ha risposto (non è che non conosce l'azienda): riproviamo al prossimo giro
+            if stato_wiki["errore"] and not nuovo["descrizione"]:
+                nuovo["aggiornato"] = None
+        if not grezzo:
+            for campo in ("industria", "settore", "paese", "borsa", "quotataDal", "sito", "capitalizzazione", "logo"):
+                nuovo[campo] = nuovo[campo] or vecchio.get(campo)
+        scheda["profilo"] = nuovo
+        if finnhub and voce["usa"] and voce["tipo"] == "Azione":
+            try:
+                scheda["concorrenti"] = cerca_concorrenti(finnhub, voce["usa"], conosciute, oggi)
+            except (FonteNonDisponibile, TitoloNonCoperto) as errore:
+                print(f"SENZA concorrenti {ticker}: {errore}")
+            except Exception as errore:
+                errori.append(f"concorrenti {ticker}: {errore}")
+                print(f"ERRORE concorrenti {ticker}: {errore} (tengo quelli di prima, se ci sono)")
+        print(f"PROFILO {ticker}: {'descrizione da ' + fonte if testo else 'senza descrizione'}"
+              f"{', profilo Finnhub' if grezzo else ''}, {len((scheda.get('concorrenti') or {}).get('elenco') or [])} concorrenti")
+
+
+def cerca_concorrenti(finnhub, sigla, conosciute, oggi):
+    """I concorrenti di un'azienda con i loro numeri. Per quelli che seguiamo già usiamo la scheda dei
+    fondamentali; per gli altri una richiesta a Finnhub (e la ricordiamo per il resto del giro)."""
+    elenco = []
+    for altra in profilo.scegli_concorrenti(finnhub.concorrenti(sigla), sigla):
+        nota = conosciute.setdefault(altra, {})
+        if nota.get("numeri") is None:
+            try:
+                nota["numeri"] = profilo.numeri_concorrente(finnhub.numeri(altra))
+            except TitoloNonCoperto:
+                nota["numeri"] = profilo.numeri_concorrente({})    # una riga senza numeri: la pagina scrive "–"
+        elenco.append({"sigla": altra, "nome": nota.get("nome"), "ticker": nota.get("ticker"), **nota["numeri"]})
+    return {"elenco": elenco, "fonte": "Finnhub", "aggiornato": oggi}
+
+
+def leggi_grafico(ticker):
+    """Giorni e chiusure dal file del grafico di un titolo (quello appena scritto), o None."""
+    try:
+        storia = json.loads((CARTELLA_GRAFICI / nome_file_grafico(ticker)).read_text(encoding="utf-8"))
+        return storia["giorni"], storia["chiusura"]
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def calcola_volatilita(yahoo, schede, errori):
+    """Lo statistico: la volatilità di ogni titolo nell'ultimo anno, confrontata con il FTSE All-World.
+    I prezzi ci sono già (i file dei grafici): serve al massimo una richiesta, per l'ETF del FTSE All-World
+    se non è tra i titoli seguiti."""
+    indice = leggi_grafico(statistiche.INDICE_MONDO)
+    if indice is None:
+        try:
+            indice = tecnico.chiusure(yahoo.grafico(statistiche.INDICE_MONDO, "2y"))
+        except Exception as errore:
+            errori.append(f"volatilità: prezzi del {statistiche.NOME_INDICE_MONDO} non disponibili ({errore})")
+            print(f"ERRORE volatilità: {errore} (tengo quella di prima)")
+            return
+    for ticker, scheda in schede.items():
+        prezzi = leggi_grafico(ticker)
+        if prezzi is None:
+            continue
+        risultato = statistiche.volatilita(*prezzi, *indice)
+        if risultato:
+            risultato["eIndice"] = ticker == statistiche.INDICE_MONDO   # l'ETF del FTSE All-World è il metro stesso
+            scheda["volatilita"] = risultato
+    print(f"STATISTICO: volatilità di {sum(1 for s in schede.values() if s.get('volatilita'))} titoli.")
+
+
+def aggiorna_stagionalita(yahoo, schede, oggi, errori):
+    """Lo statistico: come è andato in media ogni mese negli ultimi 10 anni. Cambia solo quando finisce
+    un mese, quindi la rifacciamo una volta al mese per titolo (una richiesta a Yahoo: un prezzo al mese per 10 anni)."""
+    fatti = 0
+    for ticker, scheda in schede.items():
+        if (scheda.get("stagionalita") or {}).get("calcolata") == oggi[:7]:
+            continue
+        try:
+            grafico = yahoo.grafico(ticker, "10y", "1mo")
+            # Gli split di 10 anni (quelli giornalieri arrivano solo fino a 5 anni fa)
+            scheda["split"] = statistiche.unisci_split(scheda.get("split"), statistiche.eventi(grafico)[1])
+            risultato = statistiche.stagionalita(statistiche.chiusure_mensili(grafico), oggi)
+            if risultato:
+                scheda["stagionalita"] = risultato
+                fatti += 1
+        except Exception as errore:
+            errori.append(f"stagionalità {ticker}: {errore}")
+            print(f"ERRORE stagionalità {ticker}: {errore} (tengo quella di prima, se c'è)")
+    print(f"STATISTICO: stagionalità rifatta per {fatti} titoli.")
 
 
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
@@ -183,6 +384,10 @@ def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
             raise ValueError("storia dei prezzi troppo breve")
         scheda["tecnica"] = nuova
         linee["candele"] = tecnico.candele(grafico, linee["giorni"])     # per il grafico a candele
+        # Lo statistico: dividendi e split arrivano nella stessa risposta dei prezzi (5 anni)
+        storia_dividendi, split = statistiche.eventi(grafico)
+        scheda["dividendi"] = statistiche.dividendi(storia_dividendi, oggi, nuova["valuta"], nuova["prezzo"])
+        scheda["split"] = statistiche.unisci_split(scheda.get("split"), split)
         serie[ticker] = linee
         print(f"OK   tecnica {ticker}: RSI {nuova['rsi']}, {nuova['dalMassimo'] * 100:.0f}% dal massimo")
     except Exception as errore:
@@ -191,7 +396,31 @@ def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     return errori
 
 
+def solo_profili():
+    """Il biografo da solo (aggiorna_analisi.py --solo-profili): rinnova profili e concorrenti di tutti i titoli
+    che ne hanno bisogno, nell'analisi appena salvata dagli altri agenti. È un passo a parte del workflow,
+    con il suo tempo massimo: la prima volta (o una volta a settimana) può durare un quarto d'ora."""
+    dati = leggi_json(FILE_ANALISI, {})
+    schede = dati.get("titoli") or {}
+    if not schede:
+        print("Nessuna analisi salvata: il biografo lavora dopo il primo giro degli agenti.")
+        return
+    oggi = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    chiave = (os.environ.get("FINNHUB_API_KEY") or "").strip()
+    elenco = [v for v in elenco_titoli() if v["ticker"] in schede]
+    errori = []
+    aggiorna_profili(Finnhub(chiave) if chiave else None, elenco, schede, oggi, errori)
+    dati["errori"] = (dati.get("errori") or []) + [e for e in errori if e not in (dati.get("errori") or [])]
+    FILE_ANALISI.write_text(json.dumps(dati, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    con_profilo = sum(1 for s in schede.values() if s.get("profilo"))
+    con_concorrenti = sum(1 for s in schede.values() if (s.get("concorrenti") or {}).get("elenco"))
+    print(f"BIOGRAFO: {con_profilo} profili e {con_concorrenti} tabelle di concorrenti su {len(schede)} titoli.")
+
+
 def main():
+    if "--solo-profili" in sys.argv:
+        solo_profili()
+        return
     vecchia = leggi_json(FILE_ANALISI, {})
     if "--se-vecchia" in sys.argv and ancora_fresca(vecchia):
         print(f"Analisi ancora fresca (del {vecchia['aggiornato']}): gli agenti oggi hanno già lavorato.")
@@ -223,6 +452,18 @@ def main():
         if industria:
             scheda["settore"] = mercato.settore_italiano(industria)
         schede[voce["ticker"]] = scheda
+
+    # --- Lo statistico: quanto si muove ogni titolo rispetto al FTSE All-World ---
+    try:
+        calcola_volatilita(yahoo, schede, errori)
+    except Exception as errore:
+        errori.append(f"volatilità: {errore}")
+        print(f"ERRORE volatilità: {errore}")
+    try:
+        aggiorna_stagionalita(yahoo, schede, oggi, errori)
+    except Exception as errore:
+        errori.append(f"stagionalità: {errore}")
+        print(f"ERRORE stagionalità: {errore}")
 
     # --- Cacciatore: controlla i criteri su ogni azione con dati recenti ---
     for scheda in schede.values():
@@ -256,6 +497,19 @@ def main():
     except Exception as errore:
         errori.append(f"analisi con AI: {errore}")
         print(f"ERRORE analisi con AI: {errore}")
+
+    # --- Il cronista: una riga sulle notizie della settimana (AI gratuita di GitHub; se non risponde, niente si rompe) ---
+    try:
+        # Prima i titoli del portafoglio, poi le occasioni: se il limite gratuito finisce, restano fuori le ultime
+        con_notizie = sorted((t for t in notizie if t in schede), key=lambda t: schede[t]["gruppo"] != "portafoglio")
+        da_riassumere = {t: {"nome": schede[t]["nome"], "tipo": schede[t]["tipo"]} for t in con_notizie}
+        scrivi_json(FILE_RIASSUNTI, notiziario.lavora(leggi_json(FILE_RIASSUNTI, {}), da_riassumere, notizie,
+                                                       adesso.strftime(FORMATO_ORA)))
+    except Exception as errore:
+        errori.append(f"riassunti delle notizie: {errore}")
+        print(f"ERRORE riassunti delle notizie: {errore}")
+
+    # Il biografo (profili e concorrenti) lavora dopo, in un passo a parte: vedi solo_profili()
 
     risultato = {
         "aggiornato": adesso.strftime(FORMATO_ORA),

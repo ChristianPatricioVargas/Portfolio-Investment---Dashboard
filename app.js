@@ -478,8 +478,12 @@ function disegnaTitolo() {
   disegnaNotizie();
   // Le parti degli agenti (vedi la cartella agenti/)
   disegnaSeVendo();
+  disegnaProfilo();
   disegnaTecnico();
+  disegnaComeSiMuove();
   disegnaFondamentali();
+  disegnaConcorrenti();
+  disegnaDividendi();
   disegnaCacciatore();
   disegnaAvvocato();
   disegnaTesi();
@@ -579,9 +583,13 @@ function tempoFa(testoISO) {
 function disegnaNotizie() {
   const info = infoTitolo(tickerAperto);
   // Per sicurezza teniamo solo le notizie con un link sicuro (https://)
-  const elenco = (notizie[tickerAperto] || []).filter((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+  const tutte = (notizie[tickerAperto] || []).filter((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+  // Con l'interruttore "Solo importanti" restano trimestrali, acquisizioni, indagini, dirigenti, previsioni (agenti/notiziario.js)
+  const filtro = soloImportanti();
+  const elenco = filtro ? tutte.filter((n) => tipoNotizia(tickerAperto, n)) : tutte;
   // Per gli ETF cerchiamo notizie sull'indice che seguono: lo diciamo nel titolo
   $("titolo-notizie").textContent = info.tipo === "ETF" ? "Notizie sui mercati" : `Notizie su ${info.nome}`;
+  disegnaRiassuntoNotizie();   // la riga "In breve" scritta dall'AI (agenti/notiziario.js)
 
   const lista = $("elenco-notizie");
   lista.innerHTML = "";
@@ -592,6 +600,8 @@ function disegnaNotizie() {
     const link = voce.querySelector("a");
     link.href = n.link;   // si apre in una nuova scheda di Safari
     voce.querySelector(".titolo-notizia").textContent = n.titolo;
+    const etichetta = etichettaNotizia(tickerAperto, n);   // "Trimestrale", "Acquisizione"... se è importante
+    if (etichetta) voce.querySelector(".titolo-notizia").prepend(etichetta, " ");
     voce.querySelector(".dettagli-notizia").textContent = [n.fonte, tempoFa(n.data)].filter(Boolean).join(" · ");
     lista.appendChild(voce);
   }
@@ -601,6 +611,8 @@ function disegnaNotizie() {
   const soloOsservato = (analisi.titoli[tickerAperto] || {}).gruppo === "watchlist" && notizie[tickerAperto] === undefined;
   vuoto.textContent = soloOsservato
     ? "Le notizie vengono scaricate solo per i titoli del portafoglio e per quelli in classifica."
+    : filtro && tutte.length
+      ? `Nessuna notizia importante negli ultimi 7 giorni (su ${tutte.length}). Togli "Solo importanti" per vederle tutte.`
     : notizieAggiornateIl
       ? "Nessuna notizia negli ultimi 7 giorni."
       : "Le notizie arriveranno con il prossimo aggiornamento automatico.";
@@ -1454,12 +1466,14 @@ async function avvia() {
 
   // Storico, prezzi di oggi e notizie non sono indispensabili: se mancano, la pagina funziona lo stesso
   try {
-    const [rispostaStorico, rispostaIntraday, rispostaNotizie, rispostaAnalisi, rispostaAi] = await Promise.all([
+    const [rispostaStorico, rispostaIntraday, rispostaNotizie, rispostaAnalisi, rispostaAi, rispostaRiassunti] = await Promise.all([
       fetch("data/storico.json", { cache: "no-store" }),
       fetch("data/intraday.json", { cache: "no-store" }),
       fetch("data/notizie.json", { cache: "no-store" }),
       fetch("data/analisi.json", { cache: "no-store" }),
       fetch("data/ai.json", { cache: "no-store" }),
+      // I riassunti delle notizie (agenti/notiziario.js): se il file manca, la pagina funziona lo stesso
+      fetch("data/riassunti.json", { cache: "no-store" }).catch(() => ({ ok: false })),
     ]);
     if (rispostaStorico.ok) storico = await rispostaStorico.json();
     if (rispostaIntraday.ok) intraday = await rispostaIntraday.json();
@@ -1476,6 +1490,10 @@ async function avvia() {
     if (rispostaAi.ok) {
       const datiAi = await rispostaAi.json();
       if (datiAi && datiAi.analisi) ai = datiAi;
+    }
+    if (rispostaRiassunti.ok) {
+      const datiRiassunti = await rispostaRiassunti.json().catch(() => null);
+      if (datiRiassunti && datiRiassunti.titoli) riassunti = datiRiassunti;
     }
   } catch (errore) {
     /* niente grafici, pazienza */
@@ -1501,6 +1519,7 @@ async function avvia() {
   $("aggiungi-acquisto").onclick = () => apriModulo(tickerAperto);
   $("indietro").onclick = tornaAllaPanoramica;
   $("altre-notizie").onclick = () => { notizieTutte = !notizieTutte; disegnaNotizie(); };
+  collegaInterruttoriNotizie();   // "Solo importanti" (agenti/notiziario.js)
   $("mostra-perc").onclick = () => scegliUnita("perc");
   $("mostra-euro").onclick = () => scegliUnita("euro");
   try { if (localStorage.getItem("unita-grafico") === "euro") unitaGrafico = "euro"; } catch (errore) { /* non importa */ }
@@ -1524,6 +1543,7 @@ async function avvia() {
   collegaMercato();
   collegaOggi();
   collegaDisciplina();
+  collegaGlossario();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applicaTema(temaScelto()));

@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -568,6 +568,321 @@ def prova_mercato_quotazioni_giro():
     finally:
         aggiorna_mercato.cerca_descrizione = vera
 
+# ---------- Il biografo: il profilo dell'azienda ----------
+
+def prova_profilo():
+    # Wikipedia: si accetta solo la pagina che ha il nome dell'azienda nel titolo; le parentesi spariscono
+    risposta = {"query": {"pages": [{"title": "Samsung Electronics", "extract":
+                "La Samsung Electronics Co. Ltd. (삼성전자?, Samseong Jeonja) è una società sudcoreana di elettronica (fondata nel 1969)."}]}}
+    trovata = profilo.descrizione_wiki(risposta, "Samsung Electronics")
+    assert trovata["testo"] == "La Samsung Electronics Co. Ltd. è una società sudcoreana di elettronica."
+    assert trovata["pagina"] == "Samsung Electronics"
+    sbagliata = {"query": {"pages": [{"title": "FTSE MIB", "extract": "Il FTSE MIB è il principale indice della Borsa Italiana."}]}}
+    assert profilo.descrizione_wiki(sbagliata, "Airbus") is None
+    # I nomi con gli accenti (L'Oréal) si riconoscono lo stesso
+    oreal = {"query": {"pages": [{"title": "L'Oréal", "extract": "L'Oréal è un'azienda francese di cosmetici, la più grande al mondo."}]}}
+    assert profilo.descrizione_wiki(oreal, "L'Oréal")["testo"].startswith("L'Oréal è")
+    # Un testo lungo si taglia alla fine di una frase
+    lungo = "Prima frase abbastanza lunga da contare qualcosa nel conto dei caratteri, " * 3 + ". " + "Seconda frase. " * 40
+    assert profilo.pulisci_descrizione(lungo).endswith(".") and len(profilo.pulisci_descrizione(lungo)) <= profilo.LUNGHEZZA_DESCRIZIONE
+    # Il profilo di Finnhub: anno di quotazione, sito sicuro, settore in italiano
+    scheda = profilo.scheda_profilo({"finnhubIndustry": "Semiconductors", "country": "DE", "exchange": "OTC",
+                                     "ipo": "2000-03-14", "weburl": "http://www.infineon.com/", "marketCapitalization": 51234.7,
+                                     "logo": "https://static.finnhub.io/logo.png"}, "Fa semiconduttori.", "Wikipedia", OGGI)
+    assert scheda["quotataDal"] == "2000" and scheda["sito"] == "https://www.infineon.com/"
+    assert scheda["settore"] == mercato.settore_italiano("Semiconductors") and scheda["capitalizzazione"] == 51235
+    assert scheda["descrizione"] == "Fa semiconduttori." and scheda["aggiornato"] == OGGI
+    # Profilo vuoto (ETF): niente errori, solo campi vuoti
+    vuoto = profilo.scheda_profilo({}, None, None, OGGI)
+    assert vuoto["settore"] is None and vuoto["sito"] is None and vuoto["quotataDal"] is None
+    # Si rinnova dopo una settimana
+    assert profilo.da_aggiornare(None, OGGI)
+    assert not profilo.da_aggiornare({"aggiornato": "2026-11-10"}, OGGI)
+    assert profilo.da_aggiornare({"aggiornato": "2026-11-07"}, OGGI)
+
+
+class FinnhubConcorrentiFinto:
+    """Un Finnhub inventato per i concorrenti: ricorda quali numeri gli sono stati chiesti."""
+    def __init__(self):
+        self.chiesti = []
+
+    def concorrenti(self, sigla):
+        return [sigla, "BBB", "CCC", "AAA", "DDD", "EEE", "FFF"]
+
+    def numeri(self, sigla):
+        self.chiesti.append(sigla)
+        if sigla == "DDD":
+            raise TitoloNonCoperto("DDD non coperto")
+        return {"peTTM": -5.0 if sigla == "CCC" else 18.5, "epsGrowthTTMYoy": 12.0, "netProfitMarginTTM": 21.0,
+                "operatingMarginTTM": 30.0}
+
+
+def prova_concorrenti():
+    import aggiorna_analisi
+    assert profilo.scegli_concorrenti(["SAP", "ORCL", "orcl", "", "CRM", "INTU", "ADBE", "NOW"], "SAP") == ["ORCL", "CRM", "INTU", "ADBE"]
+    numeri = profilo.numeri_concorrente({"peTTM": 25.123, "epsGrowthTTMYoy": -8.0, "netProfitMarginTTM": 15.0})
+    assert numeri == {"pe": 25.12, "crescitaUtili": -0.08, "margineNetto": 0.15, "margineOperativo": None}
+    # Un'azienda in perdita ha un P/E negativo: non si confronta
+    assert profilo.numeri_concorrente({"peTTM": -3.0})["pe"] is None
+    # AAA la seguiamo già (watchlist): i suoi numeri vengono dalla scheda, senza chiederli a Finnhub
+    conosciute = {"AAA": {"nome": "Azienda A", "ticker": "AAA.DE",
+                          "numeri": profilo.numeri_da_scheda({"pe": 30.0, "crescitaUtiliAnno": 0.2, "margineNetto": 0.1, "margineOperativo": 0.2})},
+                  "BBB": {"nome": "Azienda B"}}
+    finto = FinnhubConcorrentiFinto()
+    risultato = aggiorna_analisi.cerca_concorrenti(finto, "SAP", conosciute, OGGI)
+    assert [c["sigla"] for c in risultato["elenco"]] == ["BBB", "CCC", "AAA", "DDD"]
+    assert finto.chiesti == ["BBB", "CCC", "DDD"]          # AAA no: la conoscevamo già
+    b, c, a, d = risultato["elenco"]
+    assert b["nome"] == "Azienda B" and b["pe"] == 18.5 and uguale(b["crescitaUtili"], 0.12) and uguale(b["margineNetto"], 0.21)
+    assert c["pe"] is None and c["nome"] is None
+    assert a["ticker"] == "AAA.DE" and a["pe"] == 30.0
+    assert d["pe"] is None and d["margineNetto"] is None     # non coperto: riga senza numeri, nessun errore
+    # Un secondo titolo con gli stessi concorrenti non richiede di nuovo i numeri (restano in memoria per il giro)
+    aggiorna_analisi.cerca_concorrenti(finto, "XYZ", conosciute, OGGI)
+    assert finto.chiesti == ["BBB", "CCC", "DDD"]
+
+
+# ---------- Lo statistico ----------
+
+def prova_volatilita():
+    import random
+    caso = random.Random(7)
+    giorni = [f"{2024 + i // 336}-{1 + i // 28 % 12:02d}-{1 + i % 28:02d}" for i in range(600)]
+    # L'indice si muove a caso; il titolo fa esattamente il doppio di ogni movimento dell'indice
+    indice, titolo = [100.0], [50.0]
+    for _ in giorni[1:]:
+        r = caso.gauss(0, 0.01)
+        indice.append(indice[-1] * (1 + r))
+        titolo.append(titolo[-1] * (1 + 2 * r))
+    v = statistiche.volatilita(giorni, titolo, giorni, indice)
+    assert v["rapporto"] == 2.0 and v["beta"] == 2.0 and v["sedute"] == statistiche.SEDUTE_ANNO
+    assert uguale(v["titolo"], 2 * v["indice"], 1e-3) and 0.10 < v["indice"] < 0.22   # circa 1% al giorno = 16% all'anno
+    assert v["a"] == giorni[-1] and v["nomeIndice"] == "FTSE All-World"
+    # Festività diverse: i giorni che mancano a uno dei due vengono saltati, senza errori
+    v2 = statistiche.volatilita(giorni[::2], titolo[::2], giorni, indice)
+    assert v2["sedute"] == statistiche.SEDUTE_ANNO and v2["rapporto"] > 1.5
+    # Il beta settimanale: con meno di 40 settimane non c'è
+    assert statistiche.volatilita(giorni[-150:], titolo[-150:], giorni, indice)["beta"] is None
+    # Troppi pochi giorni: niente numero
+    assert statistiche.volatilita(giorni[:50], titolo[:50], giorni, indice) is None
+
+
+
+def prova_stagionalita():
+    from datetime import datetime, timezone
+    # Un titolo finto dal 2014: sale del 2% a gennaio e scende dell'1% a settembre, gli altri mesi è fermo.
+    # Yahoo segna ogni mese con la mezzanotte del primo giorno nell'ora della Borsa (qui Francoforte, 23:00 UTC del giorno prima)
+    tempi, prezzi, prezzo = [], [], 100.0
+    for anno in range(2014, 2027):
+        for mese in range(1, 13):
+            if (anno, mese) > (2026, 12):
+                break
+            prezzo *= 1.02 if mese == 1 else 0.99 if mese == 9 else 1.0
+            tempi.append(int(datetime(anno, mese, 1, tzinfo=timezone.utc).timestamp()) - 3600)
+            prezzi.append(prezzo)
+    grafico = {"timestamp": tempi, "indicators": {"quote": [{"close": [p * 2 for p in prezzi]}], "adjclose": [{"adjclose": prezzi}]}}
+    mesi = statistiche.chiusure_mensili(grafico)
+    assert "2014-01" in mesi and "2013-12" not in mesi and mesi["2014-01"] == prezzi[0]   # le chiusure aggiustate, nel mese giusto
+    s = statistiche.stagionalita(mesi, "2026-12-01")
+    gennaio, settembre, marzo = s["mesi"][0], s["mesi"][8], s["mesi"][2]
+    assert uguale(gennaio["media"], 0.02) and gennaio["salito"] == 10 and gennaio["anni"] == 10
+    assert uguale(settembre["media"], -0.01) and settembre["salito"] == 0 and uguale(settembre["mediana"], -0.01)
+    assert uguale(marzo["media"], 0.0) and marzo["salito"] == 0
+    # Il mese in corso (dicembre 2026) non conta: dicembre ha i 10 anni dal 2016 al 2025
+    assert s["mesi"][11]["anni"] == 10 and s["a"] == "2026-11" and s["da"] == "2016-12" and s["calcolata"] == "2026-12"
+    # Un titolo quotato da 3 anni: troppo pochi per la stagionalità
+    recenti = {m: v for m, v in mesi.items() if m >= "2024-01"}
+    assert statistiche.stagionalita(recenti, "2026-12-01") is None
+
+
+
+def prova_dividendi():
+    from datetime import datetime, timezone
+    momento = lambda giorno: int(datetime.strptime(giorno, "%Y-%m-%d").replace(hour=7, tzinfo=timezone.utc).timestamp())
+    # Gli eventi come li manda Yahoo: alle 7 UTC, cioè alle 8 a Francoforte (gmtoffset 3600)
+    grafico = {"meta": {"gmtoffset": 3600}, "events": {
+        "dividends": {"1": {"amount": 2.2, "date": momento("2024-05-16")}, "2": {"amount": 2.35, "date": momento("2025-05-14")},
+                      "3": {"amount": 2.5, "date": momento("2026-05-06")}, "4": {"amount": 0, "date": momento("2026-06-01")}},
+        "splits": {"1": {"date": momento("2024-06-10"), "numerator": 10.0, "denominator": 1.0, "splitRatio": "10:1"}}}}
+    storia, split = statistiche.eventi(grafico)
+    assert storia == [{"data": "2024-05-16", "importo": 2.2}, {"data": "2025-05-14", "importo": 2.35}, {"data": "2026-05-06", "importo": 2.5}]
+    assert split == [{"data": "2024-06-10", "da": 1.0, "a": 10.0}]
+    assert statistiche.unisci_split(split, [{"data": "2019-01-02", "da": 1, "a": 2}], split)[0]["data"] == "2019-01-02"
+    # Una volta all'anno: il prossimo è stimato un anno dopo l'ultimo, con lo stesso importo
+    d = statistiche.dividendi(storia, "2026-12-01", "EUR", 189.0)
+    assert d["frequenza"] == 1 and d["ultimi12"] == 2.5 and uguale(d["rendimento"], 2.5 / 189, 1e-4)
+    assert d["prossimo"]["data"] == "2027-05-06" and d["prossimo"]["importo"] == 2.5 and d["prossimo"]["stima"] is True
+    # Ogni 3 mesi: il prossimo è quello di febbraio, con l'ultimo importo (non quello di un anno fa)
+    trimestrali = [{"data": g, "importo": v} for g, v in [("2025-11-12", 0.25), ("2026-02-11", 0.26), ("2026-05-12", 0.26),
+                                                          ("2026-08-11", 0.26), ("2026-11-10", 0.27)]]
+    d = statistiche.dividendi(trimestrali, "2026-12-01")
+    assert d["frequenza"] == 4 and d["prossimo"]["data"] == "2027-02-11" and d["prossimo"]["importo"] == 0.27
+    assert uguale(d["ultimi12"], 0.26 + 0.26 + 0.26 + 0.27)
+    # Un dividendo appena oltre i 12 mesi non fa sembrare 3 i dividendi di chi ne paga 4
+    a_cavallo = [{"data": g, "importo": 0.5} for g in ("2024-12-02", "2025-03-14", "2025-06-13", "2025-09-15", "2025-11-30",
+                                                       "2026-03-13", "2026-06-12", "2026-09-15")]
+    assert statistiche.dividendi(a_cavallo, "2026-12-01")["frequenza"] == 4
+    # Acconto e saldo diversi (due volte l'anno): il prossimo prende l'importo dello stesso periodo dell'anno prima
+    semestrali = [{"data": "2025-12-03", "importo": 1.0}, {"data": "2026-06-02", "importo": 3.0}]
+    d = statistiche.dividendi(semestrali, "2026-11-20")
+    assert d["prossimo"]["data"] == "2026-12-03" and d["prossimo"]["importo"] == 1.0
+    # Una data stimata appena passata (l'annuncio può slittare) resta prevista per qualche giorno
+    assert statistiche.dividendi(semestrali, "2026-12-08")["prossimo"]["data"] == "2026-12-03"
+    # Un'azienda che non paga più da oltre un anno, o un ETF ad accumulazione: nessuna stima
+    assert statistiche.dividendi([{"data": "2024-05-02", "importo": 1.0}], "2026-12-01")["prossimo"] is None
+    vuoto = statistiche.dividendi([], "2026-12-01")
+    assert vuoto["frequenza"] == 0 and vuoto["prossimo"] is None and vuoto["ultimi12"] is None
+
+
+
+# ---------- Il cronista: riassunti delle notizie con l'AI di GitHub ----------
+
+def notizie_finte(quante, inizio=0):
+    return [{"titolo": f"Notizia numero {i}", "fonte": "Giornale", "link": f"https://esempio.it/{i}", "data": "2026-11-13T08:00:00Z"}
+            for i in range(inizio, inizio + quante)]
+
+
+def prova_cronista():
+    import json as _json
+    from agenti import github_models
+    domande = []
+    def ai_finta(messaggi):
+        domande.append(messaggi)
+        return _json.dumps({"riassunto": "L'azienda ha presentato i conti del trimestre, con ricavi in crescita."})
+    titoli = {"A.DE": {"nome": "Azienda A", "tipo": "Azione"}, "E.DE": {"nome": "ETF Mondo", "tipo": "ETF"}, "Z": {"nome": "Zeta", "tipo": "Azione"}}
+    notizie = {"A.DE": notizie_finte(20), "E.DE": notizie_finte(2), "Z": [{"titolo": "Senza link sicuro", "link": "http://x"}]}
+    stato = notiziario.lavora({}, titoli, notizie, "2026-11-14T12:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 2 and sorted(stato["titoli"]) == ["A.DE", "E.DE"]     # Z non ha notizie valide
+    testo = domande[0][1]["content"]
+    assert "Azienda A" in testo and "15. Notizia numero 14" in testo and "Notizia numero 15" not in testo   # al massimo 15
+    assert "l'ETF ETF Mondo" in domande[1][1]["content"]
+    assert "consigli" in domande[0][0]["content"] and stato["chiamate"] == {"2026-11-14": 2} and stato["attiva"] is True
+    assert stato["titoli"]["A.DE"]["riassunto"].startswith("L'azienda ha presentato")
+    # Le notizie importanti: si ricordano con il link; numeri inesistenti, doppioni e tipi inventati si scartano
+    risposta = _json.dumps({"riassunto": "Conti del trimestre e nuovo amministratore delegato per l'azienda.",
+                            "importanti": [{"n": 2, "tipo": "trimestrale"}, {"n": 2, "tipo": "dirigenti"}, {"n": 4, "tipo": "Dirigenti"},
+                                           {"n": 99, "tipo": "trimestrale"}, {"n": 1, "tipo": "gossip"}, {"n": True, "tipo": "indagine"}]})
+    letto = notiziario.leggi_risposta(risposta, notizie_finte(5))
+    assert letto["importanti"] == [{"link": "https://esempio.it/1", "tipo": "trimestrale"}, {"link": "https://esempio.it/3", "tipo": "dirigenti"}]
+    assert len(letto["valutate"]) == 5
+    assert "previsioni" in domande[0][0]["content"] and '"importanti"' in domande[0][0]["content"]
+    assert stato["titoli"]["A.DE"]["importanti"] == [] and len(stato["titoli"]["A.DE"]["valutate"]) == 15
+    # Stesse notizie: nessuna nuova domanda. Notizie cambiate: una sola domanda, per quel titolo
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-14T21:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 2
+    notizie["E.DE"] = notizie_finte(3, 50)
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-14T21:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == 3 and stato["chiamate"] == {"2026-11-14": 3}
+    # Le risposte con consigli, vuote o senza JSON si scartano (e resta il riassunto di prima)
+    assert notiziario.leggi_risposta('{"riassunto": "Titolo in calo: forse è il momento di comprare."}') is None
+    assert notiziario.leggi_risposta("non so") is None and notiziario.leggi_risposta('{"riassunto": ""}') is None
+    assert notiziario.leggi_risposta('Ecco: {"riassunto": "Nominato un nuovo consiglio di amministrazione dopo le dimissioni del presidente."}')
+    lungo = notiziario.leggi_risposta(_json.dumps({"riassunto": "parola " * 80}))
+    assert len(lungo["riassunto"]) <= notiziario.LUNGHEZZA_MASSIMA and lungo["riassunto"].endswith("…")
+    notizie["A.DE"] = notizie_finte(4, 100)
+    vecchio = stato["titoli"]["A.DE"]
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-15T12:00:00Z", chiedi=lambda m: '{"riassunto": "Da vendere subito, conviene."}', pausa=0)
+    assert stato["titoli"]["A.DE"] == vecchio
+    # GitHub dice "basta" (limite gratuito): ci si ferma, i riassunti di prima restano, la pagina lo sa
+    def ai_chiusa(messaggi):
+        raise github_models.AiNonDisponibile("limite raggiunto")
+    notizie["A.DE"], notizie["E.DE"] = notizie_finte(2, 200), notizie_finte(2, 300)
+    stato = notiziario.lavora(stato, titoli, notizie, "2026-11-16T12:00:00Z", chiedi=ai_chiusa, pausa=0)
+    assert stato["errore"] == "limite raggiunto" and stato["chiamate"] == {"2026-11-16": 1}
+    assert sorted(stato["titoli"]) == ["A.DE", "E.DE"]
+    # Limite giornaliero: oltre MASSIMO_AL_GIORNO domande non se ne fanno
+    molti = {f"T{i}": {"nome": f"T{i}", "tipo": "Azione"} for i in range(notiziario.MASSIMO_AL_GIORNO + 5)}
+    domande.clear()
+    stato = notiziario.lavora({}, molti, {t: notizie_finte(1, i) for i, t in enumerate(molti)}, "2026-11-17T12:00:00Z", chiedi=ai_finta, pausa=0)
+    assert len(domande) == notiziario.MASSIMO_AL_GIORNO
+    # Senza gettone (es. in locale) il cronista resta spento e tiene quello che c'era
+    os.environ.pop("GITHUB_TOKEN", None)
+    spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
+
+
+
+def prova_github_models():
+    """Il fattorino dell'AI di GitHub, con un finto server: la richiesta giusta, e un secondo tentativo senza formato JSON."""
+    import io
+    import json as _json
+    import urllib.error
+    import urllib.request
+    from agenti import github_models
+    richieste = []
+    originale = urllib.request.urlopen
+    def finto_urlopen(richiesta, timeout=None):
+        corpo = _json.loads(richiesta.data)
+        richieste.append((richiesta, corpo))
+        if "response_format" in corpo:
+            raise urllib.error.HTTPError(richiesta.full_url, 400, "formato non accettato", {}, io.BytesIO(b""))
+        return io.BytesIO(_json.dumps({"choices": [{"message": {"content": '{"riassunto": "ok"}'}}]}).encode())
+    urllib.request.urlopen = finto_urlopen
+    try:
+        testo = github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+    finally:
+        urllib.request.urlopen = originale
+    assert testo == '{"riassunto": "ok"}' and len(richieste) == 2
+    richiesta, corpo = richieste[0]
+    assert richiesta.full_url == "https://models.github.ai/inference/chat/completions"
+    assert richiesta.get_header("Authorization") == "Bearer gettone-finto" and corpo["model"] == "openai/gpt-4.1-mini"
+    # Limite raggiunto (429): un errore "pulito", che non contiene il gettone
+    def limite(richiesta, timeout=None):
+        raise urllib.error.HTTPError(richiesta.full_url, 429, "troppe richieste", {}, io.BytesIO(b""))
+    urllib.request.urlopen = limite
+    try:
+        github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+        assert False, "doveva fermarsi"
+    except github_models.AiNonDisponibile as errore:
+        assert "gettone" not in str(errore) and "limite" in str(errore)
+    finally:
+        urllib.request.urlopen = originale
+
+
+
+def prova_biografo_wikipedia():
+    """Il biografo: la descrizione di Wikipedia si riusa per 3 mesi; se Wikipedia dice "rallenta" si aspetta e si riprova."""
+    import io
+    import json as _json
+    import urllib.error
+    import aggiorna_analisi
+    richieste, attese = [], []
+    risposte = []
+    def finta_scarica(indirizzo):
+        richieste.append(indirizzo)
+        risposta = risposte.pop(0)
+        if isinstance(risposta, Exception):
+            raise risposta
+        return _json.dumps(risposta)
+    originali = aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep
+    aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = finta_scarica, attese.append
+    try:
+        pagina = {"query": {"pages": [{"title": "Azienda Alfa", "extract": "Azienda Alfa è un'azienda che produce cose utili da molti anni."}]}}
+        rallenta = urllib.error.HTTPError("https://it.wikipedia.org", 429, "troppe richieste", {"Retry-After": "7"}, io.BytesIO(b""))
+        # 1. "Rallenta" (429) e poi risponde: si aspettano i 7 secondi chiesti e la descrizione arriva
+        risposte[:] = [rallenta, pagina]
+        voce = {"ticker": "ALFA.DE", "nome": "Azienda Alfa", "tipo": "Azione", "gruppo": "portafoglio", "usa": ""}
+        schede = {"ALFA.DE": {}}
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2026-11-14", [])
+        p = schede["ALFA.DE"]["profilo"]
+        assert p["descrizione"].startswith("Azienda Alfa") and p["descrizioneDel"] == "2026-11-14" and 7 in attese
+        # 2. Una settimana dopo il profilo si rinnova, ma la descrizione (meno di 3 mesi) no: nessuna richiesta a Wikipedia
+        richieste.clear()
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2026-11-22", [])
+        assert richieste == [] and schede["ALFA.DE"]["profilo"]["aggiornato"] == "2026-11-22"
+        assert schede["ALFA.DE"]["profilo"]["descrizioneDel"] == "2026-11-14"
+        # 3. Dopo 3 mesi la descrizione si richiede
+        risposte[:] = [pagina]
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2027-02-20", [])
+        assert len(richieste) == 1 and schede["ALFA.DE"]["profilo"]["descrizioneDel"] == "2027-02-20"
+        # 4. Wikipedia insiste con "rallenta": si tiene la descrizione di prima e si riprova al giro dopo
+        nuova = {"ALFA.DE": {}}
+        risposte[:] = [rallenta, rallenta]
+        aggiorna_analisi.aggiorna_profili(None, [voce], nuova, "2026-11-14", [])
+        assert nuova["ALFA.DE"]["profilo"]["aggiornato"] is None     # None = da rifare al prossimo giro
+    finally:
+        aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = originali
+
 
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
@@ -575,7 +890,9 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_avvocato_azienda_sana, prova_avvocato_campanelli, prova_avvocato_target_e_etf,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
-         prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro]
+         prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
+         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
+         prova_cronista, prova_github_models, prova_biografo_wikipedia]
 
 
 # ---------- Prova dal vivo (con internet) ----------

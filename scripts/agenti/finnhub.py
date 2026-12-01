@@ -7,7 +7,7 @@ ha una sigla americana (campo "usa" in data/titoli.json e data/watchlist.json).
 Quasi tutte le grandi aziende europee e asiatiche ne hanno una (es. SAP → SAP, Airbus → EADSY).
 
 Cosa dà gratis:  numeri di bilancio, giudizi degli analisti, sorprese sulle trimestrali,
-                 data della prossima trimestrale, settore.
+                 data della prossima trimestrale, settore, profilo e concorrenti di un'azienda.
                  Per la pagina Mercato: logo e capitalizzazione di un'azienda, calendario delle
                  nuove quotazioni (IPO) e notizie di un'azienda.
 Cosa NON dà:     il target price medio degli analisti (è a pagamento) e la descrizione dell'azienda.
@@ -77,6 +77,17 @@ class Finnhub:
             "calendar": (self._chiedi("/calendar/earnings", symbol=sigla, **{"from": oggi, "to": tra_4_mesi}) or {}).get("earningsCalendar") or [],
             "profile": (self._chiedi("/stock/profile2", symbol=sigla) or {}) if con_profilo else {},
         }
+
+    # ---------- Per il profilo dell'azienda (il biografo) ----------
+
+    def concorrenti(self, sigla):
+        """Le sigle americane delle aziende dello stesso settore e paese ("peers"), compresa l'azienda stessa."""
+        risposta = self._chiedi("/stock/peers", symbol=sigla)
+        return [s for s in risposta if isinstance(s, str)] if isinstance(risposta, list) else []
+
+    def numeri(self, sigla):
+        """Solo i numeri di bilancio di un'azienda (per confrontarla con un concorrente)."""
+        return (self._chiedi("/stock/metric", symbol=sigla, metric="all") or {}).get("metric") or {}
 
     # ---------- Per la pagina Mercato ----------
 

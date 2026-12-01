@@ -1532,3 +1532,103 @@ a.link { text-decoration: none; font-size: 12px; }
 .periodi-fumetto dd { margin: 0; font-family: var(--carattere-numeri); font-weight: 600; }
 .periodi-fumetto .scelto dt { color: var(--accento); font-weight: 600; }
 .apri-fumetto { justify-self: start; padding: 6px 12px; font-size: 12px; }
+
+/* ---------- Il profilo dell'azienda (agenti/profilo.js) ---------- */
+#numeri-profilo { margin-bottom: 10px; }
+#numeri-profilo dd a { font-weight: 600; word-break: break-all; }
+.nota-profilo { margin: 0; }
+.tabella .riga-mediana td { border-top: 1px dashed var(--bordo); font-size: 12px; }
+#tabella-concorrenti .motivo-tesi { display: block; }
+/* Sul telefono le intestazioni vanno a capo, così le quattro colonne stanno nel riquadro */
+#tabella-concorrenti th { white-space: normal; vertical-align: bottom; }
+#tabella-concorrenti .nome-cella { min-width: 0; }
+#tabella-concorrenti th, #tabella-concorrenti td { padding-left: 4px; padding-right: 4px; }
+#tabella-concorrenti td.numero { font-size: 12px; }
+
+/* ---------- Lo statistico: volatilità (agenti/statistiche.js) ---------- */
+.barre-volatilita { display: grid; gap: 6px; margin: 0 0 12px; }
+.riga-barra { display: grid; grid-template-columns: minmax(70px, 30%) 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.nome-barra { color: var(--testo-tenue); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.traccia { height: 10px; border-radius: 3px; background: var(--carta-2); overflow: hidden; }
+.barra { display: block; height: 100%; border-radius: 3px; }
+.barra-titolo { background: var(--accento); }
+.barra-indice { background: var(--linea-investito); }
+.valore-barra { font-weight: 600; min-width: 44px; text-align: right; }
+
+/* ---------- Lo statistico: stagionalità (agenti/statistiche.js) ---------- */
+.nota-stagionalita { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--ambra); background: var(--ambra-sfondo); border-radius: 4px; font-size: 12px; }
+/* 12 colonne, una per mese: metà alta per le barre in salita, metà bassa per quelle in discesa */
+.grafico-stagionalita { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin-top: 4px; }
+.colonna-mese {
+  display: flex; flex-direction: column; align-items: stretch; padding: 0 0 4px; border: 0; border-radius: 4px;
+  background: none; color: var(--testo-tenue); font: inherit; cursor: pointer; min-width: 0;
+}
+.colonna-mese.scelta { background: var(--carta-2); }
+.colonna-mese:focus-visible { outline: 2px solid var(--accento); }
+.meta-sopra, .meta-sotto { display: flex; justify-content: center; height: 54px; }   /* come ALTEZZA_MEZZA_STAGIONALITA */
+.meta-sopra { align-items: flex-end; border-bottom: 1px solid var(--testo-tenue); }   /* la linea dello zero */
+.meta-sotto { align-items: flex-start; }
+/* Barre sottili con l'estremità arrotondata (quella lontana dallo zero) */
+.barra-mese { display: block; width: min(60%, 16px); }
+.barra-mese.sale { background: var(--verde); border-radius: 4px 4px 0 0; }
+.barra-mese.scende { background: var(--rosso); border-radius: 0 0 4px 4px; }
+.nome-mese { margin-top: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.02em; color: var(--testo); }
+.mese-corrente .nome-mese { color: var(--accento); font-weight: 700; }
+.anni-mese { font-size: 10px; font-variant-numeric: tabular-nums; }
+.lettura-stagionalita { margin: 8px 0 2px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+#blocco-stagionalita h3:first-child { margin-top: 16px; }
+
+/* ---------- Dividendi e split (agenti/statistiche.js) ---------- */
+#corpo-dividendi .numeri-agente { margin-bottom: 8px; }
+.avviso-split { margin-top: 10px; padding: 6px 10px; border-left: 3px solid var(--ambra); background: var(--ambra-sfondo); border-radius: 4px; color: var(--testo); }
+.riga-dividendi { border-left-color: var(--verde); }
+
+/* ---------- Il glossario: la "i" accanto ai termini e il riquadro con la spiegazione (agenti/glossario.js) ---------- */
+.tasto-glossario {
+  display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
+  width: 18px; height: 18px; margin-left: 2px; font-size: 11px; text-transform: none; letter-spacing: 0;
+  position: relative;
+}
+/* Il tasto è piccolo, ma la zona che si può toccare è più grande (più comodo con il dito) */
+.tasto-glossario::after { content: ""; position: absolute; inset: -8px 0; }
+.fumetto-glossario {
+  position: absolute; z-index: 60; padding: 10px 12px; border: 1px solid var(--bordo); border-left: 3px solid var(--accento);
+  border-radius: 6px; background: var(--carta); color: var(--testo); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  font-size: 13px; line-height: 1.4; text-transform: none; letter-spacing: 0; font-weight: 400;
+}
+.fumetto-glossario b { display: block; margin-bottom: 4px; font-weight: 600; }
+.fumetto-glossario p { margin: 0; color: var(--testo-tenue); }
+/* Colonne di larghezza fissa: la prima per il nome, le altre tre uguali (così sul telefono non serve scorrere) */
+#tabella-concorrenti { table-layout: fixed; }
+#tabella-concorrenti th:first-child { width: 34%; }
+#tabella-concorrenti .nome-cella b { overflow-wrap: anywhere; }
+
+/* ---------- Il riassunto delle notizie scritto dall'AI (agenti/notiziario.js) ---------- */
+.riassunto-notizie { margin: 0 0 12px; padding: 8px 12px; border-left: 3px solid var(--accento); border-radius: 4px; background: var(--carta-2); }
+.riassunto-notizie p { margin: 2px 0 0; }
+.riassunto-notizie #testo-riassunto { font-size: 14px; line-height: 1.45; }
+.riassunto-notizie .fonte-notizie { margin-top: 4px; }
+.etichetta-riassunto { font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accento); }
+.riassunto-scheda { font-style: italic; }
+
+/* ---------- Notizie importanti: l'etichetta e l'interruttore (agenti/notiziario.js) ---------- */
+.intestazione-notizie { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 10px; }
+.intestazione-notizie h2 { margin: 0; }
+.etichetta-notizia {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; background: var(--ambra-sfondo); color: var(--ambra);
+  font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 2px;
+}
+/* L'interruttore: una casella disegnata come un piccolo "switch", grande abbastanza per il dito */
+.interruttore { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-tenue); cursor: pointer; min-height: 32px; }
+.interruttore input {
+  appearance: none; -webkit-appearance: none; position: relative; width: 36px; height: 20px; margin: 0;
+  border-radius: 10px; background: var(--carta-2); border: 1px solid var(--bordo); cursor: pointer; flex: none;
+}
+.interruttore input::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--testo-tenue); transition: transform 0.15s;
+}
+.interruttore input:checked { background: var(--accento-forte); border-color: var(--accento-forte); }
+.interruttore input:checked::after { transform: translateX(16px); background: #fff; }
+.interruttore input:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
+.interruttore input:checked + span { color: var(--testo); }

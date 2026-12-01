@@ -72,6 +72,7 @@ function intestaTabella(tabella, colonne) {
   const riga = tabella.createTHead().insertRow();
   for (const [nome, classe] of colonne) {
     const cella = crea("th", classe, nome);
+    aggiungiGlossario(cella, nome);   // la "i" del glossario, se il termine c'è
     cella.scope = "col";
     riga.appendChild(cella);
   }
@@ -342,6 +343,8 @@ function disegnaOggi() {
   if (serieTecniche === null) caricaSerie().then(disegnaRigaMercato);
   // e, se ce ne sono, le nuove quotazioni in Borsa di questa settimana (agenti/mercato.js)
   disegnaAvvisoQuotazioni();
+  // e i dividendi dei tuoi titoli in arrivo entro 14 giorni (agenti/statistiche.js)
+  disegnaAvvisoDividendi();
 
   // ---- 3. Il grafico ----
   disegnaGraficoOggi();
@@ -403,13 +406,18 @@ function disegnaOggi() {
   for (const posizione of posizioni) {
     const ticker = posizione.ticker;
     const c = calcola(posizione);
-    const notizia = (notizie[ticker] || []).find((n) => typeof n.link === "string" && n.link.startsWith("https://"));
+    // La notizia più recente (con "Solo importanti": la più recente tra le importanti)
+    const notizia = (notizie[ticker] || []).find((n) => typeof n.link === "string" && n.link.startsWith("https://") &&
+      (!soloImportanti() || tipoNotizia(ticker, n)));
+    const tipo = notizia ? tipoNotizia(ticker, notizia) : null;
     elencoTitoli.appendChild(creaRigaOggi(
       ticker,
       c && c.oggi !== null ? "oggi " + percentuale(c.oggi) : "–",
       c && c.oggi !== null ? classeColore(c.oggi) : "",
       [
-        notizia ? `${notizia.titolo} (${[notizia.fonte, tempoFa(notizia.data)].filter(Boolean).join(", ")})` : "Nessuna notizia recente.",
+        riassuntoDi(ticker) ? "In breve: " + riassuntoDi(ticker).riassunto : null,
+        notizia ? `${tipo ? "[" + TIPI_NOTIZIA[tipo] + "] " : ""}${notizia.titolo} (${[notizia.fonte, tempoFa(notizia.data)].filter(Boolean).join(", ")})`
+          : soloImportanti() ? "Nessuna notizia importante negli ultimi 7 giorni." : "Nessuna notizia recente.",
         rischioPrincipale(ticker) ? "Rischio principale: " + rischioPrincipale(ticker) : null,
       ]));
   }

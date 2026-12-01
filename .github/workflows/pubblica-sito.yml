@@ -32,11 +32,16 @@ on:
         description: "Fai lavorare subito anche gli agenti, senza aspettare il prossimo giro"
         type: boolean
         default: false
+      profili:
+        description: "Prepara subito profili e concorrenti di tutte le aziende che ne hanno bisogno (fino a un quarto d'ora)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read    # legge il codice, ma NON può più scrivere nel repository
   pages: write      # può pubblicare il sito
   id-token: write   # serve a GitHub per verificare chi sta pubblicando
+  models: read      # può usare l'AI gratuita di GitHub (GitHub Models) per i riassunti delle notizie
 
 concurrency:
   group: pubblica-sito   # mai due pubblicazioni nello stesso momento
@@ -61,7 +66,7 @@ jobs:
           SITO: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir -p data
-          for nome in prezzi storico intraday allarmi notizie analisi serie ai mappa anagrafica mercato; do
+          for nome in prezzi storico intraday allarmi notizie analisi serie ai riassunti mappa anagrafica mercato; do
             # "?t=..." evita di ricevere una copia vecchia dalla memoria di GitHub
             if curl -fsSL "$SITO/data/$nome.json?t=$(date +%s)" -o "/tmp/$nome.json" \
                && python3 -c "import json, sys; json.load(open(sys.argv[1]))" "/tmp/$nome.json" 2>/dev/null; then
@@ -104,6 +109,11 @@ jobs:
           AI_MODELLO: ${{ vars.AI_MODELLO }}
           AI_CHIAMATE_AL_GIORNO: ${{ vars.AI_CHIAMATE_AL_GIORNO }}
           AI_BUDGET_MENSILE_USD: ${{ vars.AI_BUDGET_MENSILE_USD }}
+          # I riassunti delle notizie usano l'AI GRATUITA di GitHub (GitHub Models). Non serve creare niente:
+          # GITHUB_TOKEN è il gettone che GitHub crea da solo a ogni giro (con il permesso "models: read" qui sopra).
+          # AI_NOTIZIE_MODELLO (Variable, facoltativa) sceglie un altro modello gratuito; predefinito openai/gpt-4.1-mini.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AI_NOTIZIE_MODELLO: ${{ vars.AI_NOTIZIE_MODELLO }}
         run: |
           # La libreria di Anthropic serve solo se l'AI è accesa
           if [ -n "$ANTHROPIC_API_KEY" ]; then
@@ -115,6 +125,24 @@ jobs:
             # Negli altri giri (ogni 30 minuti) gli agenti lavorano solo se l'analisi manca
             # o è vecchia: così non si sprecano minuti di GitHub Actions
             python3 scripts/aggiorna_analisi.py --se-vecchia
+          fi
+
+      - name: Prepara profili e concorrenti delle aziende (il biografo)
+        # Nei due giri degli agenti (o con il pulsante "profili"): tutte le aziende il cui profilo ha più di
+        # una settimana, in un colpo solo. È un passo a parte con il suo tempo massimo, così non rallenta
+        # gli altri agenti; di solito ci mette pochi secondi, la prima volta (e una volta a settimana) fino a 15 minuti.
+        # Se Finnhub o Wikipedia non rispondono, restano i profili di prima.
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          GIRO_SERALE: ${{ github.event.schedule == '53 11 * * 1-5' || github.event.schedule == '23 21 * * 1-5' || inputs.agenti == true }}
+          PROFILI: ${{ inputs.profili == true }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: |
+          if [ "$GIRO_SERALE" = "true" ] || [ "$PROFILI" = "true" ]; then
+            python3 scripts/aggiorna_analisi.py --solo-profili
+          else
+            echo "Non è un giro degli agenti: profili e concorrenti si aggiornano al prossimo."
           fi
 
       - name: Prepara la pagina Mercato (mappa, paura e avidità, numeri dell'economia)

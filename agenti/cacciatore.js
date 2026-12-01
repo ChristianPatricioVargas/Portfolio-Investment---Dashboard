@@ -101,7 +101,7 @@ function creaSchedaOccasione(ticker, posto = null, extra = "") {
   const info = document.createElement("div");
   info.className = "info";
   info.innerHTML = `<div class="nome"><span></span><span class="tag"></span></div>
-    <div class="dettaglio motivo"></div><div class="criteri-brevi"></div><div class="dettaglio extra"></div>`;
+    <div class="dettaglio motivo"></div><div class="criteri-brevi"></div><div class="dettaglio riassunto-scheda" hidden></div><div class="dettaglio extra"></div>`;
   info.querySelector(".nome span").textContent = (posto ? posto + ". " : "") + s.nome;
   scheda.classList.toggle("tutti-i-segnali", c.rispettati === 4);
   info.querySelector(".tag").textContent = [s.area, s.settore, `${c.rispettati} su 4`].filter(Boolean).join(" · ");
@@ -115,6 +115,13 @@ function creaSchedaOccasione(ticker, posto = null, extra = "") {
     voce.textContent = `${simbolo} ${criterio.nome}`;
     voce.title = `${stato}: ${criterio.testo}`;
     brevi.appendChild(voce);
+  }
+  // La riga sulle notizie della settimana (AI di GitHub), se c'è
+  const notizieInBreve = riassuntoDi(ticker);
+  if (notizieInBreve) {
+    const riga = info.querySelector(".riassunto-scheda");
+    riga.textContent = "Notizie: " + notizieInBreve.riassunto;
+    riga.hidden = false;
   }
   info.querySelector(".extra").textContent = extra;
   scheda.appendChild(info);
@@ -338,6 +345,7 @@ function disegnaCacciatore() {
     voce.querySelector(".simbolo").textContent = simbolo;
     voce.querySelector(".simbolo").title = stato;
     voce.querySelector("b").textContent = criterio.nome;
+    aggiungiGlossario(voce.querySelector("b"), criterio.nome);
     voce.querySelector("div span").textContent = criterio.testo;
     elenco.appendChild(voce);
   }

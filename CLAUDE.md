@@ -24,6 +24,7 @@ cd scripts && python3 -c "import prova_agenti as p; p.prova_cacciatore()"
 python3 scripts/aggiorna_prezzi.py           # prices, history, news, ntfy alerts → data/*.json
 python3 scripts/aggiorna_analisi.py          # run all agents → data/analisi.json, serie.json, ai.json, grafici/
 python3 scripts/aggiorna_analisi.py --se-vecchia   # only if the analysis is missing/stale
+python3 scripts/aggiorna_analisi.py --solo-profili # only the "biografo": company profiles + peers (separate workflow step)
 
 SIGLE="RO.SW ROG.SW" python3 scripts/trova_sigla.py   # which Yahoo tickers exist
 
