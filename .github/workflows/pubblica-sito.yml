@@ -41,7 +41,6 @@ permissions:
   contents: read    # legge il codice, ma NON può più scrivere nel repository
   pages: write      # può pubblicare il sito
   id-token: write   # serve a GitHub per verificare chi sta pubblicando
-  models: read      # può usare l'AI gratuita di GitHub (GitHub Models) per i riassunti delle notizie
 
 concurrency:
   group: pubblica-sito   # mai due pubblicazioni nello stesso momento
@@ -109,11 +108,11 @@ jobs:
           AI_MODELLO: ${{ vars.AI_MODELLO }}
           AI_CHIAMATE_AL_GIORNO: ${{ vars.AI_CHIAMATE_AL_GIORNO }}
           AI_BUDGET_MENSILE_USD: ${{ vars.AI_BUDGET_MENSILE_USD }}
-          # I riassunti delle notizie usano l'AI GRATUITA di GitHub (GitHub Models). Non serve creare niente:
-          # GITHUB_TOKEN è il gettone che GitHub crea da solo a ogni giro (con il permesso "models: read" qui sopra).
-          # AI_NOTIZIE_MODELLO (Variable, facoltativa) sceglie un altro modello gratuito; predefinito openai/gpt-4.1-mini.
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AI_NOTIZIE_MODELLO: ${{ vars.AI_NOTIZIE_MODELLO }}
+          # I riassunti delle notizie usano l'AI GRATUITA di Groq (senza carta di credito). Sono SPENTI finché
+          # non crei il segreto GROQ_API_KEY. GROQ_MODELLO (Variable, facoltativa) impone un modello; senza,
+          # il programma sceglie da solo un modello gratuito disponibile oggi.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODELLO: ${{ vars.GROQ_MODELLO }}
         run: |
           # La libreria di Anthropic serve solo se l'AI è accesa
           if [ -n "$ANTHROPIC_API_KEY" ]; then

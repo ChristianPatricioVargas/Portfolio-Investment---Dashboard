@@ -3,15 +3,16 @@ notiziario.py = il "CRONISTA": riassume in una riga le notizie della settimana d
 e segna quali notizie sono IMPORTANTI (trimestrali, acquisizioni, indagini, cambi di dirigenti,
 previsioni tagliate), per l'interruttore "solo notizie importanti" della pagina.
 
-Per ogni titolo del portafoglio e per le occasioni che hanno notizie, manda all'AI gratuita di GitHub
-(GitHub Models, vedi github_models.py) SOLO i titoli delle notizie (dati pubblici: titolo, giornale, data)
-e il nome dell'azienda. Mai quote, importi o tesi.
+Per ogni titolo del portafoglio e per le occasioni che hanno notizie, manda all'AI gratuita di Groq
+(vedi groq.py; serve il segreto GROQ_API_KEY) SOLO i titoli delle notizie (dati pubblici: titolo,
+giornale, data) e il nome dell'azienda. Mai quote, importi o tesi.
+(Prima si usava GitHub Models, l'AI gratuita di GitHub: GitHub l'ha chiuso il 30 luglio 2026.)
 
 Freni, per restare nei limiti gratuiti:
   - si chiede un nuovo riassunto solo se le notizie del titolo sono cambiate dall'ultima volta
-  - al massimo MASSIMO_AL_GIORNO richieste al giorno (il piano gratuito ne permette circa 150)
-  - una pausa tra una richiesta e l'altra (il piano gratuito ne permette circa 15 al minuto)
-  - al primo "no" di GitHub (limite raggiunto, permesso mancante) ci si ferma fino al giro dopo
+  - al massimo MASSIMO_AL_GIORNO richieste al giorno (il piano gratuito di Groq ne permette molte di più)
+  - una pausa tra una richiesta e l'altra (il piano gratuito ne permette circa 30 al minuto)
+  - al primo "no" di Groq (limite raggiunto, chiave sbagliata, risposta strana) ci si ferma fino al giro dopo
 
 Se l'AI non risponde restano i riassunti di prima: la pagina funziona lo stesso.
 Le regole per l'AI: italiano semplice, una frase, solo quello che dicono i titoli, nessun consiglio
@@ -25,7 +26,7 @@ import os
 import re
 import time
 
-from agenti import github_models
+from agenti import groq
 
 MASSIMO_AL_GIORNO = 60      # richieste al giorno al massimo (due giri da ~16 titoli ci stanno larghi)
 NOTIZIE_PER_RICHIESTA = 15  # quante notizie per titolo mandiamo all'AI
@@ -112,19 +113,31 @@ def leggi_risposta(testo, elenco=()):
 
 def lavora(stato, titoli, notizie, adesso, chiedi=None, pausa=PAUSA):
     """Aggiorna i riassunti. "titoli" = {sigla: {"nome", "tipo"}} in ordine di importanza (prima i miei).
-    "chiedi" è la funzione che parla con l'AI (le prove ne usano una finta); se manca, si usa GitHub Models
-    con il gettone GITHUB_TOKEN, e senza gettone il cronista resta spento.
+    "chiedi" è la funzione che parla con l'AI (le prove ne usano una finta); se manca, si usa Groq
+    con la chiave GROQ_API_KEY, e senza chiave il cronista resta spento.
     Restituisce lo stato aggiornato, da salvare in data/riassunti.json."""
     stato = dict(stato or {})
     oggi = adesso[:10]
-    modello = (os.environ.get("AI_NOTIZIE_MODELLO") or "").strip() or github_models.MODELLO_PREDEFINITO
+    modello = "prova"
     if chiedi is None:
-        token = (os.environ.get("GITHUB_TOKEN") or "").strip()
-        if not token:
+        chiave = (os.environ.get("GROQ_API_KEY") or "").strip()
+        if not chiave:
             stato["attiva"] = False
-            print("CRONISTA: manca GITHUB_TOKEN, niente riassunti (tengo quelli di prima)")
+            print("CRONISTA: manca il segreto GROQ_API_KEY, niente riassunti (tengo quelli di prima)")
             return stato
-        chiedi = lambda domanda: github_models.chiedi(domanda, token, modello)
+        # Quale modello: uno di quelli che Groq offre davvero oggi (cambiano spesso)
+        try:
+            modello = groq.scegli_modello(groq.modelli(chiave), (os.environ.get("GROQ_MODELLO") or "").strip())
+        except Exception as motivo:
+            stato.update({"attiva": True, "errore": str(motivo)})
+            print(f"CRONISTA: non riesco a leggere i modelli di Groq ({motivo}): tengo i riassunti di prima")
+            return stato
+        if not modello:
+            stato.update({"attiva": True, "errore": "nessun modello di testo disponibile su Groq"})
+            print("CRONISTA: Groq non offre nessun modello di testo adatto: tengo i riassunti di prima")
+            return stato
+        print(f"CRONISTA: uso il modello {modello} di Groq")
+        chiedi = lambda domanda: groq.chiedi(domanda, chiave, modello)
     chiamate = {oggi: (stato.get("chiamate") or {}).get(oggi, 0)}     # il contatore riparte ogni giorno
     vecchi = stato.get("titoli") or {}
     nuovi, errore, fatte = {}, None, 0
@@ -147,7 +160,7 @@ def lavora(stato, titoli, notizie, adesso, chiedi=None, pausa=PAUSA):
             chiamate[oggi] += 1
             fatte += 1
             letto = leggi_risposta(chiedi(messaggi(info.get("nome") or ticker, info.get("tipo"), elenco)), elenco)
-        except github_models.AiNonDisponibile as motivo:
+        except groq.AiNonDisponibile as motivo:
             errore = str(motivo)
             print(f"CRONISTA: {errore}")
             if vecchio:
