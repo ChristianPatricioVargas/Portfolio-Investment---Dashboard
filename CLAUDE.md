@@ -27,7 +27,7 @@ python3 scripts/aggiorna_analisi.py --se-vecchia   # only if the analysis is mis
 
 SIGLE="RO.SW ROG.SW" python3 scripts/trova_sigla.py   # which Yahoo tickers exist
 
-python3 -m http.server   # serve the page locally (needs generated data/*.json to show anything)
+python3 scripts/server_locale.py   # serve the page on :8000 with cache-busting (needs data/*.json to show anything)
 ```
 
 The `anthropic` package is needed to import `avvocato_ai` in tests (`pip install "anthropic>=2.8,<3"`); tests use a fake Claude, no real calls. There is no linter configured.
@@ -56,6 +56,6 @@ Work is merged via PRs from `claude/...` branches into `main`.
 
 - **Prima di iniziare**: fai sempre `git pull`, così parti dall'ultima versione ed eviti conflitti.
 - **Mai su `main`**: lavora sempre su un ramo `claude/...`; `main` riceve le modifiche solo tramite PR.
-- **Vedere la pagina in locale**: servono i file `data/*.json`, ma sono ignorati da git, quindi non li trovi dopo un `git pull`. Scaricali dal sito pubblicato oppure generali con gli script (`aggiorna_prezzi.py`, `aggiorna_analisi.py`) *prima* di lanciare `python3 -m http.server`; senza, la pagina resta vuota.
+- **Vedere la pagina in locale**: servono i file `data/*.json`, ma sono ignorati da git, quindi non li trovi dopo un `git pull`. Scaricali dal sito pubblicato oppure generali con gli script (`aggiorna_prezzi.py`, `aggiorna_analisi.py`) *prima* di lanciare `python3 scripts/server_locale.py`; senza, la pagina resta vuota. Usa questo e non `python3 -m http.server`: con il server semplice il browser può continuare a usare copie vecchie di `app.js` e `agenti/*.js`, e le modifiche sembrano non funzionare.
 - **Prima di aprire una PR**: esegui `python3 scripts/prova_agenti.py` e controlla che tutti i test passino.
 - **Funzioni grosse**: usa `/feature-dev`, che guida passo passo dall'analisi del codice esistente al progetto della modifica.

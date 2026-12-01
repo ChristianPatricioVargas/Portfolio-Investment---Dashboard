@@ -14,16 +14,27 @@ let settoreAperto = null;       // il settore ingrandito (null = tutti i settori
 const CHIAVE_SCELTE_MAPPA = "mappa-scelte-v1";
 const sceltaMappa = { indice: "sp500", periodo: "oggi", grandezza: "smorzata" };
 
-const INDICI_MAPPA = [["sp500", "S&P 500"], ["eurostoxx50", "Euro Stoxx 50"], ["watchlist", "Watchlist"]];
+// Ogni scelta ha anche una spiegazione breve: la mostra il tasto "i" accanto a ogni gruppo di pulsanti
+const INDICI_MAPPA = [
+  ["sp500", "S&P 500", "le 500 aziende più grandi degli Stati Uniti."],
+  ["eurostoxx50", "Euro Stoxx 50", "le 50 aziende più grandi dei Paesi che usano l'euro."],
+  ["watchlist", "Watchlist", "solo i titoli che seguono gli agenti (quelli che hai in watchlist)."],
+];
 // Per ogni periodo: la variazione che dà il colore più acceso. Un +3% in un giorno è tanto,
 // in un anno è poco: per questo la scala cambia con il periodo.
 const PERIODI_MAPPA = [
-  ["oggi", "Oggi", 0.03, "all'ultima seduta"],
-  ["settimana", "1 sett.", 0.06, "in una settimana"],
-  ["mese", "1 mese", 0.10, "in un mese"],
-  ["anno", "Da inizio anno", 0.30, "da inizio anno"],
+  ["oggi", "Oggi", 0.03, "all'ultima seduta", "il colore dice quanto è salita o scesa ogni azienda nell'ultimo giorno di Borsa."],
+  ["settimana", "1 sett.", 0.06, "in una settimana", "la variazione delle ultime 5 sedute (una settimana di Borsa)."],
+  ["mese", "1 mese", 0.10, "in un mese", "la variazione delle ultime 21 sedute (circa un mese)."],
+  ["anno", "Da inizio anno", 0.30, "da inizio anno", "la variazione dal 1° gennaio a oggi."],
 ];
-const GRANDEZZE_MAPPA = [["smorzata", "Smorzata"], ["pura", "Capitalizzazione"], ["uguali", "Uguali"]];
+const GRANDEZZE_MAPPA = [
+  ["smorzata", "Smorzata", "le grandi restano grandi, ma le piccole si vedono lo stesso."],
+  ["pura", "Capitalizzazione", "le aziende che valgono di più in Borsa hanno riquadri più grandi (le giganti coprono quasi tutto)."],
+  ["uguali", "Uguali", "tutti i riquadri hanno la stessa misura."],
+];
+// Quale spiegazione è aperta: "indice", "periodo", "grandezza" oppure null (nessuna)
+let spiegazioneMappa = null;
 
 // Sotto questa larghezza (il telefono) la mappa mostra prima solo i settori: tocchi un settore e si ingrandisce
 const MAPPA_STRETTA = 600;
@@ -409,9 +420,12 @@ function disegnaSelettoriMappa() {
   const riempi = (id, scelte, chiave) => {
     const gruppo = $(id);
     gruppo.innerHTML = "";
+    // Con il mouse, restando sopra un pulsante compare la sua spiegazione (sul telefono c'è il tasto "i")
+    const spiegazioni = Object.fromEntries(SPIEGAZIONI_MAPPA[chiave].scelte.map(([v, n, s]) => [v, `${n}: ${s}`]));
     for (const [valore, nome] of scelte) {
       const pulsante = crea("button", sceltaMappa[chiave] === valore ? "attivo" : "", nome);
       pulsante.type = "button";
+      pulsante.title = spiegazioni[valore];
       pulsante.setAttribute("aria-pressed", String(sceltaMappa[chiave] === valore));
       pulsante.onclick = () => {
         sceltaMappa[chiave] = valore;
@@ -425,6 +439,40 @@ function disegnaSelettoriMappa() {
   riempi("indice-mappa", INDICI_MAPPA, "indice");
   riempi("periodo-mappa", PERIODI_MAPPA, "periodo");
   riempi("grandezza-mappa", GRANDEZZE_MAPPA, "grandezza");
+  disegnaSpiegazioneMappa();
+}
+
+// Il tasto "i" accanto a ogni gruppo: apre (o chiude) sotto i pulsanti la spiegazione di ogni scelta.
+// Un tocco, non il mouse: sull'iPad e sul telefono il "passaci sopra" non esiste.
+const SPIEGAZIONI_MAPPA = {
+  indice: { titolo: "Indice: quali aziende mostra la mappa", scelte: INDICI_MAPPA.map(([v, n, s]) => [v, n, s]) },
+  periodo: { titolo: "Periodo: di quanto tempo è la variazione che dà il colore", scelte: PERIODI_MAPPA.map(([v, n, , , s]) => [v, n, s]) },
+  grandezza: { titolo: "Grandezza: quanto è grande ogni riquadro", scelte: GRANDEZZE_MAPPA.map(([v, n, s]) => [v, n, s]) },
+};
+
+function disegnaSpiegazioneMappa() {
+  for (const tasto of document.querySelectorAll("#sezione-mappa .tasto-info")) {
+    const gruppo = tasto.dataset.spiega;
+    tasto.classList.toggle("attivo", spiegazioneMappa === gruppo);
+    tasto.setAttribute("aria-expanded", String(spiegazioneMappa === gruppo));
+    tasto.onclick = () => {
+      spiegazioneMappa = spiegazioneMappa === gruppo ? null : gruppo;
+      disegnaSpiegazioneMappa();
+    };
+  }
+  const riquadro = $("spiega-mappa");
+  const spiegazione = SPIEGAZIONI_MAPPA[spiegazioneMappa];
+  riquadro.hidden = !spiegazione;
+  riquadro.innerHTML = "";
+  if (!spiegazione) return;
+  riquadro.appendChild(crea("p", "titolo-spiega", spiegazione.titolo));
+  // La scelta attiva è evidenziata, così si capisce subito cosa si sta guardando
+  for (const [valore, nome, testo] of spiegazione.scelte) {
+    const riga = crea("p", sceltaMappa[spiegazioneMappa] === valore ? "scelta-attiva" : "");
+    riga.appendChild(crea("b", "", nome));
+    riga.appendChild(document.createTextNode(": " + testo));
+    riquadro.appendChild(riga);
+  }
 }
 
 // La riga piccola in fondo: da dove arrivano i dati e quanto sono freschi

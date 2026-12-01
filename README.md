@@ -287,6 +287,9 @@ diviso nelle sue aziende, come la "heatmap" di TradingView.
 - **Grandezza** dei riquadri: *Smorzata* (predefinita: la radice quadrata della capitalizzazione, così le grandi
   restano grandi ma si vedono anche le piccole), *Capitalizzazione* (pura) o *Uguali*. Un'azienda senza
   capitalizzazione prende quella mediana dell'indice.
+- Ogni gruppo di pulsanti (Indice, Periodo, Grandezza) ha il suo **nome** e un tasto **"i"**: toccandolo si apre sotto
+  i pulsanti una spiegazione breve di ogni scelta, con quella attiva evidenziata; un secondo tocco la chiude.
+  Con il mouse, restando sopra un pulsante compare la spiegazione di quella scelta.
 - In ogni riquadro, se c'è posto: **logo** (da Finnhub; se manca, un cerchio con l'iniziale), **sigla** e **variazione**.
   Il carattere si adatta al riquadro (da 24 pixel fino a 7), così la sigla compare quasi ovunque. Sui riquadri dove non
   si legge tutto, il **primo tocco** apre un **fumetto** con nome, settore, capitalizzazione e le variazioni dei quattro
