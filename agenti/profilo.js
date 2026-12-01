@@ -66,3 +66,57 @@ function disegnaProfilo() {
     fonte.append(" · ", link);
   }
 }
+
+// ---------- Il confronto con i concorrenti ----------
+// Una piccola tabella: l'azienda e i suoi concorrenti (scelti da Finnhub: stesso settore) con P/E,
+// crescita degli utili e margine netto. In fondo la mediana del gruppo, il "valore di mezzo".
+
+function mediana(valori) {
+  const ordinati = valori.filter((v) => typeof v === "number").sort((a, b) => a - b);
+  if (ordinati.length === 0) return null;
+  const mezzo = Math.floor(ordinati.length / 2);
+  return ordinati.length % 2 ? ordinati[mezzo] : (ordinati[mezzo - 1] + ordinati[mezzo]) / 2;
+}
+
+function disegnaConcorrenti() {
+  const scheda = analisi.titoli[tickerAperto] || {};
+  const elenco = (scheda.concorrenti || {}).elenco || [];
+  $("sezione-concorrenti").hidden = elenco.length === 0;
+  if (elenco.length === 0) return;
+
+  const f = scheda.fondamentali || {};
+  const righe = [
+    { nome: scheda.nome, sigla: scheda.usa || "", pe: f.pe > 0 ? f.pe : null, crescitaUtili: f.crescitaUtiliAnno, margineNetto: f.margineNetto, questa: true },
+    ...elenco.map((c) => ({ ...c, nome: c.nome || c.sigla })),
+  ];
+  const corpo = intestaTabella($("tabella-concorrenti"), [["Azienda", ""], ["P/E", "destra"], ["Utili 12 mesi", "destra"], ["Margine netto", "destra"]]);
+  const cella = (valore, crea2, colore = false) => {
+    const td = crea("td", "destra numero", typeof valore === "number" ? crea2(valore) : "–");
+    if (colore && typeof valore === "number") td.classList.add(classeColore(valore));
+    return td;
+  };
+  for (const r of righe) {
+    const riga = corpo.insertRow();
+    if (r.questa) riga.className = "scelta";
+    // Le aziende che seguiamo già hanno una loro pagina: toccandole si apre
+    else if (r.ticker && analisi.titoli[r.ticker]) {
+      riga.className = "si-tocca";
+      riga.onclick = () => vaiAlTitolo(r.ticker);
+    }
+    const nome = crea("td", "nome-cella");
+    nome.append(crea("b", "", r.nome));
+    if (r.sigla && r.sigla !== r.nome) nome.append(crea("span", "motivo-tesi", r.questa ? "questa azienda" : r.sigla));
+    else if (r.questa) nome.append(crea("span", "motivo-tesi", "questa azienda"));
+    riga.append(nome, cella(r.pe, (v) => numeroIt(v)), cella(r.crescitaUtili, (v) => percUno(v, true), true), cella(r.margineNetto, (v) => percUno(v)));
+  }
+  // La mediana dei soli concorrenti: un termine di paragone per l'azienda
+  const riga = corpo.insertRow();
+  riga.className = "riga-mediana";
+  riga.append(crea("td", "nome-cella tenue", "Mediana dei concorrenti"),
+    cella(mediana(elenco.map((c) => c.pe)), (v) => numeroIt(v)),
+    cella(mediana(elenco.map((c) => c.crescitaUtili)), (v) => percUno(v, true)),
+    cella(mediana(elenco.map((c) => c.margineNetto)), (v) => percUno(v)));
+
+  const c = scheda.concorrenti;
+  $("fonte-concorrenti").textContent = `Fonte: ${c.fonte || "Finnhub"} (concorrenti dello stesso settore, quotati in America) · aggiornato ${dataBreve(c.aggiornato)}`;
+}

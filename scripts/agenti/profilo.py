@@ -5,6 +5,8 @@ Mette insieme, per la pagina di ogni titolo:
   - cosa fa l'azienda: due o tre frasi da Wikipedia (gratuita, prima in italiano, poi in inglese);
     per gli ETF una descrizione scritta a mano in data/titoli.json (campo "descrizione")
   - settore, sede, Borsa, anno di quotazione, sito e capitalizzazione: dal profilo gratuito di Finnhub
+  - i concorrenti (stesso settore, scelti da Finnhub) con tre numeri da confrontare:
+    P/E, crescita degli utili e margine netto
 
 Cosa NON può dire: da dove arrivano i ricavi (per attività e per paese). Finnhub lo dà solo a pagamento
 e Wikipedia non lo scrive in modo ordinato: la pagina lo dice e suggerisce dove trovarlo.
@@ -16,10 +18,11 @@ per questo si può provare con dati finti.
 import re
 from datetime import datetime, timedelta
 
-from agenti import mercato
+from agenti import fondamentale, mercato
 
 GIORNI_PROFILO = 7          # ogni quanto riscaricare il profilo di un'azienda (cambia raramente)
 LUNGHEZZA_DESCRIZIONE = 420  # caratteri al massimo: due o tre frasi
+QUANTI_CONCORRENTI = 4       # quanti concorrenti nella tabella (ognuno può costare una richiesta a Finnhub)
 
 
 def da_aggiornare(vecchio, oggi, giorni=GIORNI_PROFILO):
@@ -100,3 +103,34 @@ def scheda_profilo(grezzo, descrizione, fonte_descrizione, oggi, link_descrizion
         "logo": grezzo.get("logo") if (grezzo.get("logo") or "").startswith("https://") else None,
         "aggiornato": oggi,
     }
+
+
+def scegli_concorrenti(elenco, sigla, quanti=QUANTI_CONCORRENTI):
+    """I primi concorrenti dell'elenco di Finnhub, senza l'azienda stessa e senza doppioni.
+    Finnhub li mette già in ordine di somiglianza."""
+    scelti = []
+    for altra in elenco or []:
+        altra = (altra or "").strip().upper()
+        if altra and altra != (sigla or "").upper() and altra not in scelti:
+            scelti.append(altra)
+    return scelti[:quanti]
+
+
+def numeri_concorrente(metric):
+    """Dai numeri di bilancio di Finnhub, i tre da confrontare (più il margine operativo):
+    gli stessi campi (e lo stesso formato, frazioni) della scheda dell'analista fondamentale."""
+    tondo = lambda v, cifre=4: None if v is None else round(v, cifre)
+    pe = fondamentale.numero(metric, "peTTM")
+    return {
+        "pe": tondo(pe, 2) if pe is not None and pe > 0 else None,   # un P/E negativo (azienda in perdita) non si confronta
+        "crescitaUtili": tondo(fondamentale.frazione(metric, "epsGrowthTTMYoy")),     # ultimi 12 mesi sui 12 precedenti
+        "margineNetto": tondo(fondamentale.frazione(metric, "netProfitMarginTTM")),
+        "margineOperativo": tondo(fondamentale.frazione(metric, "operatingMarginTTM")),
+    }
+
+
+def numeri_da_scheda(f):
+    """Gli stessi numeri, presi dalla scheda dei fondamentali di un'azienda che seguiamo già."""
+    pe = f.get("pe")
+    return {"pe": pe if pe is not None and pe > 0 else None, "crescitaUtili": f.get("crescitaUtiliAnno"),
+            "margineNetto": f.get("margineNetto"), "margineOperativo": f.get("margineOperativo")}

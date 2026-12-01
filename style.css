@@ -1537,3 +1537,8 @@ a.link { text-decoration: none; font-size: 12px; }
 #numeri-profilo { margin-bottom: 10px; }
 #numeri-profilo dd a { font-weight: 600; word-break: break-all; }
 .nota-profilo { margin: 0; }
+.tabella .riga-mediana td { border-top: 1px dashed var(--bordo); font-size: 12px; }
+#tabella-concorrenti .motivo-tesi { display: block; }
+/* Sul telefono le intestazioni vanno a capo, così le quattro colonne stanno nel riquadro */
+#tabella-concorrenti th { white-space: normal; vertical-align: bottom; }
+#tabella-concorrenti .nome-cella { min-width: 90px; }

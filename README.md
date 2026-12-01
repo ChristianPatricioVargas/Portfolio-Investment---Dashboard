@@ -22,7 +22,7 @@ e un file JavaScript che li mostra nella pagina.
 | 🔎 **Analista fondamentale** | *Se* è una buona azienda | P/E, crescita di ricavi e utili, debito, margini, giudizi degli analisti (positivi, neutri, negativi) e giudizio medio, prossima trimestrale | `scripts/agenti/fondamentale.py` | `agenti/fondamentale.js` |
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
-| 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
+| 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -129,6 +129,13 @@ che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a 
   risponde "troppe richieste" il titolo viene ritentato al giro dopo.
   **Da dove guadagna** (ricavi per attività e per paese) non c'è: Finnhub lo dà solo a pagamento. La pagina lo dice e
   suggerisce la relazione annuale dell'azienda.
+- **Concorrenti**: una tabella con l'azienda, fino a 4 concorrenti e la loro **mediana**, con **P/E** (solo se positivo:
+  un'azienda in perdita non si confronta), **crescita degli utili** degli ultimi 12 mesi e **margine netto**.
+  I concorrenti li sceglie Finnhub (`/stock/peers`, gratuito: stesso settore, quotati in America). I numeri di
+  un concorrente che seguiamo già (watchlist) vengono dalla sua scheda; per gli altri basta una richiesta
+  (`/stock/metric`), ricordata per tutto il giro. Si rinnovano insieme al profilo, una volta a settimana.
+  I nomi arrivano dalla watchlist o dalla mappa del mercato; se mancano si vede la sigla. Toccando un concorrente
+  che ha una sua pagina, la si apre.
 
 ### La scheda tesi e "Se vendo oggi"
 
@@ -386,7 +393,7 @@ direttamente al riquadro nella pagina Mercato.
 | Prezzi, storico, analisi tecnica | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
-| Profilo dell'azienda | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione) | Una volta a settimana per titolo |
+| Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |

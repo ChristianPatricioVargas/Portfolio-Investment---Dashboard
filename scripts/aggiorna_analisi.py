@@ -16,8 +16,8 @@ Cosa fa, passo per passo:
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
   6. se esiste il segreto ANTHROPIC_API_KEY, la versione con AI dell'avvocato scrive
      un'analisi pro e contro per pochi titoli al giorno (altrimenti resta spenta)
-  7. il biografo prepara il profilo dell'azienda (cosa fa, sede, settore): una volta a settimana
-     per titolo, da Finnhub e Wikipedia
+  7. il biografo prepara il profilo dell'azienda (cosa fa, sede, settore) e il confronto con
+     i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
   8. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
      che la pagina legge e mostra
 
@@ -46,6 +46,7 @@ FILE_ANALISI = CARTELLA_DATI / "analisi.json"
 FILE_WATCHLIST = CARTELLA_DATI / "watchlist.json"   # le grandi aziende che il cacciatore tiene d'occhio
 FILE_AI = CARTELLA_DATI / "ai.json"          # le analisi scritte dall'AI e il contatore della spesa
 FILE_SERIE = CARTELLA_DATI / "serie.json"     # le linee del grafico tecnico (prezzo e medie mobili)
+FILE_MAPPA = CARTELLA_DATI / "mappa.json"     # la mappa del mercato: serve solo per i nomi dei concorrenti
 # Un file per titolo con le candele giornaliere degli ultimi 5 anni, per il grafico della pagina.
 # Uno per titolo (e non uno solo) perché la pagina scarica solo quello del titolo che apri.
 CARTELLA_GRAFICI = CARTELLA_DATI / "grafici"
@@ -173,6 +174,17 @@ def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
     da_fare = [v for v in elenco if profilo.da_aggiornare(schede[v["ticker"]].get("profilo"), oggi)]
     da_fare.sort(key=lambda v: v["gruppo"] != "portafoglio")
     stato_wiki = {}
+    # Per i concorrenti: i nomi e i numeri delle aziende che conosciamo già (watchlist e mappa del mercato),
+    # così chiediamo a Finnhub solo quelli che mancano
+    conosciute = {}
+    for t in (leggi_json(FILE_MAPPA, {}).get("titoli") or {}).values():
+        if t.get("usa") and t.get("nome"):
+            conosciute[t["usa"]] = {"nome": t["nome"]}
+    for v in elenco:
+        if v["usa"]:
+            f = schede[v["ticker"]].get("fondamentali")
+            conosciute[v["usa"]] = {"nome": v["nome"], "ticker": v["ticker"],
+                                    "numeri": profilo.numeri_da_scheda(f) if f and dati_recenti(schede[v["ticker"]], oggi) else None}
     for voce in da_fare[:PROFILI_PER_GIRO]:
         ticker, scheda = voce["ticker"], schede[voce["ticker"]]
         grezzo = {}
@@ -208,8 +220,31 @@ def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
             for campo in ("industria", "settore", "paese", "borsa", "quotataDal", "sito", "capitalizzazione", "logo"):
                 nuovo[campo] = nuovo[campo] or vecchio.get(campo)
         scheda["profilo"] = nuovo
+        if finnhub and voce["usa"] and voce["tipo"] == "Azione":
+            try:
+                scheda["concorrenti"] = cerca_concorrenti(finnhub, voce["usa"], conosciute, oggi)
+            except (FonteNonDisponibile, TitoloNonCoperto) as errore:
+                print(f"SENZA concorrenti {ticker}: {errore}")
+            except Exception as errore:
+                errori.append(f"concorrenti {ticker}: {errore}")
+                print(f"ERRORE concorrenti {ticker}: {errore} (tengo quelli di prima, se ci sono)")
         print(f"PROFILO {ticker}: {'descrizione da ' + fonte if testo else 'senza descrizione'}"
-              f"{', profilo Finnhub' if grezzo else ''}")
+              f"{', profilo Finnhub' if grezzo else ''}, {len((scheda.get('concorrenti') or {}).get('elenco') or [])} concorrenti")
+
+
+def cerca_concorrenti(finnhub, sigla, conosciute, oggi):
+    """I concorrenti di un'azienda con i loro numeri. Per quelli che seguiamo già usiamo la scheda dei
+    fondamentali; per gli altri una richiesta a Finnhub (e la ricordiamo per il resto del giro)."""
+    elenco = []
+    for altra in profilo.scegli_concorrenti(finnhub.concorrenti(sigla), sigla):
+        nota = conosciute.setdefault(altra, {})
+        if nota.get("numeri") is None:
+            try:
+                nota["numeri"] = profilo.numeri_concorrente(finnhub.numeri(altra))
+            except TitoloNonCoperto:
+                nota["numeri"] = profilo.numeri_concorrente({})    # una riga senza numeri: la pagina scrive "–"
+        elenco.append({"sigla": altra, "nome": nota.get("nome"), "ticker": nota.get("ticker"), **nota["numeri"]})
+    return {"elenco": elenco, "fonte": "Finnhub", "aggiornato": oggi}
 
 
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):

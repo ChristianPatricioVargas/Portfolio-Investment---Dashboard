@@ -598,6 +598,47 @@ def prova_profilo():
     assert profilo.da_aggiornare({"aggiornato": "2026-11-07"}, OGGI)
 
 
+class FinnhubConcorrentiFinto:
+    """Un Finnhub inventato per i concorrenti: ricorda quali numeri gli sono stati chiesti."""
+    def __init__(self):
+        self.chiesti = []
+
+    def concorrenti(self, sigla):
+        return [sigla, "BBB", "CCC", "AAA", "DDD", "EEE", "FFF"]
+
+    def numeri(self, sigla):
+        self.chiesti.append(sigla)
+        if sigla == "DDD":
+            raise TitoloNonCoperto("DDD non coperto")
+        return {"peTTM": -5.0 if sigla == "CCC" else 18.5, "epsGrowthTTMYoy": 12.0, "netProfitMarginTTM": 21.0,
+                "operatingMarginTTM": 30.0}
+
+
+def prova_concorrenti():
+    import aggiorna_analisi
+    assert profilo.scegli_concorrenti(["SAP", "ORCL", "orcl", "", "CRM", "INTU", "ADBE", "NOW"], "SAP") == ["ORCL", "CRM", "INTU", "ADBE"]
+    numeri = profilo.numeri_concorrente({"peTTM": 25.123, "epsGrowthTTMYoy": -8.0, "netProfitMarginTTM": 15.0})
+    assert numeri == {"pe": 25.12, "crescitaUtili": -0.08, "margineNetto": 0.15, "margineOperativo": None}
+    # Un'azienda in perdita ha un P/E negativo: non si confronta
+    assert profilo.numeri_concorrente({"peTTM": -3.0})["pe"] is None
+    # AAA la seguiamo già (watchlist): i suoi numeri vengono dalla scheda, senza chiederli a Finnhub
+    conosciute = {"AAA": {"nome": "Azienda A", "ticker": "AAA.DE",
+                          "numeri": profilo.numeri_da_scheda({"pe": 30.0, "crescitaUtiliAnno": 0.2, "margineNetto": 0.1, "margineOperativo": 0.2})},
+                  "BBB": {"nome": "Azienda B"}}
+    finto = FinnhubConcorrentiFinto()
+    risultato = aggiorna_analisi.cerca_concorrenti(finto, "SAP", conosciute, OGGI)
+    assert [c["sigla"] for c in risultato["elenco"]] == ["BBB", "CCC", "AAA", "DDD"]
+    assert finto.chiesti == ["BBB", "CCC", "DDD"]          # AAA no: la conoscevamo già
+    b, c, a, d = risultato["elenco"]
+    assert b["nome"] == "Azienda B" and b["pe"] == 18.5 and uguale(b["crescitaUtili"], 0.12) and uguale(b["margineNetto"], 0.21)
+    assert c["pe"] is None and c["nome"] is None
+    assert a["ticker"] == "AAA.DE" and a["pe"] == 30.0
+    assert d["pe"] is None and d["margineNetto"] is None     # non coperto: riga senza numeri, nessun errore
+    # Un secondo titolo con gli stessi concorrenti non richiede di nuovo i numeri (restano in memoria per il giro)
+    aggiorna_analisi.cerca_concorrenti(finto, "XYZ", conosciute, OGGI)
+    assert finto.chiesti == ["BBB", "CCC", "DDD"]
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -605,7 +646,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
-         prova_profilo]
+         prova_profilo, prova_concorrenti]
 
 
 # ---------- Prova dal vivo (con internet) ----------

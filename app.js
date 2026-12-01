@@ -481,6 +481,7 @@ function disegnaTitolo() {
   disegnaProfilo();
   disegnaTecnico();
   disegnaFondamentali();
+  disegnaConcorrenti();
   disegnaCacciatore();
   disegnaAvvocato();
   disegnaTesi();
