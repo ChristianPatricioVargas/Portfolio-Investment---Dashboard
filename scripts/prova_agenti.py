@@ -744,7 +744,7 @@ def notizie_finte(quante, inizio=0):
 
 def prova_cronista():
     import json as _json
-    from agenti import github_models
+    from agenti import groq
     domande = []
     def ai_finta(messaggi):
         domande.append(messaggi)
@@ -785,7 +785,7 @@ def prova_cronista():
     assert stato["titoli"]["A.DE"] == vecchio
     # GitHub dice "basta" (limite gratuito): ci si ferma, i riassunti di prima restano, la pagina lo sa
     def ai_chiusa(messaggi):
-        raise github_models.AiNonDisponibile("limite raggiunto")
+        raise groq.AiNonDisponibile("limite raggiunto")
     notizie["A.DE"], notizie["E.DE"] = notizie_finte(2, 200), notizie_finte(2, 300)
     stato = notiziario.lavora(stato, titoli, notizie, "2026-11-16T12:00:00Z", chiedi=ai_chiusa, pausa=0)
     assert stato["errore"] == "limite raggiunto" and stato["chiamate"] == {"2026-11-16": 1}
@@ -795,49 +795,70 @@ def prova_cronista():
     domande.clear()
     stato = notiziario.lavora({}, molti, {t: notizie_finte(1, i) for i, t in enumerate(molti)}, "2026-11-17T12:00:00Z", chiedi=ai_finta, pausa=0)
     assert len(domande) == notiziario.MASSIMO_AL_GIORNO
-    # Senza gettone (es. in locale) il cronista resta spento e tiene quello che c'era
-    os.environ.pop("GITHUB_TOKEN", None)
-    spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    # Senza chiave (es. in locale) il cronista resta spento e tiene quello che c'era
+    # (la chiave vera, se c'è, si rimette a posto subito dopo: serve alla prova dal vivo)
+    gettone = os.environ.pop("GROQ_API_KEY", None)
+    try:
+        spento = notiziario.lavora({"titoli": {"A.DE": vecchio}}, titoli, notizie, "2026-11-18T12:00:00Z")
+    finally:
+        if gettone is not None:
+            os.environ["GROQ_API_KEY"] = gettone
     assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
 
 
 
-def prova_github_models():
-    """Il fattorino dell'AI di GitHub, con un finto server: la richiesta giusta, e un secondo tentativo senza formato JSON."""
+def prova_groq():
+    """Il fattorino dell'AI di Groq, con un finto server: scelta del modello, richiesta giusta,
+    secondo tentativo senza formato JSON, chiave rifiutata, rimandi (la chiave non li segue), risposte strane."""
     import io
     import json as _json
     import urllib.error
-    import urllib.request
-    from agenti import github_models
+    from agenti import groq
+    # La scelta del modello: quello imposto se esiste, poi i preferiti, mai uno per la voce o la moderazione
+    assert groq.scegli_modello(["whisper-large-v3", "openai/gpt-oss-20b", "llama-3.1-8b-instant"]) == "llama-3.1-8b-instant"
+    assert groq.scegli_modello(["whisper-large-v3", "openai/gpt-oss-20b"], "qwen/qwen3-32b") == "openai/gpt-oss-20b"
+    assert groq.scegli_modello(["nuovo-modello-x", "llama-guard-4"], "nuovo-modello-x") == "nuovo-modello-x"
+    assert groq.scegli_modello(["whisper-large-v3", "playai-tts"]) is None
     richieste = []
-    originale = urllib.request.urlopen
-    def finto_urlopen(richiesta, timeout=None):
-        corpo = _json.loads(richiesta.data)
+    def finto_server(richiesta, timeout=None):
+        corpo = _json.loads(richiesta.data) if richiesta.data else None
         richieste.append((richiesta, corpo))
+        if richiesta.full_url.endswith("/models"):
+            return io.BytesIO(_json.dumps({"data": [{"id": "openai/gpt-oss-20b", "active": True},
+                                                    {"id": "llama-3.1-8b-instant", "active": False}]}).encode())
         if "response_format" in corpo:
             raise urllib.error.HTTPError(richiesta.full_url, 400, "formato non accettato", {}, io.BytesIO(b""))
         return io.BytesIO(_json.dumps({"choices": [{"message": {"content": '{"riassunto": "ok"}'}}]}).encode())
-    urllib.request.urlopen = finto_urlopen
+    originale = groq.apri
+    groq.apri = finto_server
     try:
-        testo = github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
+        assert groq.modelli("chiave-finta") == ["openai/gpt-oss-20b"]          # quelli non attivi non contano
+        testo = groq.chiedi([{"role": "user", "content": "ciao"}], "chiave-finta", "openai/gpt-oss-20b")
     finally:
-        urllib.request.urlopen = originale
-    assert testo == '{"riassunto": "ok"}' and len(richieste) == 2
-    richiesta, corpo = richieste[0]
-    assert richiesta.full_url == "https://models.github.ai/inference/chat/completions"
-    assert richiesta.get_header("Authorization") == "Bearer gettone-finto" and corpo["model"] == "openai/gpt-4.1-mini"
-    # Limite raggiunto (429): un errore "pulito", che non contiene il gettone
-    def limite(richiesta, timeout=None):
-        raise urllib.error.HTTPError(richiesta.full_url, 429, "troppe richieste", {}, io.BytesIO(b""))
-    urllib.request.urlopen = limite
-    try:
-        github_models.chiedi([{"role": "user", "content": "ciao"}], "gettone-finto")
-        assert False, "doveva fermarsi"
-    except github_models.AiNonDisponibile as errore:
-        assert "gettone" not in str(errore) and "limite" in str(errore)
-    finally:
-        urllib.request.urlopen = originale
+        groq.apri = originale
+    assert testo == '{"riassunto": "ok"}'
+    assert [r.full_url for r, _ in richieste] == ["https://api.groq.com/openai/v1/models"] + ["https://api.groq.com/openai/v1/chat/completions"] * 2
+    richiesta, corpo = richieste[1]
+    assert richiesta.get_method() == "POST" and richiesta.get_header("Authorization") == "Bearer chiave-finta"
+    assert corpo["model"] == "openai/gpt-oss-20b" and corpo["reasoning_effort"] == "low" and corpo["max_tokens"] >= 1500
+    assert "response_format" not in richieste[2][1]                       # il secondo tentativo, senza formato JSON
 
+    def errore_atteso(server, parola):
+        groq.apri = server
+        try:
+            groq.chiedi([{"role": "user", "content": "ciao"}], "chiave-finta", "llama-3.1-8b-instant")
+            assert False, "doveva fermarsi"
+        except groq.AiNonDisponibile as errore:
+            assert "chiave-finta" not in str(errore) and parola in str(errore), str(errore)
+        finally:
+            groq.apri = originale
+    errore = lambda codice, intestazioni=None: (lambda r, timeout=None: (_ for _ in ()).throw(
+        urllib.error.HTTPError(r.full_url, codice, "errore", intestazioni or {}, io.BytesIO(b""))))
+    errore_atteso(errore(401), "GROQ_API_KEY")
+    errore_atteso(errore(429), "limite")
+    errore_atteso(errore(307, {"Location": "https://sito-strano.example/"}), "rimanda")
+    errore_atteso(errore(500), "500")
+    errore_atteso(lambda r, timeout=None: io.BytesIO(b"OK"), "formato inatteso")
 
 
 def prova_biografo_wikipedia():
@@ -892,7 +913,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
-         prova_cronista, prova_github_models, prova_biografo_wikipedia]
+         prova_cronista, prova_groq, prova_biografo_wikipedia]
 
 
 # ---------- Prova dal vivo (con internet) ----------
@@ -953,7 +974,25 @@ def prova_dal_vivo():
             if not errori_nasdaq else f"ERRORE {errori_nasdaq[0]}"
     except Exception as errore:
         stato_nasdaq = f"ERRORE {type(errore).__name__}: {errore}"
+    # L'AI gratuita di Groq (riassunti delle notizie): risponde? Solo informativo, non fa fallire la prova
+    chiave_ai = (os.environ.get("GROQ_API_KEY") or "").strip()
+    if chiave_ai:
+        from agenti import groq, notiziario
+        try:
+            disponibili = groq.modelli(chiave_ai)
+            modello = groq.scegli_modello(disponibili, (os.environ.get("GROQ_MODELLO") or "").strip())
+            prova = [{"titolo": "SAP presenta i conti del terzo trimestre: ricavi in crescita del 10%", "fonte": "Prova",
+                      "link": "https://esempio.it/1", "data": oggi}]
+            letto = notiziario.leggi_risposta(groq.chiedi(notiziario.messaggi("SAP", "Azione", prova), chiave_ai, modello), prova)
+            stato_ai = (f"risponde con {modello}: «{letto['riassunto']}» ({len(letto['importanti'])} notizia importante)" if letto
+                        else f"risponde con {modello}, ma la risposta è stata scartata")
+            stato_ai += f". Modelli disponibili: {', '.join(sorted(m for m in disponibili if m))}"
+        except Exception as errore:
+            stato_ai = f"ERRORE {type(errore).__name__}: {errore}"
+    else:
+        stato_ai = "non provata (manca il segreto GROQ_API_KEY)"
     righe += ["", f"Prezzi storici (analisi tecnica): {prezzi_ok} titoli su {len(campione)}.",
+              f"AI gratuita di Groq (riassunti delle notizie): {stato_ai}.",
               f"Capitalizzazioni dal Nasdaq (mappa del mercato): {stato_nasdaq}.",
               f"Fondamentali e analisti: {conti_ok} titoli su {len(campione)}.",
               f"Grafico a 5 anni (SAP.DE): {stato_storia}."]

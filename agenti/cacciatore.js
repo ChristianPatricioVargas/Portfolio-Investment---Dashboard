@@ -116,7 +116,7 @@ function creaSchedaOccasione(ticker, posto = null, extra = "") {
     voce.title = `${stato}: ${criterio.testo}`;
     brevi.appendChild(voce);
   }
-  // La riga sulle notizie della settimana (AI di GitHub), se c'è
+  // La riga sulle notizie della settimana (AI di Groq), se c'è
   const notizieInBreve = riassuntoDi(ticker);
   if (notizieInBreve) {
     const riga = info.querySelector(".riassunto-scheda");

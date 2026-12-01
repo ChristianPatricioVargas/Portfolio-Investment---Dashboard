@@ -39,12 +39,14 @@ jobs:
       - name: Prove dei calcoli (con dati finti, senza internet)
         run: python3 scripts/prova_agenti.py
 
-      - name: Prova dal vivo delle fonti (Yahoo Finance per i prezzi, Finnhub per i fondamentali)
+      - name: Prova dal vivo delle fonti (Yahoo Finance per i prezzi, Finnhub per i fondamentali, AI di Groq)
         # La tabella con il risultato compare nella pagina dell'esecuzione, sotto "Summary"
         run: python3 scripts/prova_agenti.py --dal-vivo
         env:
           # La chiave gratuita di Finnhub (fondamentali): sta nei Secrets, non nel codice
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          # La chiave gratuita di Groq (riassunti delle notizie): sta nei Secrets, non nel codice
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
 
       - name: Prova delle sigle di Yahoo scritte a mano (solo se ce ne sono)
         if: ${{ always() && inputs.sigle != '' }}

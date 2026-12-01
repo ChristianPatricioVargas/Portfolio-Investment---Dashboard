@@ -1,5 +1,5 @@
 // agenti/notiziario.js = la parte della pagina del CRONISTA: una riga sulle notizie della settimana.
-// Il riassunto lo scrive due volte al giorno l'AI gratuita di GitHub (scripts/agenti/notiziario.py),
+// Il riassunto lo scrive due volte al giorno l'AI gratuita di Groq (scripts/agenti/notiziario.py),
 // leggendo solo i titoli delle notizie. Qui lo mostriamo: sopra le notizie del titolo, nelle schede
 // delle occasioni e nella pagina Oggi. Se il file non c'è (o l'AI non ha risposto) non compare niente.
 
@@ -18,7 +18,7 @@ function disegnaRiassuntoNotizie() {
   blocco.hidden = !r;
   if (!r) return;
   $("testo-riassunto").textContent = r.riassunto;
-  $("fonte-riassunto").textContent = `Riassunto automatico dei titoli delle notizie (AI gratuita di GitHub, ${momento(r.fatto)}): può sbagliare o semplificare, leggi le notizie.`;
+  $("fonte-riassunto").textContent = `Riassunto automatico dei titoli delle notizie (AI gratuita di Groq, ${momento(r.fatto)}): può sbagliare o semplificare, leggi le notizie.`;
 }
 
 // ---------- Le notizie importanti e l'interruttore "solo notizie importanti" ----------

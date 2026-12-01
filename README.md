@@ -24,7 +24,7 @@ e un file JavaScript che li mostra nella pagina.
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
 | 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
 | 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
-| 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di GitHub | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
+| 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di Groq | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -50,7 +50,7 @@ Scelte di progetto:
 
 - **Dati personali solo in locale.** Gli agenti su GitHub lavorano solo su dati pubblici. Acquisti, tesi e
   titoli tolti dalla watchlist stanno nel browser (`localStorage`) e nel backup.
-- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`) stanno in GitHub Secrets.
+- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`) stanno in GitHub Secrets.
 - **Pochi minuti di GitHub Actions.** I prezzi si aggiornano ogni 30 minuti; gli agenti lavorano due volte al giorno:
   alle 11:53 UTC (in Italia 12:53 d'inverno, 13:53 d'estate) e alle 21:23 UTC (dopo la chiusura di Wall Street).
   Ogni giro dura circa 8 minuti. Se un giro salta, lavorano al primo giro utile.
@@ -442,7 +442,7 @@ direttamente al riquadro nella pagina Mercato.
 | Prezzi, storico, analisi tecnica, dividendi e split | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
-| Riassunto delle notizie | GitHub Models (AI gratuita di GitHub) | Con il gettone automatico di GitHub Actions, nessun segreto |
+| Riassunto delle notizie | Groq (AI gratuita, senza carta di credito) | Con la chiave gratuita `GROQ_API_KEY` nei Secrets |
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
@@ -567,23 +567,47 @@ titolo, giornale e da quanto tempo è uscita; toccandola si apre l'articolo.
 Le parole da cercare sono nei campi `notizie` (italiano) e `notizie_en` (inglese, per Yahoo) di `data/titoli.json`.
 Per gli ETF si cercano notizie sull'indice e sui mercati, perché di notizie sul singolo ETF ce ne sono poche.
 
-### In breve: il riassunto con l'AI gratuita di GitHub
+### In breve: il riassunto con l'AI gratuita di Groq
 
 Sopra le notizie di ogni titolo (miei e occasioni), nelle schede della pagina Occasioni e in "Cosa è successo ai miei
 titoli" della pagina Oggi c'è **una riga che riassume le notizie della settimana**. La scrive il cronista
-(`scripts/agenti/notiziario.py`) nei due giri degli agenti, con **GitHub Models**, l'AI gratuita di GitHub
-(modello predefinito `openai/gpt-4.1-mini`, si cambia con la Variable `AI_NOTIZIE_MODELLO`).
+(`scripts/agenti/notiziario.py`) nei due giri degli agenti, con l'AI gratuita di **Groq** (GroqCloud: un'azienda
+americana che fa girare modelli open source; non è Grok di Elon Musk). Il fattorino è `scripts/agenti/groq.py`.
 
-- **Gratis e senza segreti**: usa il gettone che GitHub crea da solo a ogni giro (`GITHUB_TOKEN`), con il permesso
-  `models: read` nel workflow. Non c'è niente da creare né da pagare.
+- **È spenta finché non crei il segreto `GROQ_API_KEY`** (vedi sotto). Senza, la pagina funziona lo stesso.
+- **Gratis**: il piano gratuito di Groq non chiede la carta di credito (circa 30 richieste al minuto e un tetto al giorno
+  per modello; a noi ne servono una trentina al giorno). Le condizioni del servizio vietano a Groq di usare domande e
+  risposte per addestrare i modelli.
+- **Quale modello**: i modelli gratuiti di Groq cambiano spesso, quindi a ogni giro il programma chiede quali ci sono e
+  prende il primo di una lista di preferenze (`PREFERITI` in `groq.py`). Con la Variable `GROQ_MODELLO` se ne impone uno.
 - **Solo dati pubblici**: all'AI arrivano il nome del titolo e i titoli delle notizie (giornale e data), al massimo 15.
-- **Dentro i limiti gratuiti** (per i modelli piccoli circa 15 richieste al minuto e 150 al giorno): una richiesta per
-  titolo solo se le sue notizie sono cambiate, al massimo 60 al giorno, 4,5 secondi tra una e l'altra, prima i miei
-  titoli e poi le occasioni. Al primo rifiuto di GitHub ci si ferma fino al giro dopo.
+- **Dentro i limiti gratuiti**: una richiesta per titolo solo se le sue notizie sono cambiate, al massimo 60 al giorno,
+  4,5 secondi tra una e l'altra, prima i miei titoli e poi le occasioni. Al primo rifiuto (limite, chiave sbagliata,
+  risposta strana) ci si ferma fino al giro dopo, e il registro di GitHub Actions dice perché.
 - **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
   Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Sicurezza della chiave**: sta solo nei Secrets di GitHub, non viene mai scritta nel registro e viaggia solo verso
+  `api.groq.com` (il fattorino non segue rimandi verso altri siti).
+- **Prova dal vivo**: "Prova agenti" (a ogni pull request sui programmi, o a mano) chiede un riassunto di prova
+  e scrive sotto "Summary" il risultato e i modelli disponibili.
 - **Se non risponde** restano i riassunti di prima (per 7 giorni) e la pagina funziona lo stesso. Il riassunto dice
   sempre che è automatico e può sbagliare. I riassunti stanno in `data/riassunti.json` (non nel repository).
+
+Perché Groq e non l'AI di GitHub: all'inizio il cronista usava GitHub Models, ma GitHub l'ha chiuso il 30 luglio 2026
+([annuncio](https://github.blog/changelog/2026-07-01-github-models-is-being-fully-retired-on-july-30-2026/)):
+l'indirizzo risponde solo "OK". Una diagnosi fatta da GitHub Actions l'ha confermato.
+
+**Per accenderla** (5 minuti, gratis, senza carta di credito):
+
+1. vai su [console.groq.com](https://console.groq.com), crea un account (meglio uno solo per questo) e attiva la
+   verifica in due passaggi; **non inserire una carta di credito**;
+2. in **API Keys → Create API Key** crea una chiave chiamata per esempio `dashboard-notizie` e copiala
+   (si vede una volta sola);
+3. su GitHub: **Settings → Secrets and variables → Actions → New repository secret**, nome `GROQ_API_KEY`,
+   incolla la chiave e salva. Non incollarla mai altrove (codice, chat, messaggi);
+4. prova: **Actions → Prova agenti → Run workflow**; sotto "Summary" la riga "AI gratuita di Groq" deve dire "risponde".
+
+Per spegnerla basta cancellare il segreto (o la chiave su console.groq.com).
 
 ### Solo notizie importanti
 
