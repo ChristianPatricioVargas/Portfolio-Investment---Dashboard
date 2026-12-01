@@ -137,9 +137,14 @@ che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a 
   (prima in italiano, poi in inglese; si accetta solo una pagina che ha il nome dell'azienda nel titolo, e le parentesi
   con pronunce e nomi stranieri vengono tolte), più settore, sede, anno di quotazione, sito e capitalizzazione dal profilo
   gratuito di Finnhub (`/stock/profile2`, della quotazione americana). Per gli **ETF** la descrizione è scritta a mano
-  nel campo `descrizione` di `data/titoli.json`. Il profilo si rinnova **una volta a settimana** per titolo, al massimo
-  25 titoli per giro (prima quelli del portafoglio), con una pausa di 2 secondi tra le richieste a Wikipedia; se Wikipedia
-  risponde "troppe richieste" il titolo viene ritentato al giro dopo.
+  nel campo `descrizione` di `data/titoli.json`. Il biografo lavora in un **passo a parte** del workflow
+  (`aggiorna_analisi.py --solo-profili`, tempo massimo 45 minuti), nei due giri degli agenti: rinnova **tutte insieme**
+  le aziende il cui profilo ha più di una settimana (prima quelle del portafoglio). Di solito ci mette pochi secondi;
+  la prima volta, e poi una volta a settimana, fino a un quarto d'ora. Per farlo partire subito:
+  **Actions → Aggiorna prezzi e pubblica sito → Run workflow** con "Prepara subito profili e concorrenti" spuntato.
+  **Wikipedia**: la descrizione cambia di rado, quindi si richiede **ogni 3 mesi** (settore, sito e concorrenti da
+  Finnhub ogni settimana); 2 secondi tra una richiesta e l'altra; se risponde "troppe richieste" (errore 429) si aspetta
+  quanto chiede (al massimo un minuto) e si riprova; solo se insiste, le aziende rimaste si fanno al giro dopo.
   **Da dove guadagna** (ricavi per attività e per paese) non c'è: Finnhub lo dà solo a pagamento. La pagina lo dice e
   suggerisce la relazione annuale dell'azienda.
 - **Concorrenti**: una tabella con l'azienda, fino a 4 concorrenti e la loro **mediana**, con **P/E** (solo se positivo:

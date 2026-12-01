@@ -16,6 +16,7 @@ per questo si può provare con dati finti.
 """
 
 import re
+import unicodedata
 from datetime import datetime, timedelta
 
 from agenti import fondamentale, mercato
@@ -55,13 +56,18 @@ def pulisci_descrizione(testo):
     return taglio.rsplit(" ", 1)[0] + "…"
 
 
+def senza_accenti(testo):
+    """"L'Oréal" → "L'Oreal": senza accenti il confronto tra il nome e il titolo della pagina funziona sempre."""
+    return "".join(c for c in unicodedata.normalize("NFKD", testo or "") if not unicodedata.combining(c))
+
+
 def descrizione_wiki(risposta, nome):
     """Dalla ricerca di Wikipedia, le prime frasi della pagina dell'azienda.
     Come per le nuove quotazioni, la accettiamo solo se il titolo della pagina contiene il nome
     dell'azienda: la ricerca a volte trova tutt'altro."""
-    chiave = mercato.nome_proprio(nome)
+    chiave = mercato.nome_proprio(senza_accenti(nome))
     for pagina in ((risposta or {}).get("query") or {}).get("pages") or []:
-        titolo = re.sub(r"[^a-z0-9]", "", (pagina.get("title") or "").lower())
+        titolo = re.sub(r"[^a-z0-9]", "", senza_accenti(pagina.get("title") or "").lower())
         if not chiave or chiave not in titolo:
             continue
         testo = pulisci_descrizione(pagina.get("extract"))
@@ -76,7 +82,7 @@ def numero(valore):
     return valore
 
 
-def scheda_profilo(grezzo, descrizione, fonte_descrizione, oggi, link_descrizione=""):
+def scheda_profilo(grezzo, descrizione, fonte_descrizione, oggi, link_descrizione="", descrizione_del=None):
     """Il profilo pronto per la pagina. "grezzo" è la risposta di Finnhub (/stock/profile2), anche vuota.
     "descrizione" è il testo su cosa fa l'azienda (o None)."""
     grezzo = grezzo or {}
@@ -90,6 +96,8 @@ def scheda_profilo(grezzo, descrizione, fonte_descrizione, oggi, link_descrizion
     return {
         "descrizione": descrizione or None,
         "fonteDescrizione": fonte_descrizione or None,
+        # Il giorno in cui la descrizione è stata presa (si richiede ogni 3 mesi: cambia di rado)
+        "descrizioneDel": (descrizione_del or oggi) if descrizione else None,
         # Il link alla pagina di Wikipedia da cui viene la descrizione (solo indirizzi sicuri)
         "linkDescrizione": link_descrizione if (link_descrizione or "").startswith("https://") else None,
         "industria": industria or None,          # il settore di Finnhub, in inglese (es. "Semiconductors")

@@ -19,8 +19,8 @@ Cosa fa, passo per passo:
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
   6. se esiste il segreto ANTHROPIC_API_KEY, la versione con AI dell'avvocato scrive
      un'analisi pro e contro per pochi titoli al giorno (altrimenti resta spenta)
-  7. il biografo prepara il profilo dell'azienda (cosa fa, sede, settore) e il confronto con
-     i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
+  7. (in un passo a parte, con --solo-profili) il biografo prepara il profilo dell'azienda e il
+     confronto con i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
   8. il cronista riassume in una riga le notizie della settimana di ogni titolo, con l'AI gratuita
      di GitHub (GitHub Models): solo i titoli delle notizie, dati pubblici
   9. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
@@ -30,7 +30,8 @@ Se un titolo non risponde, tiene la scheda del giorno prima.
 Nessun dato personale passa di qui: solo dati pubblici.
 
 Opzioni:
-  --se-vecchia   lavora solo se l'ultima analisi ha più di 30 ore (o non esiste)
+  --se-vecchia    lavora solo se l'ultima analisi ha più di 30 ore (o non esiste)
+  --solo-profili  fa lavorare solo il biografo (profili e concorrenti), sull'analisi già salvata
 """
 
 import json
@@ -38,6 +39,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 from datetime import datetime, timedelta, timezone
 
@@ -61,8 +63,9 @@ ORE_VALIDITA = 30   # dopo quante ore l'analisi è considerata "vecchia"
 GIORNI_DATI_VALIDI = 7      # fondamentali più vecchi di così non entrano in classifica
 NOTIZIE_PER_OCCASIONI = 12  # per quanti titoli della classifica scarichiamo le notizie
 OCCASIONI_PER_AI = 5        # quante occasioni (oltre alle azioni del portafoglio) può analizzare l'AI
-PROFILI_PER_GIRO = 25       # quanti profili di aziende rinnovare al massimo in un giro (ognuno vale una settimana)
 PAUSA_WIKIPEDIA = 2.0       # secondi tra una richiesta a Wikipedia e l'altra (lo chiede Wikipedia)
+ATTESA_MASSIMA_WIKIPEDIA = 60   # se Wikipedia dice "rallenta", aspettiamo al massimo così tanti secondi
+GIORNI_DESCRIZIONE = 90     # la descrizione di un'azienda cambia di rado: la richiediamo a Wikipedia ogni 3 mesi
 FORMATO_ORA = "%Y-%m-%dT%H:%M:%SZ"
 
 
@@ -145,12 +148,27 @@ def notizie_occasioni(elenco, da_seguire):
     scrivi_json(FILE_NOTIZIE, dati)
 
 
+def chiedi_a_wikipedia(indirizzo):
+    """Una richiesta a Wikipedia. Se risponde "troppe richieste" (errore 429) aspettiamo quanto chiede
+    (l'intestazione Retry-After, al massimo un minuto) e riproviamo una volta sola."""
+    for tentativo in range(2):
+        try:
+            return json.loads(scarica_testo(indirizzo))
+        except urllib.error.HTTPError as errore:
+            if errore.code != 429 or tentativo == 1:
+                raise
+            attesa = errore.headers.get("Retry-After") if errore.headers else None
+            attesa = min(int(attesa), ATTESA_MASSIMA_WIKIPEDIA) if attesa and attesa.isdigit() else 30
+            print(f"Wikipedia chiede di rallentare: aspetto {attesa} secondi e riprovo")
+            time.sleep(attesa)
+
+
 def cerca_su_wikipedia(nome, stato):
     """Due o tre frasi su cosa fa l'azienda: prima da Wikipedia in italiano, poi da quella in inglese.
     Aggiungiamo "azienda" (o "company") alla ricerca, così Wikipedia non propone altro con lo stesso nome.
-    Restituisce (testo, fonte, link) e segna in "stato" se qualcosa è andato storto: Wikipedia chiede
-    di non fare richieste troppo ravvicinate, quindi aspettiamo un secondo tra l'una e l'altra e,
-    se risponde "troppe richieste" (errore 429), per questo giro non la disturbiamo più."""
+    Restituisce (testo, fonte, link) e segna in "stato" se qualcosa è andato storto. Wikipedia chiede
+    di non fare richieste troppo ravvicinate: aspettiamo un po' tra l'una e l'altra; se dice "troppe
+    richieste" aspettiamo e riproviamo, e solo se insiste non la disturbiamo più per questo giro."""
     for lingua, parola, fonte in (("it", "azienda", "Wikipedia"), ("en", "company", "Wikipedia in inglese")):
         if stato.get("wiki_chiusa"):
             stato["errore"] = True
@@ -161,7 +179,7 @@ def cerca_su_wikipedia(nome, stato):
             "format": "json", "formatversion": 2})
         time.sleep(PAUSA_WIKIPEDIA)
         try:
-            trovata = profilo.descrizione_wiki(json.loads(scarica_testo(INDIRIZZO_WIKIPEDIA.format(lingua=lingua, parametri=parametri))), nome)
+            trovata = profilo.descrizione_wiki(chiedi_a_wikipedia(INDIRIZZO_WIKIPEDIA.format(lingua=lingua, parametri=parametri)), nome)
         except Exception as errore:
             print(f"ERRORE Wikipedia ({lingua}) per {nome}: {errore}")
             stato["errore"] = True
@@ -174,9 +192,11 @@ def cerca_su_wikipedia(nome, stato):
 
 
 def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
-    """Il biografo: rinnova il profilo delle aziende che non lo hanno o lo hanno da più di una settimana.
-    Prima i titoli del portafoglio, poi la watchlist; al massimo PROFILI_PER_GIRO per giro
-    (gli altri al giro dopo). Se una fonte non risponde, resta il profilo di prima."""
+    """Il biografo: rinnova il profilo delle aziende che non lo hanno o lo hanno da più di una settimana,
+    tutte nello stesso giro (prima i titoli del portafoglio, poi la watchlist). Lavora in un passo a parte
+    del workflow (aggiorna_analisi.py --solo-profili), così non rallenta gli altri agenti.
+    Da Finnhub: profilo e concorrenti ogni settimana. Da Wikipedia: la descrizione ogni 3 mesi.
+    Se una fonte non risponde, resta il profilo di prima."""
     da_fare = [v for v in elenco if profilo.da_aggiornare(schede[v["ticker"]].get("profilo"), oggi)]
     da_fare.sort(key=lambda v: v["gruppo"] != "portafoglio")
     stato_wiki = {}
@@ -191,7 +211,7 @@ def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
             f = schede[v["ticker"]].get("fondamentali")
             conosciute[v["usa"]] = {"nome": v["nome"], "ticker": v["ticker"],
                                     "numeri": profilo.numeri_da_scheda(f) if f and dati_recenti(schede[v["ticker"]], oggi) else None}
-    for voce in da_fare[:PROFILI_PER_GIRO]:
+    for voce in da_fare:
         ticker, scheda = voce["ticker"], schede[voce["ticker"]]
         grezzo = {}
         stato_wiki["errore"] = False
@@ -203,21 +223,26 @@ def aggiorna_profili(finnhub, elenco, schede, oggi, errori):
             except Exception as errore:
                 errori.append(f"profilo {ticker}: {errore}")
                 print(f"ERRORE profilo {ticker}: {errore}")
-        # La descrizione: quella scritta a mano (ETF), altrimenti Wikipedia
+        # La descrizione: quella scritta a mano (ETF); quella di Wikipedia se ha meno di 3 mesi; altrimenti la chiediamo
+        vecchio = scheda.get("profilo") or {}
+        descrizione_del = None
         if voce.get("descrizione"):
             testo, fonte, pagina = voce["descrizione"], "data/titoli.json", None
+        elif vecchio.get("descrizione") and vecchio.get("fonteDescrizione", "").startswith("Wikipedia") \
+                and not profilo.da_aggiornare({"aggiornato": vecchio.get("descrizioneDel")}, oggi, GIORNI_DESCRIZIONE):
+            testo, fonte, pagina = vecchio["descrizione"], vecchio["fonteDescrizione"], vecchio.get("linkDescrizione")
+            descrizione_del = vecchio["descrizioneDel"]
         elif voce["tipo"] == "Azione":
             testo, fonte, pagina = cerca_su_wikipedia(voce["nome"], stato_wiki)
         else:
             testo = fonte = pagina = None
-        vecchio = scheda.get("profilo") or {}
         if not grezzo and not testo and vecchio:
             print(f"PROFILO {ticker}: nessuna fonte ha risposto, tengo quello di prima")
             continue
-        nuovo = profilo.scheda_profilo(grezzo, testo, fonte, oggi, pagina)
+        nuovo = profilo.scheda_profilo(grezzo, testo, fonte, oggi, pagina, descrizione_del)
         # Se oggi una fonte non ha risposto ma la volta scorsa sì, teniamo i suoi dati di prima
         if not testo:
-            for campo in ("descrizione", "fonteDescrizione", "linkDescrizione"):
+            for campo in ("descrizione", "fonteDescrizione", "linkDescrizione", "descrizioneDel"):
                 nuovo[campo] = vecchio.get(campo)
             # Wikipedia non ha risposto (non è che non conosce l'azienda): riproviamo al prossimo giro
             if stato_wiki["errore"] and not nuovo["descrizione"]:
@@ -371,7 +396,31 @@ def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     return errori
 
 
+def solo_profili():
+    """Il biografo da solo (aggiorna_analisi.py --solo-profili): rinnova profili e concorrenti di tutti i titoli
+    che ne hanno bisogno, nell'analisi appena salvata dagli altri agenti. È un passo a parte del workflow,
+    con il suo tempo massimo: la prima volta (o una volta a settimana) può durare un quarto d'ora."""
+    dati = leggi_json(FILE_ANALISI, {})
+    schede = dati.get("titoli") or {}
+    if not schede:
+        print("Nessuna analisi salvata: il biografo lavora dopo il primo giro degli agenti.")
+        return
+    oggi = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    chiave = (os.environ.get("FINNHUB_API_KEY") or "").strip()
+    elenco = [v for v in elenco_titoli() if v["ticker"] in schede]
+    errori = []
+    aggiorna_profili(Finnhub(chiave) if chiave else None, elenco, schede, oggi, errori)
+    dati["errori"] = (dati.get("errori") or []) + [e for e in errori if e not in (dati.get("errori") or [])]
+    FILE_ANALISI.write_text(json.dumps(dati, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+    con_profilo = sum(1 for s in schede.values() if s.get("profilo"))
+    con_concorrenti = sum(1 for s in schede.values() if (s.get("concorrenti") or {}).get("elenco"))
+    print(f"BIOGRAFO: {con_profilo} profili e {con_concorrenti} tabelle di concorrenti su {len(schede)} titoli.")
+
+
 def main():
+    if "--solo-profili" in sys.argv:
+        solo_profili()
+        return
     vecchia = leggi_json(FILE_ANALISI, {})
     if "--se-vecchia" in sys.argv and ancora_fresca(vecchia):
         print(f"Analisi ancora fresca (del {vecchia['aggiornato']}): gli agenti oggi hanno già lavorato.")
@@ -460,12 +509,7 @@ def main():
         errori.append(f"riassunti delle notizie: {errore}")
         print(f"ERRORE riassunti delle notizie: {errore}")
 
-    # --- Il biografo: chi è l'azienda (una volta a settimana per titolo) ---
-    try:
-        aggiorna_profili(finnhub, elenco, schede, oggi, errori)
-    except Exception as errore:
-        errori.append(f"profili delle aziende: {errore}")
-        print(f"ERRORE profili delle aziende: {errore}")
+    # Il biografo (profili e concorrenti) lavora dopo, in un passo a parte: vedi solo_profili()
 
     risultato = {
         "aggiornato": adesso.strftime(FORMATO_ORA),

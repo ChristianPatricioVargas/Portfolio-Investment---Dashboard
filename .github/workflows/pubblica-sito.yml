@@ -32,6 +32,10 @@ on:
         description: "Fai lavorare subito anche gli agenti, senza aspettare il prossimo giro"
         type: boolean
         default: false
+      profili:
+        description: "Prepara subito profili e concorrenti di tutte le aziende che ne hanno bisogno (fino a un quarto d'ora)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read    # legge il codice, ma NON può più scrivere nel repository
@@ -121,6 +125,24 @@ jobs:
             # Negli altri giri (ogni 30 minuti) gli agenti lavorano solo se l'analisi manca
             # o è vecchia: così non si sprecano minuti di GitHub Actions
             python3 scripts/aggiorna_analisi.py --se-vecchia
+          fi
+
+      - name: Prepara profili e concorrenti delle aziende (il biografo)
+        # Nei due giri degli agenti (o con il pulsante "profili"): tutte le aziende il cui profilo ha più di
+        # una settimana, in un colpo solo. È un passo a parte con il suo tempo massimo, così non rallenta
+        # gli altri agenti; di solito ci mette pochi secondi, la prima volta (e una volta a settimana) fino a 15 minuti.
+        # Se Finnhub o Wikipedia non rispondono, restano i profili di prima.
+        continue-on-error: true
+        timeout-minutes: 45
+        env:
+          GIRO_SERALE: ${{ github.event.schedule == '53 11 * * 1-5' || github.event.schedule == '23 21 * * 1-5' || inputs.agenti == true }}
+          PROFILI: ${{ inputs.profili == true }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: |
+          if [ "$GIRO_SERALE" = "true" ] || [ "$PROFILI" = "true" ]; then
+            python3 scripts/aggiorna_analisi.py --solo-profili
+          else
+            echo "Non è un giro degli agenti: profili e concorrenti si aggiornano al prossimo."
           fi
 
       - name: Prepara la pagina Mercato (mappa, paura e avidità, numeri dell'economia)

@@ -579,6 +579,9 @@ def prova_profilo():
     assert trovata["pagina"] == "Samsung Electronics"
     sbagliata = {"query": {"pages": [{"title": "FTSE MIB", "extract": "Il FTSE MIB è il principale indice della Borsa Italiana."}]}}
     assert profilo.descrizione_wiki(sbagliata, "Airbus") is None
+    # I nomi con gli accenti (L'Oréal) si riconoscono lo stesso
+    oreal = {"query": {"pages": [{"title": "L'Oréal", "extract": "L'Oréal è un'azienda francese di cosmetici, la più grande al mondo."}]}}
+    assert profilo.descrizione_wiki(oreal, "L'Oréal")["testo"].startswith("L'Oréal è")
     # Un testo lungo si taglia alla fine di una frase
     lungo = "Prima frase abbastanza lunga da contare qualcosa nel conto dei caratteri, " * 3 + ". " + "Seconda frase. " * 40
     assert profilo.pulisci_descrizione(lungo).endswith(".") and len(profilo.pulisci_descrizione(lungo)) <= profilo.LUNGHEZZA_DESCRIZIONE
@@ -836,6 +839,51 @@ def prova_github_models():
         urllib.request.urlopen = originale
 
 
+
+def prova_biografo_wikipedia():
+    """Il biografo: la descrizione di Wikipedia si riusa per 3 mesi; se Wikipedia dice "rallenta" si aspetta e si riprova."""
+    import io
+    import json as _json
+    import urllib.error
+    import aggiorna_analisi
+    richieste, attese = [], []
+    risposte = []
+    def finta_scarica(indirizzo):
+        richieste.append(indirizzo)
+        risposta = risposte.pop(0)
+        if isinstance(risposta, Exception):
+            raise risposta
+        return _json.dumps(risposta)
+    originali = aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep
+    aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = finta_scarica, attese.append
+    try:
+        pagina = {"query": {"pages": [{"title": "Azienda Alfa", "extract": "Azienda Alfa è un'azienda che produce cose utili da molti anni."}]}}
+        rallenta = urllib.error.HTTPError("https://it.wikipedia.org", 429, "troppe richieste", {"Retry-After": "7"}, io.BytesIO(b""))
+        # 1. "Rallenta" (429) e poi risponde: si aspettano i 7 secondi chiesti e la descrizione arriva
+        risposte[:] = [rallenta, pagina]
+        voce = {"ticker": "ALFA.DE", "nome": "Azienda Alfa", "tipo": "Azione", "gruppo": "portafoglio", "usa": ""}
+        schede = {"ALFA.DE": {}}
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2026-11-14", [])
+        p = schede["ALFA.DE"]["profilo"]
+        assert p["descrizione"].startswith("Azienda Alfa") and p["descrizioneDel"] == "2026-11-14" and 7 in attese
+        # 2. Una settimana dopo il profilo si rinnova, ma la descrizione (meno di 3 mesi) no: nessuna richiesta a Wikipedia
+        richieste.clear()
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2026-11-22", [])
+        assert richieste == [] and schede["ALFA.DE"]["profilo"]["aggiornato"] == "2026-11-22"
+        assert schede["ALFA.DE"]["profilo"]["descrizioneDel"] == "2026-11-14"
+        # 3. Dopo 3 mesi la descrizione si richiede
+        risposte[:] = [pagina]
+        aggiorna_analisi.aggiorna_profili(None, [voce], schede, "2027-02-20", [])
+        assert len(richieste) == 1 and schede["ALFA.DE"]["profilo"]["descrizioneDel"] == "2027-02-20"
+        # 4. Wikipedia insiste con "rallenta": si tiene la descrizione di prima e si riprova al giro dopo
+        nuova = {"ALFA.DE": {}}
+        risposte[:] = [rallenta, rallenta]
+        aggiorna_analisi.aggiorna_profili(None, [voce], nuova, "2026-11-14", [])
+        assert nuova["ALFA.DE"]["profilo"]["aggiornato"] is None     # None = da rifare al prossimo giro
+    finally:
+        aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = originali
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -844,7 +892,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
-         prova_cronista, prova_github_models]
+         prova_cronista, prova_github_models, prova_biografo_wikipedia]
 
 
 # ---------- Prova dal vivo (con internet) ----------
