@@ -1,0 +1,102 @@
+"""
+profilo.py = il "BIOGRAFO": racconta chi è l'azienda.
+
+Mette insieme, per la pagina di ogni titolo:
+  - cosa fa l'azienda: due o tre frasi da Wikipedia (gratuita, prima in italiano, poi in inglese);
+    per gli ETF una descrizione scritta a mano in data/titoli.json (campo "descrizione")
+  - settore, sede, Borsa, anno di quotazione, sito e capitalizzazione: dal profilo gratuito di Finnhub
+
+Cosa NON può dire: da dove arrivano i ricavi (per attività e per paese). Finnhub lo dà solo a pagamento
+e Wikipedia non lo scrive in modo ordinato: la pagina lo dice e suggerisce dove trovarlo.
+
+Questo file fa solo calcoli e controlli sui dati già scaricati (il direttore va a prenderli):
+per questo si può provare con dati finti.
+"""
+
+import re
+from datetime import datetime, timedelta
+
+from agenti import mercato
+
+GIORNI_PROFILO = 7          # ogni quanto riscaricare il profilo di un'azienda (cambia raramente)
+LUNGHEZZA_DESCRIZIONE = 420  # caratteri al massimo: due o tre frasi
+
+
+def da_aggiornare(vecchio, oggi, giorni=GIORNI_PROFILO):
+    """Vero se il profilo manca o ha più di "giorni" giorni."""
+    fatto = (vecchio or {}).get("aggiornato")
+    if not fatto:
+        return True
+    try:
+        return datetime.strptime(oggi, "%Y-%m-%d") - datetime.strptime(fatto, "%Y-%m-%d") >= timedelta(days=giorni)
+    except ValueError:
+        return True
+
+
+def pulisci_descrizione(testo):
+    """Toglie da un testo di Wikipedia ciò che disturba la lettura: le parentesi (pronunce, nomi in
+    altre lingue, date) e gli spazi doppi. Lo accorcia a due o tre frasi."""
+    testo = (testo or "").replace("\n", " ")
+    # Le parentesi annidate si tolgono dall'interno verso l'esterno
+    for _ in range(3):
+        testo = re.sub(r"\s*\([^()]*\)", "", testo)
+    testo = re.sub(r"\s+", " ", testo).strip()
+    testo = re.sub(r"\s+([,.;:])", r"\1", testo)
+    if len(testo) <= LUNGHEZZA_DESCRIZIONE:
+        return testo
+    # Troppo lungo: tagliamo alla fine dell'ultima frase che ci sta, o almeno all'ultima parola
+    taglio = testo[:LUNGHEZZA_DESCRIZIONE]
+    fine_frase = taglio.rfind(". ")
+    if fine_frase > 120:
+        return taglio[:fine_frase + 1]
+    return taglio.rsplit(" ", 1)[0] + "…"
+
+
+def descrizione_wiki(risposta, nome):
+    """Dalla ricerca di Wikipedia, le prime frasi della pagina dell'azienda.
+    Come per le nuove quotazioni, la accettiamo solo se il titolo della pagina contiene il nome
+    dell'azienda: la ricerca a volte trova tutt'altro."""
+    chiave = mercato.nome_proprio(nome)
+    for pagina in ((risposta or {}).get("query") or {}).get("pages") or []:
+        titolo = re.sub(r"[^a-z0-9]", "", (pagina.get("title") or "").lower())
+        if not chiave or chiave not in titolo:
+            continue
+        testo = pulisci_descrizione(pagina.get("extract"))
+        if len(testo) >= 30:
+            return {"testo": testo, "pagina": pagina.get("title") or ""}
+    return None
+
+
+def numero(valore):
+    if isinstance(valore, bool) or not isinstance(valore, (int, float)) or valore != valore:
+        return None
+    return valore
+
+
+def scheda_profilo(grezzo, descrizione, fonte_descrizione, oggi, link_descrizione=""):
+    """Il profilo pronto per la pagina. "grezzo" è la risposta di Finnhub (/stock/profile2), anche vuota.
+    "descrizione" è il testo su cosa fa l'azienda (o None)."""
+    grezzo = grezzo or {}
+    industria = grezzo.get("finnhubIndustry") or ""
+    anno = (grezzo.get("ipo") or "")[:4]
+    sito = grezzo.get("weburl") or ""
+    if sito and not sito.startswith("https://"):
+        # La pagina apre solo indirizzi sicuri: "http://..." diventa "https://...", il resto si scarta
+        sito = "https://" + sito[len("http://"):] if sito.startswith("http://") else ""
+    capitalizzazione = numero(grezzo.get("marketCapitalization"))
+    return {
+        "descrizione": descrizione or None,
+        "fonteDescrizione": fonte_descrizione or None,
+        # Il link alla pagina di Wikipedia da cui viene la descrizione (solo indirizzi sicuri)
+        "linkDescrizione": link_descrizione if (link_descrizione or "").startswith("https://") else None,
+        "industria": industria or None,          # il settore di Finnhub, in inglese (es. "Semiconductors")
+        "settore": mercato.settore_italiano(industria) if industria else None,   # uno degli 11 grandi settori
+        "paese": grezzo.get("country") or None,  # sigla del paese della sede (es. "DE"): la pagina scrive il nome
+        "borsa": grezzo.get("exchange") or None,
+        "quotataDal": anno if anno.isdigit() else None,
+        "sito": sito or None,
+        # In milioni di dollari, come la dà Finnhub (della quotazione americana: indicativa)
+        "capitalizzazione": round(capitalizzazione) if capitalizzazione else None,
+        "logo": grezzo.get("logo") if (grezzo.get("logo") or "").startswith("https://") else None,
+        "aggiornato": oggi,
+    }

@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, profilo, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -568,6 +568,35 @@ def prova_mercato_quotazioni_giro():
     finally:
         aggiorna_mercato.cerca_descrizione = vera
 
+# ---------- Il biografo: il profilo dell'azienda ----------
+
+def prova_profilo():
+    # Wikipedia: si accetta solo la pagina che ha il nome dell'azienda nel titolo; le parentesi spariscono
+    risposta = {"query": {"pages": [{"title": "Samsung Electronics", "extract":
+                "La Samsung Electronics Co. Ltd. (삼성전자?, Samseong Jeonja) è una società sudcoreana di elettronica (fondata nel 1969)."}]}}
+    trovata = profilo.descrizione_wiki(risposta, "Samsung Electronics")
+    assert trovata["testo"] == "La Samsung Electronics Co. Ltd. è una società sudcoreana di elettronica."
+    assert trovata["pagina"] == "Samsung Electronics"
+    sbagliata = {"query": {"pages": [{"title": "FTSE MIB", "extract": "Il FTSE MIB è il principale indice della Borsa Italiana."}]}}
+    assert profilo.descrizione_wiki(sbagliata, "Airbus") is None
+    # Un testo lungo si taglia alla fine di una frase
+    lungo = "Prima frase abbastanza lunga da contare qualcosa nel conto dei caratteri, " * 3 + ". " + "Seconda frase. " * 40
+    assert profilo.pulisci_descrizione(lungo).endswith(".") and len(profilo.pulisci_descrizione(lungo)) <= profilo.LUNGHEZZA_DESCRIZIONE
+    # Il profilo di Finnhub: anno di quotazione, sito sicuro, settore in italiano
+    scheda = profilo.scheda_profilo({"finnhubIndustry": "Semiconductors", "country": "DE", "exchange": "OTC",
+                                     "ipo": "2000-03-14", "weburl": "http://www.infineon.com/", "marketCapitalization": 51234.7,
+                                     "logo": "https://static.finnhub.io/logo.png"}, "Fa semiconduttori.", "Wikipedia", OGGI)
+    assert scheda["quotataDal"] == "2000" and scheda["sito"] == "https://www.infineon.com/"
+    assert scheda["settore"] == mercato.settore_italiano("Semiconductors") and scheda["capitalizzazione"] == 51235
+    assert scheda["descrizione"] == "Fa semiconduttori." and scheda["aggiornato"] == OGGI
+    # Profilo vuoto (ETF): niente errori, solo campi vuoti
+    vuoto = profilo.scheda_profilo({}, None, None, OGGI)
+    assert vuoto["settore"] is None and vuoto["sito"] is None and vuoto["quotataDal"] is None
+    # Si rinnova dopo una settimana
+    assert profilo.da_aggiornare(None, OGGI)
+    assert not profilo.da_aggiornare({"aggiornato": "2026-11-10"}, OGGI)
+    assert profilo.da_aggiornare({"aggiornato": "2026-11-07"}, OGGI)
+
 
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
@@ -575,7 +604,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_avvocato_azienda_sana, prova_avvocato_campanelli, prova_avvocato_target_e_etf,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
-         prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro]
+         prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
+         prova_profilo]
 
 
 # ---------- Prova dal vivo (con internet) ----------

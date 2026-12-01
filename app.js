@@ -478,6 +478,7 @@ function disegnaTitolo() {
   disegnaNotizie();
   // Le parti degli agenti (vedi la cartella agenti/)
   disegnaSeVendo();
+  disegnaProfilo();
   disegnaTecnico();
   disegnaFondamentali();
   disegnaCacciatore();

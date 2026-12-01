@@ -1532,3 +1532,8 @@ a.link { text-decoration: none; font-size: 12px; }
 .periodi-fumetto dd { margin: 0; font-family: var(--carattere-numeri); font-weight: 600; }
 .periodi-fumetto .scelto dt { color: var(--accento); font-weight: 600; }
 .apri-fumetto { justify-self: start; padding: 6px 12px; font-size: 12px; }
+
+/* ---------- Il profilo dell'azienda (agenti/profilo.js) ---------- */
+#numeri-profilo { margin-bottom: 10px; }
+#numeri-profilo dd a { font-weight: 600; word-break: break-all; }
+.nota-profilo { margin: 0; }

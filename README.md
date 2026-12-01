@@ -22,6 +22,7 @@ e un file JavaScript che li mostra nella pagina.
 | 🔎 **Analista fondamentale** | *Se* è una buona azienda | P/E, crescita di ricavi e utili, debito, margini, giudizi degli analisti (positivi, neutri, negativi) e giudizio medio, prossima trimestrale | `scripts/agenti/fondamentale.py` | `agenti/fondamentale.js` |
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
+| 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -83,8 +84,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   e le nuove quotazioni (dettagli più sotto, in "La pagina Mercato"). La riga "Mercato oggi" della pagina Oggi porta qui.
 - **Disciplina**: punteggio di disciplina, cose da fare, revisione mensile guidata, diario delle operazioni,
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
-- **Pagina di un titolo** (mio o della watchlist): analista tecnico, analista fondamentale, criteri del cacciatore,
-  avvocato del diavolo, notizie. Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
+- **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, analista fondamentale,
+  criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
 
 ### Il grafico del prezzo
@@ -116,6 +117,18 @@ lo facciamo con una riga in fondo a ogni pagina (al posto del logo sul grafico, 
 Da dove vengono i dati: ogni giro degli agenti salva, per ogni titolo, il file `data/grafici/<sigla>.json`
 (apertura, massimo, minimo, chiusura e volume di ogni giorno degli ultimi 5 anni). La pagina scarica solo il file del titolo
 che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a linea, candele solo degli ultimi mesi).
+
+### La pagina del titolo
+
+- **Profilo** (il biografo, `scripts/agenti/profilo.py`): due o tre frasi su **cosa fa l'azienda**, da Wikipedia
+  (prima in italiano, poi in inglese; si accetta solo una pagina che ha il nome dell'azienda nel titolo, e le parentesi
+  con pronunce e nomi stranieri vengono tolte), più settore, sede, anno di quotazione, sito e capitalizzazione dal profilo
+  gratuito di Finnhub (`/stock/profile2`, della quotazione americana). Per gli **ETF** la descrizione è scritta a mano
+  nel campo `descrizione` di `data/titoli.json`. Il profilo si rinnova **una volta a settimana** per titolo, al massimo
+  25 titoli per giro (prima quelli del portafoglio), con una pausa di 2 secondi tra le richieste a Wikipedia; se Wikipedia
+  risponde "troppe richieste" il titolo viene ritentato al giro dopo.
+  **Da dove guadagna** (ricavi per attività e per paese) non c'è: Finnhub lo dà solo a pagamento. La pagina lo dice e
+  suggerisce la relazione annuale dell'azienda.
 
 ### La scheda tesi e "Se vendo oggi"
 
@@ -373,6 +386,7 @@ direttamente al riquadro nella pagina Mercato.
 | Prezzi, storico, analisi tecnica | Yahoo Finance (grafico) | Senza chiave. Funziona dai server di GitHub |
 | Conti delle aziende, giudizi degli analisti, trimestrali | **Finnhub**, con chiave gratuita (`FINNHUB_API_KEY` nei Secrets) | Il piano gratuito copre le aziende quotate negli Stati Uniti: per questo ogni titolo ha una sigla americana (campo `usa`) |
 | Notizie | Google News, Bing News, Yahoo Finance | Senza chiave |
+| Profilo dell'azienda | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
@@ -422,7 +436,7 @@ trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
 | `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
-| `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie |
+| `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
 | `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |

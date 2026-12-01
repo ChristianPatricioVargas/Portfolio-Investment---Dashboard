@@ -605,6 +605,16 @@
             <p class="nota-grafico" id="nota-grafico-titolo" hidden></p>
           </section>
 
+          <!-- Il biografo: chi è l'azienda (lo riempie agenti/profilo.js) -->
+          <section class="riquadro" id="sezione-profilo" hidden>
+            <h2>Profilo <span class="ruolo">chi è l'azienda</span></h2>
+            <p class="frase-agente" id="profilo-descrizione"></p>
+            <dl class="numeri-agente" id="numeri-profilo"></dl>
+            <p class="suggerimento nota-profilo" id="profilo-ricavi">Da dove guadagna (ricavi divisi per attività e per paese): le fonti gratuite
+              non lo danno. Lo trovi nella relazione annuale, sul sito dell'azienda, nella sezione "Investor relations".</p>
+            <p class="fonte-notizie" id="fonte-profilo"></p>
+          </section>
+
           <!-- L'analista tecnico: l'andamento del prezzo (lo riempie agenti/tecnico.js) -->
           <section class="riquadro" id="sezione-tecnico">
             <h2>Analista tecnico <span class="ruolo">l'andamento del prezzo</span></h2>
@@ -865,6 +875,7 @@
   <script src="librerie/lightweight-charts-5.2.1.js"></script>
   <!-- Gli "agenti": ogni file aggiunge alla pagina le funzioni di un agente -->
   <script src="agenti/fondamentale.js"></script>
+  <script src="agenti/profilo.js"></script>
   <script src="agenti/tecnico.js"></script>
   <script src="agenti/grafico.js"></script>
   <script src="agenti/cacciatore.js"></script>
