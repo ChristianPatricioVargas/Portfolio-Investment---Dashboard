@@ -12,6 +12,7 @@ Cosa fa, passo per passo:
   3. per ogni titolo scarica cinque anni di prezzi: gli ultimi due li passa all'analista tecnico,
      tutti finiscono nel file del grafico del titolo (data/grafici/<sigla>.json)
      Lo statistico confronta quanto si muove ogni titolo con il FTSE All-World (volatilità)
+     e, una volta al mese, calcola la stagionalità su 10 anni di prezzi mensili
   4. il cacciatore controlla i suoi criteri e prepara la classifica delle occasioni;
      per i titoli in classifica scarica anche le notizie
   5. l'avvocato del diavolo cerca i campanelli d'allarme di ogni titolo
@@ -280,6 +281,25 @@ def calcola_volatilita(yahoo, schede, errori):
     print(f"STATISTICO: volatilità di {sum(1 for s in schede.values() if s.get('volatilita'))} titoli.")
 
 
+def aggiorna_stagionalita(yahoo, schede, oggi, errori):
+    """Lo statistico: come è andato in media ogni mese negli ultimi 10 anni. Cambia solo quando finisce
+    un mese, quindi la rifacciamo una volta al mese per titolo (una richiesta a Yahoo: un prezzo al mese per 10 anni)."""
+    fatti = 0
+    for ticker, scheda in schede.items():
+        if (scheda.get("stagionalita") or {}).get("calcolata") == oggi[:7]:
+            continue
+        try:
+            grafico = yahoo.grafico(ticker, "10y", "1mo")
+            risultato = statistiche.stagionalita(statistiche.chiusure_mensili(grafico), oggi)
+            if risultato:
+                scheda["stagionalita"] = risultato
+                fatti += 1
+        except Exception as errore:
+            errori.append(f"stagionalità {ticker}: {errore}")
+            print(f"ERRORE stagionalità {ticker}: {errore} (tengo quella di prima, se c'è)")
+    print(f"STATISTICO: stagionalità rifatta per {fatti} titoli.")
+
+
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     """Fa lavorare gli agenti su un titolo: aggiorna la sua scheda e la sua serie per il grafico.
     Restituisce gli errori incontrati."""
@@ -380,6 +400,11 @@ def main():
     except Exception as errore:
         errori.append(f"volatilità: {errore}")
         print(f"ERRORE volatilità: {errore}")
+    try:
+        aggiorna_stagionalita(yahoo, schede, oggi, errori)
+    except Exception as errore:
+        errori.append(f"stagionalità: {errore}")
+        print(f"ERRORE stagionalità: {errore}")
 
     # --- Cacciatore: controlla i criteri su ogni azione con dati recenti ---
     for scheda in schede.values():

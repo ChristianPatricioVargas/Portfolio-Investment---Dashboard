@@ -1,6 +1,7 @@
 // agenti/statistiche.js = la parte della pagina dello STATISTICO: come si è mosso il prezzo in passato.
 // Nella pagina di un titolo mostra la volatilità (quanto si muove di solito il prezzo in un anno)
-// confrontata con quella del FTSE All-World, l'insieme delle Borse mondiali.
+// confrontata con quella del FTSE All-World, l'insieme delle Borse mondiali, e la stagionalità
+// (come è andato in media ogni mese dell'anno negli ultimi 10 anni).
 // I calcoli li fa scripts/agenti/statistiche.py: qui li disegniamo soltanto.
 //
 // IMPORTANTE: sono statistiche del passato, non previsioni.
@@ -33,13 +34,18 @@ function barreVolatilita(v, nome) {
 
 function disegnaComeSiMuove() {
   const scheda = analisi.titoli[tickerAperto] || {};
-  const v = scheda.volatilita;
-  $("sezione-statistiche").hidden = !v;
-  if (!v) return;
-  const nome = nomeCorto(tickerAperto);
+  $("sezione-statistiche").hidden = !scheda.volatilita && !scheda.stagionalita;
+  disegnaVolatilita(scheda);
+  disegnaStagionalita(scheda);
+}
 
+function disegnaVolatilita(scheda) {
+  const v = scheda.volatilita;
   const blocco = $("blocco-volatilita");
   blocco.innerHTML = "";
+  blocco.hidden = !v;
+  if (!v) return;
+  const nome = nomeCorto(tickerAperto);
   blocco.append(crea("p", "frase-agente", fraseVolatilita(v, nome)));
   if (!v.eIndice) blocco.appendChild(barreVolatilita(v, nome));
   const griglia = crea("dl", "numeri-agente");
@@ -53,4 +59,74 @@ function disegnaComeSiMuove() {
   blocco.append(crea("p", "fonte-notizie",
     `Calcolato sulle chiusure dal ${dataBreve(v.da)} al ${dataBreve(v.a)} (${v.sedute} giorni di Borsa, Yahoo Finance). ` +
     `Il ${v.nomeIndice} è rappresentato dall'ETF Vanguard VWCE` + (valuta && valuta !== "EUR" ? `; il titolo è in ${valuta}, l'ETF in euro.` : ".")));
+}
+
+// ---------- La stagionalità: come è andato in media ogni mese negli ultimi 10 anni ----------
+// Solo nella pagina del titolo (non nelle pagine generali): è una curiosità statistica, non una previsione.
+
+const ALTEZZA_MEZZA_STAGIONALITA = 54;   // pixel per la metà alta (e per quella bassa) del grafico
+const NOMI_MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
+const maiuscola = (testo) => testo.charAt(0).toUpperCase() + testo.slice(1);
+
+// La riga sotto il grafico con i numeri di un mese (cambia toccando o passando sopra una barra)
+function testoMese(m) {
+  if (m.media === null) return `${maiuscola(NOMI_MESI[m.mese - 1])}: troppi pochi anni di prezzi (${m.anni}).`;
+  return `${maiuscola(NOMI_MESI[m.mese - 1])}: in media ${percUno(m.media, true)} · salito ${m.salito} anni su ${m.anni}` +
+    ` · mediana ${percUno(m.mediana, true)}`;
+}
+
+function disegnaStagionalita(scheda) {
+  const s = scheda.stagionalita;
+  $("blocco-stagionalita").hidden = !s;
+  if (!s) return;
+  const validi = s.mesi.filter((m) => m.media !== null);
+  const migliore = validi.reduce((a, b) => (b.media > a.media ? b : a));
+  const peggiore = validi.reduce((a, b) => (b.media < a.media ? b : a));
+  $("frase-stagionalita").textContent =
+    `Dal ${dataBreve(s.da + "-01").replace(/^1 /, "")} al ${dataBreve(s.a + "-01").replace(/^1 /, "")}, il mese andato meglio in media è stato ` +
+    `${NOMI_MESI[migliore.mese - 1]} (${percUno(migliore.media, true)}, salito ${migliore.salito} anni su ${migliore.anni}), ` +
+    `quello andato peggio ${NOMI_MESI[peggiore.mese - 1]} (${percUno(peggiore.media, true)}).`;
+
+  // Il grafico: una colonna per mese, la barra sale sopra la linea dello zero (verde) o scende sotto (rossa).
+  // Tutte le barre usano la stessa scala: la più lunga è il mese con la media più lontana da zero.
+  const grafico = $("grafico-stagionalita");
+  grafico.innerHTML = "";
+  const massimo = Math.max(...validi.map((m) => Math.abs(m.media)), 0.001);
+  const meseOggi = new Date().getMonth() + 1;
+  const lettura = $("lettura-stagionalita");
+  const mostra = (m) => {
+    lettura.textContent = testoMese(m);
+    grafico.querySelectorAll(".colonna-mese").forEach((c) => c.classList.toggle("scelta", Number(c.dataset.mese) === m.mese));
+  };
+  for (const m of s.mesi) {
+    const colonna = crea("button", "colonna-mese" + (m.mese === meseOggi ? " mese-corrente" : ""));
+    colonna.type = "button";
+    colonna.dataset.mese = m.mese;
+    colonna.setAttribute("aria-label", testoMese(m));
+    const sopra = crea("span", "meta-sopra");
+    const sotto = crea("span", "meta-sotto");
+    if (m.media !== null) {
+      const barra = crea("span", "barra-mese " + (m.media >= 0 ? "sale" : "scende"));
+      barra.style.height = Math.max(2, Math.round((Math.abs(m.media) / massimo) * (ALTEZZA_MEZZA_STAGIONALITA - 2))) + "px";
+      (m.media >= 0 ? sopra : sotto).appendChild(barra);
+    }
+    colonna.append(sopra, sotto, crea("span", "nome-mese", NOMI_MESI[m.mese - 1].slice(0, 3)),
+      crea("span", "anni-mese", m.salito === null ? "–" : `${m.salito}/${m.anni}`));
+    colonna.addEventListener("pointerenter", () => mostra(m));
+    colonna.addEventListener("focus", () => mostra(m));
+    colonna.onclick = () => mostra(m);
+    grafico.appendChild(colonna);
+  }
+  // All'inizio la riga mostra il mese in corso
+  mostra(s.mesi[meseOggi - 1]);
+
+  // La tabella con tutti i numeri (per chi preferisce leggerli)
+  const corpo = intestaTabella($("tabella-stagionalita"), [["Mese", ""], ["Media", "destra"], ["Mediana", "destra"], ["Anni in salita", "destra"]]);
+  for (const m of s.mesi) {
+    const riga = corpo.insertRow();
+    riga.append(crea("td", "", maiuscola(NOMI_MESI[m.mese - 1])),
+      crea("td", "destra numero", m.media === null ? "–" : percUno(m.media, true)),
+      crea("td", "destra numero", m.mediana === null || m.mediana === undefined ? "–" : percUno(m.mediana, true)),
+      crea("td", "destra numero", m.salito === null ? "–" : `${m.salito} su ${m.anni}`));
+  }
 }

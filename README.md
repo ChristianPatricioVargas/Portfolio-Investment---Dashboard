@@ -23,7 +23,7 @@ e un file JavaScript che li mostra nella pagina.
 | 📈 **Analista tecnico** | *Quando* guardarla | Medie mobili a 50 e 200 giorni, RSI a 14 giorni, distanza da massimo e minimo a 52 settimane, supporti e resistenze, una frase di riassunto | `scripts/agenti/tecnico.py` | `agenti/tecnico.js` |
 | 🎯 **Cacciatore** | *Dove* sono le occasioni | Applica 4 criteri a una watchlist di grandi aziende e fa la classifica, spiegando il motivo | `scripts/agenti/cacciatore.py` | `agenti/cacciatore.js` |
 | 📇 **Biografo** | *Chi* è l'azienda | Cosa fa (da Wikipedia), settore, sede, anno di quotazione, sito, capitalizzazione; confronto con i concorrenti | `scripts/agenti/profilo.py` | `agenti/profilo.js` |
-| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
+| 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
@@ -146,6 +146,13 @@ che apri. Se il file non c'è ancora, il grafico usa i dati di prima (un anno a 
     variazioni **settimanali** (5 giorni di Borsa): le Borse americane chiudono 6 ore dopo Xetra, e con le variazioni
     giornaliere il beta delle azioni americane verrebbe troppo basso.
   Si usano solo i giorni in cui hanno lavorato entrambe le Borse. Servono almeno 120 giorni (e 40 settimane per il beta).
+  - **stagionalità**: per ogni mese dell'anno, la variazione **media** degli ultimi 10 anni (e la mediana), e in quanti
+    anni è salito. Si usa la chiusura "aggiustata" di Yahoo (dividendi compresi), un prezzo al mese per 10 anni
+    (`range=10y&interval=1mo`): una richiesta per titolo **una volta al mese**, perché cambia solo quando un mese finisce.
+    Il mese in corso non conta; un mese con meno di 5 anni di dati non si mostra. Il grafico ha una barra per mese
+    (verde in su, rossa in giù, sotto il numero di anni in salita); toccando un mese compaiono i suoi numeri, e
+    "Vedi tutti i numeri" apre la tabella. C'è sempre la nota **"statistica del passato, non una previsione"**,
+    e compare **solo nella pagina del titolo** (non nelle pagine generali né in "Copia per l'analisi").
 
 ### La scheda tesi e "Se vendo oggi"
 

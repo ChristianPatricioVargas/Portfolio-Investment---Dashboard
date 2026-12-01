@@ -1552,3 +1552,26 @@ a.link { text-decoration: none; font-size: 12px; }
 .barra-titolo { background: var(--accento); }
 .barra-indice { background: var(--linea-investito); }
 .valore-barra { font-weight: 600; min-width: 44px; text-align: right; }
+
+/* ---------- Lo statistico: stagionalità (agenti/statistiche.js) ---------- */
+.nota-stagionalita { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--ambra); background: var(--ambra-sfondo); border-radius: 4px; font-size: 12px; }
+/* 12 colonne, una per mese: metà alta per le barre in salita, metà bassa per quelle in discesa */
+.grafico-stagionalita { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin-top: 4px; }
+.colonna-mese {
+  display: flex; flex-direction: column; align-items: stretch; padding: 0 0 4px; border: 0; border-radius: 4px;
+  background: none; color: var(--testo-tenue); font: inherit; cursor: pointer; min-width: 0;
+}
+.colonna-mese.scelta { background: var(--carta-2); }
+.colonna-mese:focus-visible { outline: 2px solid var(--accento); }
+.meta-sopra, .meta-sotto { display: flex; justify-content: center; height: 54px; }   /* come ALTEZZA_MEZZA_STAGIONALITA */
+.meta-sopra { align-items: flex-end; border-bottom: 1px solid var(--testo-tenue); }   /* la linea dello zero */
+.meta-sotto { align-items: flex-start; }
+/* Barre sottili con l'estremità arrotondata (quella lontana dallo zero) */
+.barra-mese { display: block; width: min(60%, 16px); }
+.barra-mese.sale { background: var(--verde); border-radius: 4px 4px 0 0; }
+.barra-mese.scende { background: var(--rosso); border-radius: 0 0 4px 4px; }
+.nome-mese { margin-top: 4px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.02em; color: var(--testo); }
+.mese-corrente .nome-mese { color: var(--accento); font-weight: 700; }
+.anni-mese { font-size: 10px; font-variant-numeric: tabular-nums; }
+.lettura-stagionalita { margin: 8px 0 2px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 1.4em; }
+#blocco-stagionalita h3:first-child { margin-top: 16px; }

@@ -664,6 +664,34 @@ def prova_volatilita():
     assert statistiche.volatilita(giorni[:50], titolo[:50], giorni, indice) is None
 
 
+
+def prova_stagionalita():
+    from datetime import datetime, timezone
+    # Un titolo finto dal 2014: sale del 2% a gennaio e scende dell'1% a settembre, gli altri mesi è fermo.
+    # Yahoo segna ogni mese con la mezzanotte del primo giorno nell'ora della Borsa (qui Francoforte, 23:00 UTC del giorno prima)
+    tempi, prezzi, prezzo = [], [], 100.0
+    for anno in range(2014, 2027):
+        for mese in range(1, 13):
+            if (anno, mese) > (2026, 12):
+                break
+            prezzo *= 1.02 if mese == 1 else 0.99 if mese == 9 else 1.0
+            tempi.append(int(datetime(anno, mese, 1, tzinfo=timezone.utc).timestamp()) - 3600)
+            prezzi.append(prezzo)
+    grafico = {"timestamp": tempi, "indicators": {"quote": [{"close": [p * 2 for p in prezzi]}], "adjclose": [{"adjclose": prezzi}]}}
+    mesi = statistiche.chiusure_mensili(grafico)
+    assert "2014-01" in mesi and "2013-12" not in mesi and mesi["2014-01"] == prezzi[0]   # le chiusure aggiustate, nel mese giusto
+    s = statistiche.stagionalita(mesi, "2026-12-01")
+    gennaio, settembre, marzo = s["mesi"][0], s["mesi"][8], s["mesi"][2]
+    assert uguale(gennaio["media"], 0.02) and gennaio["salito"] == 10 and gennaio["anni"] == 10
+    assert uguale(settembre["media"], -0.01) and settembre["salito"] == 0 and uguale(settembre["mediana"], -0.01)
+    assert uguale(marzo["media"], 0.0) and marzo["salito"] == 0
+    # Il mese in corso (dicembre 2026) non conta: dicembre ha i 10 anni dal 2016 al 2025
+    assert s["mesi"][11]["anni"] == 10 and s["a"] == "2026-11" and s["da"] == "2016-12" and s["calcolata"] == "2026-12"
+    # Un titolo quotato da 3 anni: troppo pochi per la stagionalità
+    recenti = {m: v for m, v in mesi.items() if m >= "2024-01"}
+    assert statistiche.stagionalita(recenti, "2026-12-01") is None
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -671,7 +699,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_ai_spenta_senza_chiave, prova_ai_freni,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
-         prova_profilo, prova_concorrenti, prova_volatilita]
+         prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita]
 
 
 # ---------- Prova dal vivo (con internet) ----------
