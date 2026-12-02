@@ -77,6 +77,7 @@ const STRUMENTI = [
   ["investire", "Da investire", () => disegnaInvestire()],
   ["ese", "E se…", () => disegnaEse()],                 // agenti/simulazioni.js
   ["accumulo", "Accumulo", () => disegnaAccumulo()],     // agenti/simulazioni.js
+  ["mercato", "Contro il mercato", () => disegnaConfrontoMercato()],   // agenti/confronti.js
 ];
 
 function disegnaStrumenti() {

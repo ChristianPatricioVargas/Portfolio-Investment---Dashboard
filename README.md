@@ -411,6 +411,20 @@ guadagno), un grafico, una tabella ogni 5 anni, quanto varrebbe lo scenario medi
 e, per confronto, quanto è cresciuto davvero l'ETF negli anni di prezzi che abbiamo. **Non è una previsione**: un
 rendimento medio non arriva mai in linea retta, e il conto non considera i costi dell'ETF.
 
+### Contro il mercato: le mie azioni battono il FTSE All-World?
+
+Per ogni acquisto la pagina immagina un **gemello** (`agenti/confronti.js`): gli stessi euro, lo stesso giorno, nell'ETF
+del FTSE All-World (VWCE, alla chiusura di quel giorno); quando vendo, il gemello vende la stessa **parte** (se vendo metà
+delle quote, lui vende metà delle sue). Così il confronto è giusto anche con acquisti in giorni diversi.
+
+- risultato = valore di oggi + incassato dalle vendite − investito negli acquisti (per me e per il gemello)
+- in % = risultato ÷ investito
+
+La pagina mostra una frase di riepilogo per tutte le azioni, un grafico del valore delle mie azioni e del gemello giorno
+per giorno (con l'investito tratteggiato) e una tabella per titolo, con il totale delle azioni e di tutto il portafoglio.
+Prezzi: i file dei grafici (5 anni di chiusure Xetra). I dividendi incassati dalle azioni non sono contati, mentre l'ETF
+li reinveste nel prezzo (il confronto è un po' severo con le azioni); i titoli venduti del tutto non ci sono.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -570,7 +584,7 @@ trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in program
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js` e `agenti/confronti.js`) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -738,4 +752,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅

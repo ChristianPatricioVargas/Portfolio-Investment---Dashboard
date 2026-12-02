@@ -705,6 +705,19 @@
         </section>
       </div>
 
+      <!-- 4. Confronto con il mercato (agenti/confronti.js) -->
+      <div class="strumento" data-strumento="mercato" hidden>
+        <section class="riquadro">
+          <h2>Le mie azioni battono il FTSE All-World?</h2>
+          <p class="suggerimento">Per ogni acquisto la pagina immagina un "gemello": gli stessi euro, lo stesso giorno, nell'ETF
+            del FTSE All-World (VWCE); quando vendi, il gemello vende la stessa parte. Così il confronto è giusto anche
+            se hai comprato in giorni diversi.</p>
+          <p class="frase-agente" id="frase-confronto"></p>
+          <div id="grafico-confronto" class="area-grafico-strumento"></div>
+          <div id="tabella-confronto"></div>
+        </section>
+      </div>
+
       <footer>
         <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
           Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>
@@ -1101,6 +1114,7 @@
   <script src="agenti/disciplina.js"></script>
   <script src="agenti/strumenti.js"></script>
   <script src="agenti/simulazioni.js"></script>
+  <script src="agenti/confronti.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>
