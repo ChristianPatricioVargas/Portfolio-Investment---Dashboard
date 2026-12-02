@@ -87,6 +87,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   e le nuove quotazioni (dettagli più sotto, in "La pagina Mercato"). La riga "Mercato oggi" della pagina Oggi porta qui.
 - **Disciplina**: punteggio di disciplina, cose da fare, revisione mensile guidata, diario delle operazioni,
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
+- **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
+  (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -333,6 +335,39 @@ L'anello va dal rosso (0) al verde (100); il voto e la frase dicono la stessa co
 Frasi: 85 e più "Stai seguendo bene le tue regole", 65-84 "Quasi", 40-64 "Alcune regole sono rimaste indietro",
 sotto 40 "Le regole sono poco seguite".
 
+## La pagina Strumenti
+
+Simulazioni e confronti sul mio portafoglio. In cima alla pagina un pulsante per strumento; se ne vede uno alla volta
+e la scelta resta salvata. Il codice è in `agenti/strumenti.js` (la pagina e il primo strumento) e negli altri file
+indicati sotto. **Gli importi che scrivo** (quanto investire, acquisti in programma, ripartizioni cambiate a mano,
+impostazioni delle simulazioni) **restano nel browser** (`localStorage`, chiave `strumenti-v1`) e sono nel backup.
+Nessuno strumento dice "compra" o "vendi": mostrano cosa succederebbe *se*.
+
+### Ho dei soldi da investire
+
+Scrivo un importo (es. 550 €) e la pagina mette insieme:
+
+- la **composizione di oggi** (ETF e azioni, valore e peso di ogni titolo);
+- gli **acquisti in programma** (es. MSCI World Small Cap): nome, tipo (ETF o azione) e, se voglio, l'importo previsto.
+  Scrivendo il nome di un titolo del portafoglio o della watchlist, tipo e sigla si riempiono da soli;
+- le **occasioni del momento** (le prime 5 del cacciatore, con il motivo);
+- **tre modi di dividere l'importo**, con la composizione che ne verrebbe (peso di ogni titolo prima → dopo,
+  quota di ETF e azioni, numero di ordini e commissioni a 1 € l'uno).
+
+Le ripartizioni **non usano percentuali fisse**: partono dalla composizione di oggi.
+
+| Ripartizione | Come divide l'importo |
+|---|---|
+| Più prudente | tutto negli ETF (che ho o che ho in programma) |
+| Equilibrata | ETF e azioni nella stessa proporzione di oggi, così la composizione non cambia |
+| Più sulle azioni | tutto nelle azioni (che ho o che ho in programma) |
+
+Dentro ogni gruppo vanno prima gli importi previsti negli acquisti in programma, poi il resto in proporzione al peso
+di oggi (un titolo che non ho ancora conta come la media del suo gruppo); gli importi sono arrotondati all'euro.
+**Ogni importo si può cambiare a mano** (il totale avvisa se mancano o avanzano soldi; "Torna all'esempio" annulla);
+cambiando l'importo totale o gli acquisti in programma si riparte dagli esempi.
+**Copia per l'analisi** mette situazione e ripartizioni in un testo da incollare in una chat con Claude.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -481,17 +516,17 @@ Il codice è pubblico, ma **quote, capitale investito, prezzi d'acquisto e tesi 
 ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`localStorage`).
 Chi apre il link vede una dashboard vuota e può usarla per sé.
 Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
-linee disegnate sui grafici, titoli venduti del tutto e i dati della pagina Disciplina (revisioni mensili, date delle
-trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
+trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -659,3 +694,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅

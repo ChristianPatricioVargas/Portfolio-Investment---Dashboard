@@ -1632,3 +1632,56 @@ a.link { text-decoration: none; font-size: 12px; }
 .interruttore input:checked::after { transform: translateX(16px); background: #fff; }
 .interruttore input:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
 .interruttore input:checked + span { color: var(--testo); }
+
+/* ---------- Il menu con sei voci sul telefono stretto: scritte un po' più piccole ---------- */
+@media (max-width: 420px) {
+  .navigazione { padding-left: 4px; padding-right: 4px; }
+  .navigazione a { font-size: 10px; padding: 6px 1px; letter-spacing: -0.01em; }
+}
+
+/* ---------- La pagina Strumenti (agenti/strumenti.js e gli altri strumenti) ---------- */
+/* I pulsanti per scegliere lo strumento: vanno a capo sul telefono */
+.pillole-strumenti { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.pillole-strumenti button {
+  font: inherit; font-size: 13px; font-weight: 500; padding: 7px 12px; min-height: 36px;
+  border: 1px solid var(--bordo); border-radius: 999px; background: var(--carta); color: var(--testo-tenue); cursor: pointer;
+}
+.pillole-strumenti button.attivo { background: var(--accento-forte); border-color: var(--accento-forte); color: #fff; }
+.strumento > .riquadro:first-child { margin-top: 12px; }
+.strumento .griglia-oggi { margin-top: 12px; }
+.strumento .griglia-oggi + .riquadro { margin-top: 12px; }
+
+/* Il campo dell'importo, con il simbolo dell'euro accanto */
+.campo-importo { align-items: center; max-width: 260px; }
+.campo-importo input { font-family: var(--carattere-numeri); font-size: 1.1rem; }
+.unita-campo { color: var(--testo-tenue); font-size: 1.1rem; }
+
+/* La barra a due colori: ETF (blu) e azioni (ambra) */
+.barra-due { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--carta-2); margin: 4px 0 6px; }
+.barra-due .parte-etf { background: var(--accento); }
+.barra-due .parte-azioni { background: var(--ambra); }
+.barra-due span + span { border-left: 2px solid var(--carta); }
+.nota-barra { margin: 4px 0 10px; font-size: 12px; color: var(--testo-tenue); }
+
+/* Gli acquisti in programma */
+.riga-programma { align-items: center; }
+.riga-programma small { font-size: 12px; }
+.modulo-programma { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; padding: 0; }
+.modulo-programma .pulsante { justify-self: start; }
+@media (min-width: 560px) {
+  .modulo-programma { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .modulo-programma .pulsante { grid-column: 1 / -1; }
+}
+
+/* Le tre ripartizioni: una sotto l'altra sul telefono, affiancate su iPad e computer */
+.ripartizioni { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 1250px) { .ripartizioni { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ripartizione { border: 1px solid var(--bordo); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.ripartizione h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--testo); }
+.ripartizione > p.tenue { margin: 0 0 8px; font-size: 12px; }
+.tabella-ripartizione .nome-cella { min-width: 90px; }
+.tabella-ripartizione small { font-size: 11px; }
+.campo-importo-riga {
+  width: 76px; padding: 5px 6px; border-radius: 6px; text-align: right;
+  font-family: var(--carattere-numeri); font-size: 16px;   /* 16px: niente zoom automatico di Safari */
+}
