@@ -671,6 +671,40 @@
         </section>
       </div>
 
+      <!-- 3. Il piano di accumulo virtuale (agenti/simulazioni.js) -->
+      <div class="strumento" data-strumento="accumulo" hidden>
+        <section class="riquadro">
+          <h2>Piano di accumulo virtuale</h2>
+          <p class="suggerimento">Un versamento ogni mese in un ETF, con l'interesse composto: anche i guadagni passati
+            guadagnano. Tre scenari di rendimento medio annuo, che puoi cambiare: <strong>non è una previsione</strong>,
+            in Borsa ci sono anni buoni e anni cattivi, e nessuno sa in che ordine arriveranno.</p>
+          <div class="campi-accumulo">
+            <label>ETF
+              <select id="accumulo-etf"></select>
+            </label>
+            <label>Versamento ogni mese (€)
+              <input id="accumulo-mensile" type="text" inputmode="decimal" placeholder="es. 100">
+            </label>
+            <label>Capitale di partenza (€)
+              <input id="accumulo-iniziale" type="text" inputmode="decimal" placeholder="0">
+            </label>
+            <label><span>Durata: <b id="testo-anni-accumulo"></b></span>
+              <input id="accumulo-anni" type="range" min="5" max="30" step="1">
+            </label>
+          </div>
+          <div class="campi-scenari" role="group" aria-label="Rendimento medio annuo dei tre scenari">
+            <label><span><span class="pallino-scenario pessimistico"></span>Pessimistico (% l'anno)</span>
+              <input id="accumulo-tasso-0" type="text" inputmode="decimal"></label>
+            <label><span><span class="pallino-scenario medio"></span>Medio (% l'anno)</span>
+              <input id="accumulo-tasso-1" type="text" inputmode="decimal"></label>
+            <label><span><span class="pallino-scenario ottimistico"></span>Ottimistico (% l'anno)</span>
+              <input id="accumulo-tasso-2" type="text" inputmode="decimal"></label>
+          </div>
+          <div id="risultato-accumulo"></div>
+          <p class="nota-barra" id="storia-accumulo"></p>
+        </section>
+      </div>
+
       <footer>
         <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
           Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>

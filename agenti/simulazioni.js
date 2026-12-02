@@ -1,6 +1,7 @@
 // agenti/simulazioni.js = gli strumenti di SIMULAZIONE della pagina Strumenti:
 //   - "E se…": un'ipotesi sul portafoglio di oggi (un titolo scende o sale, aggiungo dei soldi,
 //     tutto il mercato si muove) e le tre crisi del passato (2008, 2020, 2022) applicate alle quote di oggi
+//   - "Accumulo": un piano di accumulo virtuale su un ETF, con l'interesse composto e tre scenari
 // I conti si fanno qui, nel browser, con le TUE quote: non escono dal dispositivo.
 // Le variazioni dei titoli nelle crisi le prepara scripts/agenti/scenari.py (solo prezzi pubblici).
 // Sono conti su ipotesi: non dicono cosa succederà.
@@ -261,9 +262,164 @@ function disegnaCrisi() {
   for (const n of note) area.appendChild(crea("p", "avvertenza", n));
 }
 
+// ---------- Il piano di accumulo virtuale ----------
+// Ogni mese versi la stessa cifra; il capitale cresce del rendimento del mese, versamenti già fatti compresi
+// (è l'interesse composto: anche i guadagni passati guadagnano).
+//   rendimento del mese = (1 + rendimento annuo)^(1/12) − 1
+//   valore a fine mese  = (valore di prima + versamento) × (1 + rendimento del mese)
+// I tre rendimenti annui sono ESEMPI che cambi tu: 2% (pessimistico, circa l'inflazione), 5% (medio),
+// 8% (ottimistico, vicino alla media di lunghissimo periodo delle Borse mondiali, che però ha avuto anni a −40%).
+
+const TASSI_ESEMPIO = [2, 5, 8];
+const NOMI_SCENARI = [["Pessimistico", "pessimistico"], ["Medio", "medio"], ["Ottimistico", "ottimistico"]];
+const INFLAZIONE_ESEMPIO = 0.02;   // l'obiettivo della BCE: per dire quanto varrebbe la cifra in euro di oggi
+
+function impostazioniAccumulo() {
+  const a = strumenti.accumulo || {};
+  const etf = titoli.filter((t) => t.tipo === "ETF");
+  const tassi = Array.isArray(a.tassi) && a.tassi.length === 3 && a.tassi.every((x) => Number.isFinite(x) && x > -50 && x < 50)
+    ? a.tassi : TASSI_ESEMPIO;
+  return {
+    etf: etf.some((t) => t.ticker === a.etf) ? a.etf : (etf[0] || {}).ticker || "",
+    mensile: numeroPositivo(a.mensile) || 100,
+    iniziale: Number.isFinite(a.iniziale) && a.iniziale >= 0 ? a.iniziale : 0,
+    anni: Number.isInteger(a.anni) && a.anni >= 5 && a.anni <= 30 ? a.anni : 20,
+    tassi,
+  };
+}
+
+function salvaAccumulo(cambi) {
+  strumenti.accumulo = { ...impostazioniAccumulo(), ...cambi };
+  salvaStrumenti();
+}
+
+// Anno per anno: quanto hai versato e quanto varrebbe con un certo rendimento annuo
+function simulaAccumulo(iniziale, mensile, anni, tassoAnnuo) {
+  const mese = Math.pow(1 + tassoAnnuo, 1 / 12) - 1;
+  let valore = iniziale, versato = iniziale;
+  const anniPassati = [{ anno: 0, valore, versato }];
+  for (let m = 1; m <= anni * 12; m++) {
+    valore = (valore + mensile) * (1 + mese);
+    versato += mensile;
+    if (m % 12 === 0) anniPassati.push({ anno: m / 12, valore, versato });
+  }
+  return anniPassati;
+}
+
+// Netto se vendi tutto alla fine: 26% di tasse sul guadagno (zero se in perdita)
+const nettoDopoTasse = (valore, versato) => valore - Math.max(valore - versato, 0) * TASSA_PLUSVALENZE;
+
+function disegnaAccumulo() {
+  const imp = impostazioniAccumulo();
+  const menu = $("accumulo-etf");
+  if (menu.options.length === 0) {
+    for (const t of titoli.filter((x) => x.tipo === "ETF")) {
+      const opzione = document.createElement("option");
+      opzione.value = t.ticker;
+      opzione.textContent = nomeCorto(t.ticker);
+      menu.appendChild(opzione);
+    }
+  }
+  menu.value = imp.etf;
+  const scrivi = (id, testo) => { if (document.activeElement !== $(id)) $(id).value = testo; };
+  scrivi("accumulo-mensile", String(imp.mensile).replace(".", ","));
+  scrivi("accumulo-iniziale", imp.iniziale ? String(imp.iniziale).replace(".", ",") : "");
+  imp.tassi.forEach((t, i) => scrivi("accumulo-tasso-" + i, String(t).replace(".", ",")));
+  $("accumulo-anni").value = imp.anni;
+  $("testo-anni-accumulo").textContent = imp.anni + " anni";
+  disegnaRisultatoAccumulo(imp);
+  disegnaStoriaAccumulo(imp.etf);
+}
+
+function disegnaRisultatoAccumulo(imp) {
+  const area = $("risultato-accumulo");
+  area.innerHTML = "";
+  const scenari = imp.tassi.map((t) => simulaAccumulo(imp.iniziale, imp.mensile, imp.anni, t / 100));
+  const fine = scenari.map((s) => s[s.length - 1]);
+  const versato = fine[0].versato;
+
+  // I numeri alla fine: versato e i tre scenari
+  const riga = crea("div", "numeri-ipotesi numeri-accumulo");
+  const cella = (etichetta, valore, nota, classe = "") => {
+    const c = crea("div", "numero-ipotesi");
+    c.append(crea("span", "etichetta", etichetta), crea("b", classe, valore));
+    if (nota) c.appendChild(crea("small", "tenue", nota));
+    return c;
+  };
+  riga.appendChild(cella(`Versato in ${imp.anni} anni`, euroTondo.format(versato), ""));
+  fine.forEach((f, i) => riga.appendChild(cella(`${NOMI_SCENARI[i][0]} (${numeroIt(imp.tassi[i], 1)}%)`, euroTondo.format(f.valore),
+    `netto ${euroTondo.format(nettoDopoTasse(f.valore, f.versato))}`)));
+  area.appendChild(riga);
+
+  // Il grafico: le tre linee e il versato (tratteggiato)
+  const grafico = crea("div", "area-grafico-strumento");
+  area.appendChild(grafico);
+  graficoStrumento(grafico, [
+    ...scenari.map((s, i) => ({ nome: NOMI_SCENARI[i][0], classe: NOMI_SCENARI[i][1], punti: s.map((x) => [x.anno, x.valore]) })),
+    { nome: "Versato", classe: "versato", tratteggiata: true, punti: scenari[0].map((x) => [x.anno, x.versato]) },
+  ], { zero: true, testoX: (x) => (Math.round(x) === 0 ? "oggi" : Math.round(x) + " anni"), testoY: euroCompatto,
+       descrizione: `Piano di accumulo: ${euroTondo.format(versato)} versati in ${imp.anni} anni` });
+
+  // La tabella ogni 5 anni
+  const tabella = crea("table", "tabella");
+  const corpo = intestaTabella(tabella, [["Dopo", ""], ["Versato", "destra"], ...NOMI_SCENARI.map(([nome]) => [nome, "destra"])]);
+  for (let anno = 5; anno <= imp.anni; anno += 5) {
+    const r = corpo.insertRow();
+    r.append(crea("td", "", anno + " anni"), crea("td", "numero destra tenue", euroTondo.format(scenari[0][anno].versato)),
+      ...scenari.map((s) => crea("td", "numero destra", euroTondo.format(s[anno].valore))));
+  }
+  const scorri = crea("div", "scorri");
+  scorri.appendChild(tabella);
+  area.appendChild(scorri);
+
+  const medio = fine[1].valore;
+  const oggiEuro = medio / Math.pow(1 + INFLAZIONE_ESEMPIO, imp.anni);
+  area.appendChild(crea("p", "avvertenza",
+    `"Netto" = dopo il 26% di tasse sul guadagno, se vendessi tutto alla fine. Con l'inflazione al 2% l'anno (l'obiettivo della BCE), ` +
+    `i ${euroTondo.format(medio)} dello scenario medio fra ${imp.anni} anni comprerebbero quanto ${euroTondo.format(oggiEuro)} di oggi. ` +
+    "Il conto non considera i costi dell'ETF (di solito 0,1-0,4% l'anno, già tolti dal prezzo) né gli anni negativi: un rendimento medio non arriva mai in linea retta."));
+}
+
+// Per confronto: quanto è cresciuto davvero l'ETF negli anni di prezzi che abbiamo (il grafico di 5 anni)
+function disegnaStoriaAccumulo(ticker) {
+  const nota = $("storia-accumulo");
+  nota.textContent = "";
+  if (!ticker) return;
+  caricaGrafico(ticker).then((storia) => {
+    if (!storia || impostazioniAccumulo().etf !== ticker) return;
+    const giorni = storia.giorni, chiusure = storia.chiusura;
+    const primo = chiusure.findIndex((c) => c > 0);
+    const ultimo = chiusure.length - 1;
+    const anni = (new Date(giorni[ultimo]) - new Date(giorni[primo])) / (365.25 * 24 * 3600 * 1000);
+    if (primo < 0 || anni < 1) return;
+    const annuo = Math.pow(chiusure[ultimo] / chiusure[primo], 1 / anni) - 1;
+    nota.textContent = `Per confronto: dal ${dataBreve(giorni[primo])} al ${dataBreve(giorni[ultimo])} ${nomeCorto(ticker)} è cresciuto ` +
+      `in media del ${percUno(annuo)} l'anno (prezzi di Xetra). Pochi anni di Borsa dicono poco: il passato non è una previsione.`;
+  });
+}
+
 // ---------- Collegamenti (li chiama agenti/strumenti.js all'avvio) ----------
 
 function collegaSimulazioni() {
+  // Il piano di accumulo: ogni campo salva e ridisegna
+  $("accumulo-etf").addEventListener("change", () => { salvaAccumulo({ etf: $("accumulo-etf").value }); disegnaAccumulo(); });
+  $("accumulo-anni").addEventListener("input", () => { salvaAccumulo({ anni: Number($("accumulo-anni").value) }); disegnaAccumulo(); });
+  for (const [id, chiave] of [["accumulo-mensile", "mensile"], ["accumulo-iniziale", "iniziale"]]) {
+    $(id).addEventListener("input", () => {
+      const numero = $(id).value.trim() ? leggiNumero($(id).value) : 0;
+      if (Number.isFinite(numero) && numero >= 0 && numero < 1e8) { salvaAccumulo({ [chiave]: numero }); disegnaRisultatoAccumulo(impostazioniAccumulo()); }
+    });
+  }
+  for (let i = 0; i < 3; i++) {
+    $("accumulo-tasso-" + i).addEventListener("input", () => {
+      const numero = leggiNumeroConSegno($("accumulo-tasso-" + i).value);
+      if (!Number.isFinite(numero) || numero <= -50 || numero >= 50) return;
+      const tassi = [...impostazioniAccumulo().tassi];
+      tassi[i] = numero;
+      salvaAccumulo({ tassi });
+      disegnaRisultatoAccumulo(impostazioniAccumulo());
+    });
+  }
   $("ipotesi-titolo").addEventListener("change", () => {
     salvaSimulatore({ titolo: $("ipotesi-titolo").value });
     disegnaRisultatoIpotesi();

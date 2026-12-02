@@ -76,6 +76,7 @@ function salvaStrumenti() {
 const STRUMENTI = [
   ["investire", "Da investire", () => disegnaInvestire()],
   ["ese", "E se…", () => disegnaEse()],                 // agenti/simulazioni.js
+  ["accumulo", "Accumulo", () => disegnaAccumulo()],     // agenti/simulazioni.js
 ];
 
 function disegnaStrumenti() {
@@ -143,6 +144,67 @@ function barraEtfAzioni(quota) {
 }
 
 const testoEtfAzioni = (quota) => `ETF ${percUno(quota)} · azioni ${percUno(1 - quota)}`;
+
+// Un grafico a linee semplice (SVG), per gli strumenti: tempo in orizzontale, valore in verticale.
+// serie = [{ nome, classe, punti: [[x, y], ...], tratteggiata }]   (la classe dà il colore, vedi style.css)
+// opzioni = { testoX(x) per le date sotto, testoY(y) per i valori a destra, zero: true se l'asse parte da 0 }
+function graficoStrumento(contenitore, serie, opzioni) {
+  contenitore.innerHTML = "";
+  const tutti = serie.flatMap((s) => s.punti);
+  if (tutti.length < 2) return;
+  const larghezza = Math.max(contenitore.clientWidth || 0, 300);
+  const altezza = 210, margini = { sinistra: 6, destra: 70, sopra: 10, sotto: 24 };
+  const xs = tutti.map((p) => p[0]), ys = tutti.map((p) => p[1]);
+  const xMin = Math.min(...xs), xMax = Math.max(...xs);
+  let yMin = opzioni.zero ? Math.min(0, ...ys) : Math.min(...ys), yMax = Math.max(...ys);
+  if (yMax === yMin) { yMax += 1; yMin -= 1; }
+  const margine = (yMax - yMin) * 0.06;
+  if (!opzioni.zero) yMin -= margine;
+  yMax += margine;
+  const X = (x) => margini.sinistra + ((x - xMin) / (xMax - xMin || 1)) * (larghezza - margini.sinistra - margini.destra);
+  const Y = (y) => margini.sopra + (1 - (y - yMin) / (yMax - yMin)) * (altezza - margini.sopra - margini.sotto);
+  let disegno = "";
+  for (let i = 0; i <= 4; i++) {
+    const y = yMin + ((yMax - yMin) * i) / 4;
+    disegno += `<line class="griglia" x1="${margini.sinistra}" x2="${larghezza - margini.destra}" y1="${Y(y).toFixed(1)}" y2="${Y(y).toFixed(1)}"/>`;
+    disegno += `<text class="asse" x="${larghezza - margini.destra + 6}" y="${(Y(y) + 4).toFixed(1)}"></text>`;
+  }
+  // Le date sotto: 5 sugli schermi larghi, 3 sul telefono (altrimenti si sovrappongono)
+  const tacche = larghezza < 520 ? 2 : 4;
+  for (let i = 0; i <= tacche; i++) {
+    const x = xMin + ((xMax - xMin) * i) / tacche;
+    disegno += `<text class="asse" x="${X(x).toFixed(1)}" y="${altezza - 6}" text-anchor="${i === 0 ? "start" : i === tacche ? "end" : "middle"}"></text>`;
+  }
+  for (const s of serie) {
+    const d = s.punti.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(" ");
+    disegno += `<path class="linea-strumento ${s.classe}${s.tratteggiata ? " tratteggiata" : ""}" d="${d}"/>`;
+  }
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${larghezza} ${altezza}`);
+  svg.setAttribute("class", "grafico-strumento");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", opzioni.descrizione || "Grafico");
+  svg.innerHTML = disegno;
+  // I testi degli assi si scrivono come testo semplice (per sicurezza)
+  const testi = svg.querySelectorAll("text");
+  for (let i = 0; i <= 4; i++) testi[i].textContent = opzioni.testoY(yMin + ((yMax - yMin) * i) / 4);
+  for (let i = 0; i <= tacche; i++) testi[5 + i].textContent = opzioni.testoX(xMin + ((xMax - xMin) * i) / tacche);
+  contenitore.appendChild(svg);
+  // La legenda sotto
+  const legenda = crea("div", "legenda-strumento");
+  for (const s of serie) {
+    const voce = crea("span", "");
+    voce.append(crea("i", `segno-linea ${s.classe}${s.tratteggiata ? " tratteggiata" : ""}`), document.createTextNode(s.nome));
+    legenda.appendChild(voce);
+  }
+  contenitore.appendChild(legenda);
+}
+
+// 12345 → "12.345 €", 1234567 → "1,23 mln €" (per gli assi stretti)
+function euroCompatto(numero) {
+  if (Math.abs(numero) >= 1e6) return numeroIt(numero / 1e6, 2) + " mln €";
+  return euroTondo.format(numero);
+}
 
 // ---------- 1. "Ho dei soldi da investire" ----------
 // Le ripartizioni NON usano percentuali fisse: partono dalla tua composizione di oggi.

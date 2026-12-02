@@ -396,6 +396,21 @@ L'indice è `^990100-USD-STRD` di Yahoo (MSCI World in dollari) diviso per il ca
 Una richiesta a Yahoo per titolo (2007-2022) e due per l'indice, **una volta sola**: i prezzi del passato non cambiano.
 Le crisi non si ripetono uguali: è un modo per immaginare un brutto periodo, non una previsione.
 
+### Piano di accumulo virtuale
+
+Un versamento ogni mese in un ETF del portafoglio (es. 100 € in FTSE All-World), con un capitale di partenza facoltativo,
+per una durata da 5 a 30 anni (`agenti/simulazioni.js`). È **interesse composto**: anche i guadagni passati guadagnano.
+
+- rendimento del mese = (1 + rendimento annuo)^(1/12) − 1
+- valore a fine mese = (valore di prima + versamento) × (1 + rendimento del mese)
+
+Tre scenari di **rendimento medio annuo**, da cambiare a piacere: 2% pessimistico (circa l'inflazione), 5% medio,
+8% ottimistico (vicino alla media di lunghissimo periodo delle Borse mondiali, che però ha avuto anni a −40%).
+La pagina mostra versato e valore finale di ogni scenario, il **netto** se vendessi tutto alla fine (26% di tasse sul
+guadagno), un grafico, una tabella ogni 5 anni, quanto varrebbe lo scenario medio in euro di oggi con l'inflazione al 2%
+e, per confronto, quanto è cresciuto davvero l'ETF negli anni di prezzi che abbiamo. **Non è una previsione**: un
+rendimento medio non arriva mai in linea retta, e il conto non considera i costi dell'ETF.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -723,4 +738,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅

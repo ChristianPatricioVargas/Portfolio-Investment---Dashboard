@@ -1700,3 +1700,30 @@ a.link { text-decoration: none; font-size: 12px; }
 .righe-crisi p { margin: 0 0 6px; font-size: 13px; }
 .tabella-crisi td small { display: block; font-size: 11px; opacity: 0.85; }
 .tabella .riga-totale td { font-weight: 600; border-top: 2px solid var(--bordo); }
+
+/* Il piano di accumulo e i grafici semplici degli strumenti */
+.campi-accumulo, .campi-scenari { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.campi-scenari { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; font-size: 12px; }
+.campi-scenari label { font-size: 12px; }
+@media (min-width: 900px) { .campi-accumulo { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; } }
+.campi-accumulo input[type="range"] { padding: 0; height: 40px; background: none; accent-color: var(--accento); }
+.campi-accumulo label b { color: var(--testo); }
+.pallino-scenario { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.numeri-accumulo { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+@media (min-width: 700px) { .numeri-accumulo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.area-grafico-strumento { margin: 6px 0 8px; }
+.grafico-strumento { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-strumento .griglia { stroke: var(--carta-2); stroke-width: 1; }
+.grafico-strumento .asse { fill: var(--testo-tenue); font-size: 11px; font-family: var(--carattere-numeri); }
+.linea-strumento { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.linea-strumento.tratteggiata { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.legenda-strumento { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--testo-tenue); }
+.legenda-strumento span { display: inline-flex; align-items: center; gap: 6px; }
+.segno-linea { display: inline-block; width: 16px; height: 0; border-top: 2px solid currentColor; }
+.segno-linea.tratteggiata { border-top-style: dashed; }
+/* I colori delle linee: uno per significato */
+.linea-strumento.pessimistico { stroke: var(--rosso); }   .segno-linea.pessimistico, .pallino-scenario.pessimistico { color: var(--rosso); background-color: currentColor; }
+.linea-strumento.medio { stroke: var(--accento); }        .segno-linea.medio, .pallino-scenario.medio { color: var(--accento); background-color: currentColor; }
+.linea-strumento.ottimistico { stroke: var(--verde); }    .segno-linea.ottimistico, .pallino-scenario.ottimistico { color: var(--verde); background-color: currentColor; }
+.linea-strumento.versato { stroke: var(--linea-investito); } .segno-linea.versato { color: var(--linea-investito); }
+.segno-linea { background-color: transparent !important; }
