@@ -371,6 +371,17 @@ def leggi_eurostat(risposta):
     return dato
 
 
+def leggi_indice_prezzi(risposta):
+    """L'indice dei prezzi al consumo dell'area euro (Eurostat, JSON-stat), mese per mese: {"2015-01": 98.24, ...}.
+    Serve per l'inflazione da un mese a un altro: prezzi saliti del 10% = indice da 100 a 110."""
+    valori = (risposta or {}).get("value") or {}
+    mesi = (((risposta or {}).get("dimension") or {}).get("time") or {}).get("category", {}).get("index") or {}
+    serie = {mese: float(valori[str(posto)]) for mese, posto in mesi.items() if str(posto) in valori}
+    if len(serie) < 12:
+        return None
+    return {"mesi": dict(sorted(serie.items())), "ultimo": max(serie), "base": "2015 = 100", "fonte": "Eurostat (prc_hicp_minr, area euro)"}
+
+
 def leggi_bls(risposta):
     """L'inflazione americana dall'ufficio statistico USA (BLS): l'indice dei prezzi di ogni mese.
     L'inflazione è quanto è cresciuto l'indice rispetto allo stesso mese di un anno prima."""

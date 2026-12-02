@@ -485,6 +485,15 @@ def prova_mercato_macro():
     assert usa == {"valore": 10.0, "mese": "2026-09", "prima": 6.7}
     assert mercato.leggi_bls({"status": "errore"}) is None
 
+    # L'indice dei prezzi dell'area euro, mese per mese (per il guadagno "reale" della pagina Strumenti).
+    # Un mese senza valore (l'ultimo, non ancora pubblicato) si salta
+    tempi = {f"2025-{m:02d}": m - 1 for m in range(1, 13)} | {"2026-01": 12, "2026-02": 13}
+    valori = {str(i): 100.0 + i for i in range(13)}
+    indice = mercato.leggi_indice_prezzi({"value": valori, "dimension": {"time": {"category": {"index": tempi}}}})
+    assert indice["ultimo"] == "2026-01" and indice["mesi"]["2025-01"] == 100.0 and "2026-02" not in indice["mesi"]
+    assert list(indice["mesi"])[0] == "2025-01" and indice["base"] == "2015 = 100"
+    assert mercato.leggi_indice_prezzi({"value": {"0": 1.0}, "dimension": {"time": {"category": {"index": {"2025-01": 0}}}}}) is None
+
 
 # ---------- La pagina Mercato: le nuove quotazioni ----------
 

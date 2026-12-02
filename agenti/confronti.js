@@ -1,5 +1,6 @@
 // agenti/confronti.js = gli strumenti di CONFRONTO della pagina Strumenti:
 //   - "Contro il mercato": le mie azioni battono il FTSE All-World?
+//   - "Inflazione": il guadagno reale del portafoglio, al netto dell'inflazione dell'area euro
 // I conti si fanno qui, nel browser, con i TUOI acquisti e vendite: non escono dal dispositivo.
 // I prezzi sono quelli dei file dei grafici (data/grafici/<sigla>.json, 5 anni di chiusure di Yahoo).
 
@@ -179,4 +180,116 @@ async function disegnaConfrontoMercato() {
     "Risultato = valore di oggi + incassato dalle vendite − investito, in euro e in % dell'investito. Prezzi di chiusura di Xetra (Yahoo). " +
     "I dividendi incassati dalle azioni non sono contati, mentre l'ETF li reinveste nel prezzo: il confronto è un po' severo con le azioni. " +
     "Su pochi mesi il risultato dice poco: conta il confronto su anni. I titoli venduti del tutto non ci sono."));
+}
+
+// ---------- Il portafoglio contro l'inflazione ----------
+// Ogni movimento di soldi si porta in "euro di oggi" con l'indice dei prezzi dell'area euro (Eurostat, 2015 = 100):
+//   euro di oggi = euro di allora × indice dell'ultimo mese ÷ indice del mese del movimento
+// Guadagno nominale = valore di oggi + incassato − investito            (vendite comprese)
+// Guadagno reale    = valore di oggi + incassato in euro di oggi − investito in euro di oggi
+// I mesi più recenti dell'ultimo indice pubblicato (Eurostat lo pubblica dopo circa due settimane) contano come oggi.
+
+function fattoreInflazione(indice, giorno) {
+  const mese = (giorno || "").slice(0, 7);
+  const valore = indice.mesi[mese];
+  const ultimo = indice.mesi[indice.ultimo];
+  if (!mese || mese >= indice.ultimo) return 1;
+  // Un mese prima del 2015 (non c'è nell'indice): usiamo il primo che c'è
+  return ultimo / (valore || Object.values(indice.mesi)[0]);
+}
+
+function realeDi(posizione, indice) {
+  let investito = 0, investitoOggi = 0, incassato = 0, incassatoOggi = 0, primo = null;
+  for (const a of posizione.acquisti) {
+    investito += a.investito;
+    investitoOggi += a.investito * fattoreInflazione(indice, a.data);
+    if (a.data && (!primo || a.data < primo)) primo = a.data;
+  }
+  for (const v of posizione.vendite || []) {
+    incassato += v.incassato;
+    incassatoOggi += v.incassato * fattoreInflazione(indice, v.data);
+  }
+  const c = calcola(posizione);
+  const valore = c ? c.valore : null;
+  return {
+    investito, investitoOggi, primo,
+    nominale: valore === null ? null : valore + incassato - investito,
+    reale: valore === null ? null : valore + incassatoOggi - investitoOggi,
+  };
+}
+
+async function disegnaInflazione() {
+  const frase = $("frase-inflazione");
+  const numeri = $("numeri-inflazione");
+  const area = $("tabella-inflazione");
+  numeri.innerHTML = area.innerHTML = "";
+  if (posizioni.length === 0) {
+    frase.textContent = "Non hai ancora titoli nel portafoglio.";
+    return;
+  }
+  frase.textContent = "Sto caricando l'indice dei prezzi…";
+  await caricaDatiMercato();
+  if (strumenti.scelto !== "inflazione") return;
+  const indice = ((datiMercato || {}).lento || {}).prezziEuro;
+  if (!indice || !indice.mesi || !indice.ultimo) {
+    frase.textContent = "L'indice dei prezzi di Eurostat arriverà con il prossimo giro degli agenti.";
+    return;
+  }
+  const righe = posizioni.map((p) => ({ p, r: realeDi(p, indice) }));
+  const tot = righe.reduce((t, { r }) => ({
+    investito: t.investito + r.investito, investitoOggi: t.investitoOggi + r.investitoOggi,
+    nominale: t.nominale === null || r.nominale === null ? null : t.nominale + r.nominale,
+    reale: t.reale === null || r.reale === null ? null : t.reale + r.reale,
+    primo: !t.primo || (r.primo && r.primo < t.primo) ? r.primo : t.primo,
+  }), { investito: 0, investitoOggi: 0, nominale: 0, reale: 0, primo: null });
+
+  const meseLungo = (mese) => new Date(mese + "-15").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  const inflazionePeriodo = tot.primo ? fattoreInflazione(indice, tot.primo) - 1 : 0;
+  if (tot.nominale === null) frase.textContent = "Manca il prezzo di qualche titolo: riprova dopo il prossimo aggiornamento dei prezzi.";
+  else {
+    frase.textContent = `Dal tuo primo acquisto (${dataBreve(tot.primo)}) i prezzi dell'area euro sono saliti del ${percUno(inflazionePeriodo)}. ` +
+      `I ${euro(tot.investito)} che hai investito valgono come ${euro(tot.investitoOggi)} di oggi. ` +
+      (tot.reale >= 0 ? `Al netto dell'inflazione il portafoglio ha guadagnato ${euro(tot.reale)}` +
+        (tot.reale < tot.nominale ? `, contro ${euro(tot.nominale)} senza contare l'inflazione.` : ".")
+        : `Al netto dell'inflazione il portafoglio è in perdita di ${euro(-tot.reale)}` +
+          (tot.nominale >= 0 ? `, anche se senza contare l'inflazione è in guadagno di ${euro(tot.nominale)}.` : "."));
+    const riga = crea("div", "numeri-ipotesi");
+    const cella = (etichetta, valore, nota, classe) => {
+      const c = crea("div", "numero-ipotesi");
+      c.append(crea("span", "etichetta", etichetta), crea("b", classe, valore));
+      if (nota) c.appendChild(crea("small", classe, nota));
+      return c;
+    };
+    riga.append(cella("Inflazione nel periodo", percUno(inflazionePeriodo, true), "dal " + dataBreve(tot.primo), ""),
+      cella("Guadagno nominale", euro(tot.nominale, true), percUno(tot.nominale / tot.investito, true), classeColore(tot.nominale)),
+      cella("Guadagno reale", euro(tot.reale, true), percUno(tot.reale / tot.investitoOggi, true), classeColore(tot.reale)));
+    numeri.appendChild(riga);
+  }
+
+  const tabella = crea("table", "tabella");
+  const corpo = intestaTabella(tabella, [["Titolo", ""], ["Nominale", "destra"], ["Reale", "destra"]]);
+  const aggiungi = (nome, r, classe = "") => {
+    const riga = corpo.insertRow();
+    if (classe) riga.className = classe;
+    const cellaNome = crea("td", "nome-cella", nome);
+    cellaNome.appendChild(crea("small", "tenue", `${euro(r.investito)} investiti = ${euro(r.investitoOggi)} di oggi`));
+    const cellaEuro = (valore, base) => {
+      const cella = crea("td", "numero destra " + (valore === null ? "" : classeColore(valore)), valore === null ? "–" : euro(valore, true));
+      if (valore !== null && base > 0) cella.appendChild(crea("small", "", percUno(valore / base, true)));
+      return cella;
+    };
+    riga.append(cellaNome, cellaEuro(r.nominale, r.investito), cellaEuro(r.reale, r.investitoOggi));
+  };
+  for (const { p, r } of righe) aggiungi(nomeCorto(p.ticker), r);
+  aggiungi("Tutto il portafoglio", tot, "riga-totale");
+  const scorri = crea("div", "scorri");
+  scorri.appendChild(tabella);
+  area.appendChild(scorri);
+  const annua = ((datiMercato.lento || {}).inflazioneEuro || {});
+  area.appendChild(crea("p", "avvertenza",
+    `Indice dei prezzi al consumo dell'area euro (Eurostat, ${indice.base}), ultimo mese pubblicato: ${meseLungo(indice.ultimo)}; ` +
+    "i movimenti dei mesi successivi contano già come euro di oggi. " +
+    (typeof annua.valore === "number" ? `Inflazione dell'ultimo anno: ${numeroIt(annua.valore, 1)}% (${meseLungo(annua.mese)}). ` : "") +
+    "Reale in % = guadagno reale ÷ investito in euro di oggi. È l'inflazione media dell'area euro: quella che senti tu può essere diversa. " +
+    "I titoli venduti del tutto non ci sono."));
 }

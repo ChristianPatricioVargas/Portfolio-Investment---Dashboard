@@ -21,7 +21,8 @@ E poi le altre parti della pagina:
   - "paura e avidità" delle azioni, calcolato da noi con i prezzi già scaricati (S&P 500, VIX e le sue aziende),
     e quello delle criptovalute di alternative.me (gratuito, due volte al giorno)
   - i numeri dell'economia: euro/dollaro, petrolio e oro (Yahoo, ogni giro); tassi della BCE e della Fed,
-    inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno)
+    inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno); l'indice dei prezzi
+    dell'area euro mese per mese dal 2015 (Eurostat), per il guadagno "reale" della pagina Strumenti
   - le nuove quotazioni in Borsa (IPO) dal calendario gratuito di Finnhub, due volte al giorno:
     per le candidate chiede anche settore e numero di notizie (ognuna al massimo ogni 3 giorni),
     e per quelle scelte una riga su cosa fa l'azienda (da Wikipedia, gratuita)
@@ -68,6 +69,10 @@ INDIRIZZO_BCE = ("https://data-api.ecb.europa.eu/service/data/FM/B.U2.EUR.4F.KR.
 INDIRIZZO_FED = "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json"   # Fed di New York
 INDIRIZZO_EUROSTAT = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
                       "?geo=EA&coicop18=TOTAL&unit=RCH_A&lastTimePeriod=2")   # inflazione dell'area euro
+# L'indice dei prezzi al consumo dell'area euro mese per mese (2015 = 100), dal 2015: serve alla pagina Strumenti
+# per dire quanto valgono oggi i soldi investiti mesi fa (guadagno "reale", al netto dell'inflazione)
+INDIRIZZO_EUROSTAT_INDICE = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
+                             "?geo=EA&coicop18=TOTAL&unit=I15&sinceTimePeriod=2015-01")
 INDIRIZZO_BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"   # prezzi al consumo USA
 INDIRIZZO_CRIPTO = "https://api.alternative.me/fng/?limit=31"     # paura e avidità delle criptovalute
 
@@ -269,6 +274,7 @@ def aggiorna_lento(vecchio, errori):
         "bce": (INDIRIZZO_BCE, lambda testo: mercato.leggi_bce(testo)),
         "fed": (INDIRIZZO_FED, lambda testo: mercato.leggi_fed(json.loads(testo))),
         "inflazioneEuro": (INDIRIZZO_EUROSTAT, lambda testo: mercato.leggi_eurostat(json.loads(testo))),
+        "prezziEuro": (INDIRIZZO_EUROSTAT_INDICE, lambda testo: mercato.leggi_indice_prezzi(json.loads(testo))),
         "inflazioneUsa": (INDIRIZZO_BLS, lambda testo: mercato.leggi_bls(json.loads(testo))),
         "cripto": (INDIRIZZO_CRIPTO, lambda testo: mercato.paura_cripto(json.loads(testo))),
     }
@@ -279,7 +285,7 @@ def aggiorna_lento(vecchio, errori):
             if not dato:
                 raise ValueError("risposta senza dati")
             risultato[chiave] = dato
-            print(f"OK   {chiave}: {dato.get('valore', dato.get('da'))}")
+            print(f"OK   {chiave}: {dato.get('valore', dato.get('da', dato.get('ultimo')))}")
         except Exception as errore:
             errori.append(f"{chiave}: {errore}")
             print(f"ERRORE {chiave}: {errore} (tengo il valore di prima, se c'è)")

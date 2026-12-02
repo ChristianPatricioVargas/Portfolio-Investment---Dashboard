@@ -425,6 +425,20 @@ per giorno (con l'investito tratteggiato) e una tabella per titolo, con il total
 Prezzi: i file dei grafici (5 anni di chiusure Xetra). I dividendi incassati dalle azioni non sono contati, mentre l'ETF
 li reinveste nel prezzo (il confronto è un po' severo con le azioni); i titoli venduti del tutto non ci sono.
 
+### Il portafoglio contro l'inflazione
+
+100 € di due anni fa comprano meno di 100 € oggi. La pagina porta ogni acquisto e ogni vendita in **euro di oggi** con
+l'indice dei prezzi al consumo dell'area euro (Eurostat, `prc_hicp_minr` con `unit=I15`, cioè 2015 = 100, mese per mese
+dal 2015; lo scarica `aggiorna_mercato.py` due volte al giorno insieme agli altri numeri dell'economia, in `data/mercato.json`):
+
+- euro di oggi = euro di allora × indice dell'ultimo mese pubblicato ÷ indice del mese del movimento
+- guadagno nominale = valore di oggi + incassato − investito (vendite comprese)
+- guadagno **reale** = valore di oggi + incassato in euro di oggi − investito in euro di oggi; in % lo divide per l'investito in euro di oggi
+
+Mostra l'inflazione dal primo acquisto, i due guadagni (totale e per titolo) e quanto vale oggi ciò che ho investito.
+Eurostat pubblica l'indice di un mese dopo circa due settimane: i movimenti più recenti contano già come euro di oggi.
+È l'inflazione media dell'area euro; i titoli venduti del tutto non ci sono.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -500,6 +514,7 @@ Fasce: sotto 25 paura estrema, 25-46 paura, 47-54 neutrale, 55-75 avidità, da 7
 | Tasso BCE (sui depositi) | Portale dati della BCE (`FM.B.U2.EUR.4F.KR.DFR.LEV`) | due volte al giorno |
 | Tasso Fed (forchetta e tasso effettivo) | Fed di New York (`markets.newyorkfed.org`, EFFR) | due volte al giorno |
 | Inflazione area euro | Eurostat (`prc_hicp_minr`, variazione annua) | due volte al giorno |
+| Indice dei prezzi area euro, mese per mese dal 2015 (pagina Strumenti) | Eurostat (`prc_hicp_minr`, `unit=I15`) | due volte al giorno |
 | Inflazione USA | Ufficio statistico USA, BLS (indice `CUUR0000SA0`, variazione rispetto allo stesso mese dell'anno prima) | due volte al giorno |
 | Euro/dollaro, petrolio Brent, oro | Yahoo Finance (`EURUSD=X`, `BZ=F`, `GC=F`) | a ogni giro |
 
@@ -752,4 +767,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅
