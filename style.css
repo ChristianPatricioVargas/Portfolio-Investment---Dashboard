@@ -1741,3 +1741,25 @@ a.link { text-decoration: none; font-size: 12px; }
 .barra-settore .sale { background: var(--verde); }
 .barra-settore .scende { background: var(--rosso); }
 .valore-settore { text-align: right; font-size: 13px; white-space: nowrap; }
+
+/* Il calendario degli eventi (agenti/calendario.js) */
+.mese-calendario { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--testo-tenue); }
+.evento-calendario {
+  display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 10px; align-items: start; width: 100%;
+  padding: 8px 0; border: none; border-top: 1px solid var(--bordo); background: none; color: var(--testo); font: inherit; text-align: left;
+}
+button.evento-calendario { cursor: pointer; }
+button.evento-calendario:hover { background: var(--carta-2); }
+.giorno-evento { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.giorno-evento b { font-family: var(--carattere-numeri); font-size: 1.15rem; }
+.giorno-evento small { color: var(--testo-tenue); font-size: 11px; }
+.testo-evento { font-size: 13px; min-width: 0; }
+.testo-evento small { display: block; color: var(--testo-tenue); font-size: 12px; margin-top: 2px; }
+.tag-evento {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; vertical-align: 1px; background: var(--carta-2); color: var(--testo-tenue);
+}
+.tipo-trimestrale .tag-evento { background: var(--ambra-sfondo); color: var(--ambra); }
+.tipo-dividendo .tag-evento { background: var(--verde-sfondo); color: var(--verde); }
+.tipo-bce .tag-evento, .tipo-fed .tag-evento { color: var(--accento); }
+.tipo-inflazione .giorno-evento b { color: var(--testo-tenue); }

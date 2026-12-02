@@ -464,6 +464,24 @@ La pagina mette i settori in fila dal migliore al peggiore per il periodo scelto
 da gennaio, 1 anno), con una barra che parte dal centro (a destra sale, a sinistra scende) e, sotto il nome, le mie
 azioni di quel settore. È una fotografia del passato: non dice cosa succederà.
 
+### Calendario dei prossimi mesi
+
+`agenti/calendario.js` mette in fila, per 1, 3 o 6 mesi, gli eventi che possono muovere i prezzi:
+
+| Evento | Da dove arriva la data |
+|---|---|
+| Trimestrali dei miei titoli | Finnhub (`fondamentali.prossimaTrimestrale` nell'analisi degli agenti) |
+| Dividendi dei miei titoli | lo statistico (data e importo **stimati**), con il netto per le mie quote calcolato nel browser |
+| Riunioni sui tassi della BCE | pagina ufficiale del calendario BCE (`leggi_riunioni_bce`): i giorni della decisione con conferenza stampa |
+| Riunioni sui tassi della Fed | pagina ufficiale FOMC di federalreserve.gov (`leggi_riunioni_fed`): l'ultimo giorno di ogni riunione |
+| Dati sull'inflazione | **indicativi** (segnati con la ~): area euro l'ultimo giorno lavorativo del mese, USA verso il 12 del mese |
+
+Le date delle riunioni le scarica `aggiorna_mercato.py` due volte al giorno (`lento.riunioniBce` e `lento.riunioniFed` in
+`data/mercato.json`; se una pagina non risponde restano quelle di prima). Per l'inflazione non esiste una fonte gratuita
+con le date in un formato leggibile da un programma (il calendario di Eurostat e quello dell'ufficio statistico americano
+non sono scaricabili da GitHub Actions), quindi la pagina mostra il periodo tipico e lo dice. Toccando una trimestrale o
+un dividendo si apre la pagina del titolo.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -540,6 +558,7 @@ Fasce: sotto 25 paura estrema, 25-46 paura, 47-54 neutrale, 55-75 avidità, da 7
 | Tasso Fed (forchetta e tasso effettivo) | Fed di New York (`markets.newyorkfed.org`, EFFR) | due volte al giorno |
 | Inflazione area euro | Eurostat (`prc_hicp_minr`, variazione annua) | due volte al giorno |
 | Indice dei prezzi area euro, mese per mese dal 2015 (pagina Strumenti) | Eurostat (`prc_hicp_minr`, `unit=I15`) | due volte al giorno |
+| Date delle riunioni BCE e Fed (calendario della pagina Strumenti) | pagine ufficiali ecb.europa.eu e federalreserve.gov | due volte al giorno |
 | Inflazione USA | Ufficio statistico USA, BLS (indice `CUUR0000SA0`, variazione rispetto allo stesso mese dell'anno prima) | due volte al giorno |
 | Euro/dollaro, petrolio Brent, oro | Yahoo Finance (`EURUSD=X`, `BZ=F`, `GC=F`) | a ogni giro |
 
@@ -625,7 +644,7 @@ trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in program
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js` e `agenti/confronti.js`) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js` e `agenti/calendario.js`) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -793,4 +812,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅

@@ -494,6 +494,26 @@ def prova_mercato_macro():
     assert list(indice["mesi"])[0] == "2025-01" and indice["base"] == "2015 = 100"
     assert mercato.leggi_indice_prezzi({"value": {"0": 1.0}, "dimension": {"time": {"category": {"index": {"2025-01": 0}}}}}) is None
 
+    # Le riunioni della BCE: solo quelle sui tassi con la conferenza stampa (il giorno della decisione)
+    voce = lambda giorno, testo: f"<dt> \n{giorno}\n</dt>\n<dd>\n{testo}<br>\n</dd>"
+    pagina = "".join([
+        voce("16/12/2026", "Governing Council of the ECB: monetary policy meeting in Frankfurt (Day 1)"),
+        voce("17/12/2026", "Governing Council of the ECB: monetary policy meeting in Frankfurt (Day 2), followed by press conference"),
+        voce("24/02/2027", "Governing Council of the ECB: non-monetary policy meeting (virtual)"),
+        voce("18/03/2027", "Governing Council: monetary policy meeting, followed by press conference"),
+        voce("29/04/2027", "Governing Council: monetary policy meeting (Day 2), followed by <b>press conference</b>"),
+    ])
+    assert mercato.leggi_riunioni_bce(pagina)["date"] == ["2026-12-17", "2027-03-18", "2027-04-29"]
+    assert mercato.leggi_riunioni_bce("<html>pagina cambiata</html>") is None      # meno di 3 date: meglio niente
+    # Le riunioni della Fed: l'ultimo giorno di ogni riunione, anche a cavallo di due mesi; le straordinarie si saltano
+    riunione = lambda mese, giorni: (f'<div class="fomc-meeting__month col-xs-5"><strong>{mese}</strong></div>'
+                                     f'<div class="fomc-meeting__date col-xs-4">{giorni}</div>')
+    pagina = ("<h4>2026 FOMC Meetings</h4>" + riunione("January", "27-28") + riunione("March", "17-18*")
+              + riunione("Apr/May", "30-1") + riunione("August", "5 (unscheduled)")
+              + "<h4>2027 FOMC Meetings</h4>" + riunione("January", "26-27"))
+    assert mercato.leggi_riunioni_fed(pagina)["date"] == ["2026-01-28", "2026-03-18", "2026-05-01", "2027-01-27"]
+    assert mercato.leggi_riunioni_fed("") is None
+
 
 # ---------- La pagina Mercato: le nuove quotazioni ----------
 

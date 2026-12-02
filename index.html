@@ -743,6 +743,18 @@
         </section>
       </div>
 
+      <!-- 7. Il calendario degli eventi (agenti/calendario.js) -->
+      <div class="strumento" data-strumento="calendario" hidden>
+        <section class="riquadro">
+          <h2>Calendario dei prossimi mesi</h2>
+          <p class="suggerimento">Trimestrali e dividendi dei tuoi titoli, riunioni sui tassi della BCE e della Fed, dati
+            sull'inflazione. Sono i giorni in cui i prezzi possono muoversi di più: sapere che arrivano aiuta a non farsi sorprendere.</p>
+          <div class="selettore selettore-ipotesi" id="periodo-calendario" role="group" aria-label="Quanto avanti guardare"></div>
+          <div id="elenco-calendario"></div>
+          <p class="avvertenza" id="nota-calendario"></p>
+        </section>
+      </div>
+
       <footer>
         <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
           Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>
@@ -1140,6 +1152,7 @@
   <script src="agenti/strumenti.js"></script>
   <script src="agenti/simulazioni.js"></script>
   <script src="agenti/confronti.js"></script>
+  <script src="agenti/calendario.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

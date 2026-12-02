@@ -23,7 +23,8 @@ E poi le altre parti della pagina (e della pagina Strumenti):
     e quello delle criptovalute di alternative.me (gratuito, due volte al giorno)
   - i numeri dell'economia: euro/dollaro, petrolio e oro (Yahoo, ogni giro); tassi della BCE e della Fed,
     inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno); l'indice dei prezzi
-    dell'area euro mese per mese dal 2015 (Eurostat), per il guadagno "reale" della pagina Strumenti
+    dell'area euro mese per mese dal 2015 (Eurostat), per il guadagno "reale" della pagina Strumenti;
+    le date delle riunioni sui tassi di BCE e Fed (pagine ufficiali), per il calendario della pagina Strumenti
   - le nuove quotazioni in Borsa (IPO) dal calendario gratuito di Finnhub, due volte al giorno:
     per le candidate chiede anche settore e numero di notizie (ognuna al massimo ogni 3 giorni),
     e per quelle scelte una riga su cosa fa l'azienda (da Wikipedia, gratuita)
@@ -75,6 +76,9 @@ INDIRIZZO_EUROSTAT = ("https://ec.europa.eu/eurostat/api/dissemination/statistic
 INDIRIZZO_EUROSTAT_INDICE = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
                              "?geo=EA&coicop18=TOTAL&unit=I15&sinceTimePeriod=2015-01")
 INDIRIZZO_BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"   # prezzi al consumo USA
+# Le date delle riunioni sui tassi (calendario della pagina Strumenti): pagine ufficiali, gratuite
+INDIRIZZO_RIUNIONI_BCE = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+INDIRIZZO_RIUNIONI_FED = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 INDIRIZZO_CRIPTO = "https://api.alternative.me/fng/?limit=31"     # paura e avidità delle criptovalute
 
 # Wikipedia (gratuita): una riga su cosa fa un'azienda appena quotata
@@ -278,6 +282,8 @@ def aggiorna_lento(vecchio, errori):
         "prezziEuro": (INDIRIZZO_EUROSTAT_INDICE, lambda testo: mercato.leggi_indice_prezzi(json.loads(testo))),
         "inflazioneUsa": (INDIRIZZO_BLS, lambda testo: mercato.leggi_bls(json.loads(testo))),
         "cripto": (INDIRIZZO_CRIPTO, lambda testo: mercato.paura_cripto(json.loads(testo))),
+        "riunioniBce": (INDIRIZZO_RIUNIONI_BCE, mercato.leggi_riunioni_bce),
+        "riunioniFed": (INDIRIZZO_RIUNIONI_FED, mercato.leggi_riunioni_fed),
     }
     risultato = dict(vecchio)
     for chiave, (indirizzo, leggi) in fonti.items():
@@ -286,7 +292,7 @@ def aggiorna_lento(vecchio, errori):
             if not dato:
                 raise ValueError("risposta senza dati")
             risultato[chiave] = dato
-            print(f"OK   {chiave}: {dato.get('valore', dato.get('da', dato.get('ultimo')))}")
+            print(f"OK   {chiave}: {dato.get('valore', dato.get('da', dato.get('ultimo', len(dato.get('date') or []))))}")
         except Exception as errore:
             errori.append(f"{chiave}: {errore}")
             print(f"ERRORE {chiave}: {errore} (tengo il valore di prima, se c'è)")

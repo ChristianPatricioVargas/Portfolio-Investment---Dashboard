@@ -424,6 +424,43 @@ def leggi_indice_prezzi(risposta):
     return {"mesi": dict(sorted(serie.items())), "ultimo": max(serie), "base": "2015 = 100", "fonte": "Eurostat (prc_hicp_minr, area euro)"}
 
 
+# ---------- Le riunioni delle banche centrali (calendario della pagina Strumenti) ----------
+
+MESI_INGLESI = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def leggi_riunioni_bce(html):
+    """Le riunioni sui tassi della BCE dalla pagina del suo calendario (www.ecb.europa.eu, gratuita).
+    La pagina elenca coppie data/descrizione; teniamo i giorni della decisione: le riunioni di politica monetaria
+    "seguite dalla conferenza stampa" (le riunioni di due giorni hanno la conferenza il secondo giorno)."""
+    date = set()
+    for giorno, testo in re.findall(r"<dt>\s*(\d{2}/\d{2}/\d{4})\s*</dt>\s*<dd>(.*?)</dd>", html or "", re.S):
+        testo = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", testo)).lower()
+        if "monetary policy meeting" in testo and "press conference" in testo and "non-monetary" not in testo:
+            g, m, a = giorno.split("/")
+            date.add(f"{a}-{m}-{g}")
+    return {"date": sorted(date), "fonte": "BCE (calendario delle riunioni)"} if len(date) >= 3 else None
+
+
+def leggi_riunioni_fed(html):
+    """Le riunioni sui tassi della Fed (FOMC) dalla pagina ufficiale federalreserve.gov (gratuita).
+    Per ogni anno la pagina elenca mese e giorni ("27-28", "17-18*", "Apr/May 30-1"): la decisione arriva
+    l'ultimo giorno. Le riunioni straordinarie ("unscheduled", "notation vote") si saltano."""
+    date = set()
+    pezzi = re.split(r"(\d{4}) FOMC Meetings", html or "")
+    for anno, sezione in zip(pezzi[1::2], pezzi[2::2]):
+        for mese, giorni in re.findall(r"fomc-meeting__month[^>]*>\s*<strong>([^<]+)</strong>.*?fomc-meeting__date[^>]*>([^<]+)<", sezione, re.S):
+            giorni = giorni.strip()
+            if not re.fullmatch(r"\d{1,2}(-\d{1,2})?\*?", giorni):
+                continue
+            ultimo_mese = mese.strip().split("/")[-1][:3].lower()
+            if ultimo_mese not in MESI_INGLESI:
+                continue
+            ultimo_giorno = int(giorni.rstrip("*").split("-")[-1])
+            date.add(f"{anno}-{MESI_INGLESI[ultimo_mese]:02d}-{ultimo_giorno:02d}")
+    return {"date": sorted(date), "fonte": "Federal Reserve (calendario FOMC)"} if len(date) >= 3 else None
+
+
 def leggi_bls(risposta):
     """L'inflazione americana dall'ufficio statistico USA (BLS): l'indice dei prezzi di ogni mese.
     L'inflazione è quanto è cresciuto l'indice rispetto allo stesso mese di un anno prima."""
