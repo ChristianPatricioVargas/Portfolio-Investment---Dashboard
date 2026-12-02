@@ -22,6 +22,8 @@ Cosa fa, passo per passo:
   7. (in un passo a parte, con --solo-profili) il biografo prepara il profilo dell'azienda e il
      confronto con i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
   7b. il simulatore delle crisi guarda cosa è successo ai titoli del portafoglio nel 2008, 2020 e 2022
+  7c. la prova del cacciatore sul passato (backtest): i suoi criteri, mese per mese negli ultimi anni, sulle azioni
+      della watchlist, con i prezzi dei file dei grafici (nessuna richiesta in più)
      (una richiesta a Yahoo per titolo, una volta sola: il passato non cambia)
   8. il cronista riassume in una riga le notizie della settimana di ogni titolo, con l'AI gratuita
      di Groq (serve il segreto GROQ_API_KEY): solo i titoli delle notizie, dati pubblici
@@ -47,7 +49,7 @@ from datetime import datetime, timedelta, timezone
 
 from aggiorna_mercato import INDIRIZZO_WIKIPEDIA, scarica_testo
 from aggiorna_prezzi import CARTELLA_DATI, FILE_NOTIZIE, FILE_TITOLI, leggi_json, notizie_di, scrivi_json
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, backtest, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import Finnhub, FonteNonDisponibile, TitoloNonCoperto
 from agenti.yahoo import Yahoo
 
@@ -371,6 +373,27 @@ def aggiorna_crisi(yahoo, vecchie, schede, errori):
     return crisi
 
 
+def prova_cacciatore_sul_passato(schede, oggi):
+    """La prova del cacciatore sul passato (pagina Strumenti): usa i file dei grafici appena scritti (5 anni di
+    prezzi delle azioni della watchlist e del FTSE All-World) e la storia dei conti di Finnhub, se c'è."""
+    prezzi, storie = {}, {}
+    for ticker, scheda in schede.items():
+        if scheda.get("gruppo") != "watchlist" or scheda.get("tipo") != "Azione":
+            continue
+        grafico = leggi_grafico(ticker)
+        if grafico:
+            prezzi[ticker] = grafico
+        storia = (scheda.get("fondamentali") or {}).get("storiaConti")
+        if storia:
+            storie[ticker] = storia
+    risultato = backtest.prova(prezzi, leggi_grafico(statistiche.INDICE_MONDO), storie, cacciatore.CRITERI["caloMinimo"], oggi)
+    if risultato:
+        calo = next(g for g in risultato["gruppi"] if g["chiave"] == "calo")
+        print(f"BACKTEST: {risultato['azioni']} azioni, {calo['segnali']} segnali dal {risultato['da']}, "
+              f"{risultato['conConti']} con i conti del passato.")
+    return risultato
+
+
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     """Fa lavorare gli agenti su un titolo: aggiorna la sua scheda e la sua serie per il grafico.
     Restituisce gli errori incontrati."""
@@ -525,6 +548,13 @@ def main():
             scheda["cacciatore"] = cacciatore.valuta(conti, scheda.get("tecnica"))
     in_classifica, quasi = cacciatore.classifica(schede)
     print(f"CACCIATORE: {len(in_classifica)} in classifica, {len(quasi)} ci vanno vicino.")
+    # --- La prova del cacciatore sul passato (pagina Strumenti). Se non riesce, resta quella di prima ---
+    try:
+        prova_passato = prova_cacciatore_sul_passato(schede, oggi) or vecchia.get("backtest")
+    except Exception as errore:
+        prova_passato = vecchia.get("backtest")
+        errori.append(f"prova del cacciatore sul passato: {errore}")
+        print(f"ERRORE backtest: {errore}")
     try:
         notizie_occasioni(elenco, (in_classifica + quasi)[:NOTIZIE_PER_OCCASIONI])
     except Exception as errore:
@@ -568,6 +598,7 @@ def main():
         "quasi": quasi,
         "titoli": schede,
         "crisi": crisi,         # le tre crisi del passato, con la caduta dell'indice mondiale (pagina Strumenti)
+        "backtest": prova_passato,  # la prova del cacciatore sugli ultimi anni (pagina Strumenti)
     }
     # Senza rientri e spazi: questi file contengono migliaia di numeri, così pesano molto meno
     compatto = lambda dati: json.dumps(dati, ensure_ascii=False, separators=(",", ":")) + "\n"

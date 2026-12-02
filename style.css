@@ -1763,3 +1763,9 @@ button.evento-calendario:hover { background: var(--carta-2); }
 .tipo-dividendo .tag-evento { background: var(--verde-sfondo); color: var(--verde); }
 .tipo-bce .tag-evento, .tipo-fed .tag-evento { color: var(--accento); }
 .tipo-inflazione .giorno-evento b { color: var(--testo-tenue); }
+
+/* La prova del cacciatore sul passato (agenti/backtest.js) */
+.titoletto { margin: 18px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--testo-tenue); }
+.tabella-backtest td:first-child { font-size: 13px; }
+.tabella-backtest td:first-child { white-space: normal; min-width: 8rem; }
+.tabella-backtest th { white-space: normal; }

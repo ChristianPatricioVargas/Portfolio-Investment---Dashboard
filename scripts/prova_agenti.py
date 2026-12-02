@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, backtest, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -1023,6 +1023,78 @@ def prova_crisi_direttore():
     assert yahoo.chiesti == ["NUOVO.DE"]
 
 
+# ---------- La prova del cacciatore sul passato (pagina Strumenti) ----------
+
+def giorni_di_borsa(quanti, inizio="2022-01-03"):
+    """Giorni dal lunedì al venerdì, uno dopo l'altro (come i giorni di Borsa, senza le feste)."""
+    from datetime import date, timedelta
+    giorno, elenco = date.fromisoformat(inizio), []
+    while len(elenco) < quanti:
+        if giorno.weekday() < 5:
+            elenco.append(giorno.isoformat())
+        giorno += timedelta(days=1)
+    return elenco
+
+
+def prova_backtest():
+    giorni = giorni_di_borsa(800)
+    # A: 100 per 300 giorni, poi crolla a 80 (−20%), poi dal giorno 400 sale a 120.
+    # B: sempre 100, non scende mai: nessun segnale, ma conta nella media della lista.
+    a = [100.0 if i < 300 else 80.0 if i < 400 else 120.0 for i in range(800)]
+    b = [100.0] * 800
+    mondo = [100.0 + i * 0.1 for i in range(800)]
+    risultato = backtest.prova({"A": (giorni, a), "B": (giorni, b)}, (giorni, mondo), {}, 0.15, "2025-01-31")
+    calo = risultato["gruppi"][0]
+    # Il primo segnale è l'ultimo giorno del mese in cui A è crollata; poi al massimo uno ogni 6 mesi
+    fine_mesi = backtest.fine_mese(giorni)
+    primo = next(i for i in fine_mesi if i >= 300)
+    segnali = [e for e in risultato["esempi"] if e["sigla"] == "A"]
+    assert segnali[-1]["giorno"] == giorni[primo] and uguale(segnali[-1]["calo"], -0.2)
+    date_segnali = sorted(giorni.index(e["giorno"]) for e in segnali)
+    assert all(dopo - prima >= backtest.PAUSA_SEGNALI for prima, dopo in zip(date_segnali, date_segnali[1:]))
+    assert all(e["sigla"] == "A" and e["seiMesi"] for e in risultato["esempi"])   # B non dà mai segnali
+    # Sei mesi dopo il primo segnale A vale 120: +50%; la lista in media (A +50%, B 0%) +25%
+    voce = segnali[-1]["seiMesi"]
+    assert uguale(voce["titolo"], 0.5) and uguale(voce["lista"], 0.25)
+    assert uguale(voce["mondo"], mondo[primo + 126] / mondo[primo] - 1, 1e-4)
+    assert calo["seiMesi"]["segnali"] >= 1 and risultato["azioni"] == 2 and risultato["conConti"] == 0
+    # Senza la storia dei conti il secondo gruppo è vuoto (non si inventa niente)
+    assert risultato["gruppi"][1]["segnali"] == 0 and risultato["gruppi"][1]["seiMesi"] is None
+    # Senza abbastanza prezzi: nessun risultato
+    assert backtest.prova({"A": (giorni[:100], a[:100])}, None, {}, 0.15, "2025-01-31") is None
+
+
+def prova_backtest_conti():
+    # Gli utili degli ultimi 4 trimestri noti contro i 4 prima; un trimestre è noto 60 giorni dopo la sua fine
+    trimestri = ["2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31", "2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31"]
+    storia = {"eps": [[t, 1.0 if t < "2024" else 1.5] for t in trimestri],
+              "margine": [[t, 0.1] for t in trimestri[:-1]] + [[trimestri[-1], -0.05]]}
+    assert backtest.conti_al(storia, "2025-03-15") == (True, True)       # noti fino a dicembre 2024: utili saliti, in utile
+    assert backtest.conti_al(storia, "2025-06-15") == (True, False)      # ora è noto marzo 2025: margine negativo
+    assert backtest.conti_al(storia, "2024-06-15") == (None, True)       # meno di 8 trimestri noti: utili "non si sa"
+    assert backtest.conti_al(None, "2025-06-15") == (None, None)
+    # Utili in calo: 4 trimestri a 1,5 poi 4 a 1,0
+    giu = {"eps": [[t, 1.5 if t < "2024" else 1.0] for t in trimestri[:8]], "margine": []}
+    assert backtest.conti_al(giu, "2025-03-15") == (False, None)
+
+    # Dalla risposta di Finnhub ("series") alla storia corta: solo gli ultimi 6 anni, dal più vecchio
+    serie = {"quarterly": {"eps": [{"period": "2025-06-30", "v": 2.0}, {"period": "2018-03-31", "v": 1.0},
+                                   {"period": "2025-03-31", "v": "x"}],
+                           "netMargin": [{"period": "2025-06-30", "v": 0.25}]}}
+    assert fondamentale.storia_conti(serie, "2026-12-02") == {"eps": [["2025-06-30", 2.0]], "margine": [["2025-06-30", 0.25]]}
+    assert fondamentale.storia_conti({}, "2026-12-02") is None and fondamentale.storia_conti(None, "2026-12-02") is None
+
+    # Con la storia dei conti il secondo gruppo conta solo i segnali con utili e conti buoni
+    giorni = giorni_di_borsa(800)
+    a = [100.0 if i < 300 else 80.0 if i < 400 else 120.0 for i in range(800)]
+    buona = {"eps": [[f"{anno}-{mese}", 1.0 + anno - 2020] for anno in range(2020, 2026) for mese in ("03-31", "06-30", "09-30", "12-31")],
+             "margine": [["2020-03-31", 0.1]]}
+    risultato = backtest.prova({"A": (giorni, a), "C": (giorni, a)}, None, {"A": buona}, 0.15, "2025-01-31")
+    calo, conti = risultato["gruppi"]
+    assert conti["segnali"] == calo["segnali"] // 2 and risultato["conConti"] == conti["segnali"]
+    assert calo["seiMesi"]["mondo"] is None          # senza il FTSE All-World il confronto resta vuoto
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1032,7 +1104,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
-         prova_crisi, prova_crisi_direttore, prova_settori]
+         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti]
 
 
 # ---------- Prova dal vivo (con internet) ----------

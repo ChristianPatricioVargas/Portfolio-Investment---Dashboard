@@ -27,6 +27,7 @@ e un file JavaScript che li mostra nella pagina.
 | 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di Groq | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
 | 🧮 **Simulatore delle crisi** | *Cosa succederebbe* in una crisi | Di quanto sono scesi i titoli del portafoglio nelle crisi del 2008, 2020 e 2022 (per la pagina Strumenti) | `scripts/agenti/scenari.py` | `agenti/simulazioni.js` |
+| 🧪 **Prova del cacciatore** | *Avrebbe funzionato?* | Rifà i criteri del cacciatore mese per mese negli ultimi anni e confronta i segnali con il FTSE All-World (per la pagina Strumenti) | `scripts/agenti/backtest.py` | `agenti/backtest.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
 Attorno agli agenti:
@@ -482,6 +483,32 @@ con le date in un formato leggibile da un programma (il calendario di Eurostat e
 non sono scaricabili da GitHub Actions), quindi la pagina mostra il periodo tipico e lo dice. Toccando una trimestrale o
 un dividendo si apre la pagina del titolo.
 
+### La prova del cacciatore: avrebbe funzionato?
+
+Il **backtest** (`scripts/agenti/backtest.py`, mostrato da `agenti/backtest.js`) torna all'ultimo giorno di Borsa di
+ogni mese degli ultimi anni e guarda ogni azione della watchlist come l'avrebbe vista il cacciatore quel giorno, senza
+sapere il futuro:
+
+- **segnale** = chiusura almeno il 15% sotto il massimo delle 252 sedute prima (`caloMinimo` dei criteri del cacciatore);
+  al massimo un segnale per azione ogni 6 mesi (126 sedute), se no un lungo calo conterebbe più volte lo stesso acquisto;
+- per ogni segnale: variazione del prezzo dopo 126 sedute (6 mesi) e dopo 252 (un anno);
+- due metri di paragone sugli stessi giorni: il **FTSE All-World** (VWCE) e la **media di tutte le azioni della lista**
+  ("e se avessi scelto a caso?");
+- due gruppi: *solo il calo* (prezzi precisi) e *calo + utili + conti* (approssimati): utili degli ultimi 4 trimestri
+  più alti dei 4 prima e margine netto positivo, dalla storia trimestrale di Finnhub (la parte `series` della stessa
+  risposta `metric=all`, senza richieste in più; salvata corta in `fondamentali.storiaConti`), usando solo i
+  trimestri finiti da almeno 60 giorni. Il debito non si prova (la storia gratuita non è affidabile), i giudizi degli
+  analisti nemmeno (nessuna fonte gratuita del passato).
+
+Per ogni gruppo e orizzonte: segnali, risultato medio e mediano, quante volte in guadagno, le medie dei due metri di
+paragone e quante volte il segnale ha fatto meglio del FTSE All-World; sotto, gli ultimi 15 segnali di cui si sa già
+com'è andata a 6 mesi. Usa i file dei grafici (5 anni di prezzi, quindi circa 4 anni di controlli) e gira insieme agli
+agenti, in `analisi.json` (`backtest`).
+
+**Limiti, scritti anche nella pagina:** la watchlist è fatta di aziende grandi *oggi* (quelle fallite o uscite non ci
+sono: il passato sembra migliore di com'era); ogni azione è nella sua valuta e il FTSE All-World in euro (i cambi non
+sono contati); niente dividendi, commissioni e tasse. Il passato non garantisce il futuro.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -644,7 +671,7 @@ trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in program
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js` e `agenti/calendario.js`) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -812,4 +839,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅
+19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅

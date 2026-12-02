@@ -755,6 +755,29 @@
         </section>
       </div>
 
+      <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
+      <div class="strumento" data-strumento="passato" hidden>
+        <section class="riquadro">
+          <h2>Il cacciatore avrebbe funzionato?</h2>
+          <p class="suggerimento">Si torna indietro all'ultimo giorno di ogni mese degli ultimi anni e si guarda ogni azione della
+            watchlist come l'avrebbe vista il cacciatore quel giorno, senza sapere il futuro. Ogni volta che un'azione era scesa
+            abbastanza dal massimo dell'anno c'è un "segnale": poi si guarda cosa ha fatto nei 6 e 12 mesi dopo, contro il
+            FTSE All-World e contro la media di tutte le azioni della lista negli stessi mesi.</p>
+          <div class="selettore selettore-ipotesi" id="orizzonte-backtest" role="group" aria-label="Dopo quanto tempo"></div>
+          <p class="frase-agente" id="frase-backtest"></p>
+          <div id="tabella-backtest"></div>
+          <div id="esempi-backtest"></div>
+          <div class="avvertenza">
+            <strong>Numeri del passato, approssimati.</strong> I prezzi sono precisi (chiusure giornaliere di Yahoo, gli
+            stessi dei grafici); utili e conti del passato sono approssimati e i giudizi degli analisti non sono provati.
+            La watchlist è fatta di aziende grandi <em>oggi</em>: quelle fallite o uscite negli anni scorsi non ci sono,
+            e questo fa sembrare il passato migliore di com'era. Ogni azione è nella sua valuta (dollari, yen…), il FTSE
+            All-World in euro: i cambi non sono contati. Niente dividendi, commissioni e tasse. Un segnale al massimo ogni
+            6 mesi per azione. Il passato non garantisce il futuro.
+          </div>
+        </section>
+      </div>
+
       <footer>
         <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
           Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>
@@ -1153,6 +1176,7 @@
   <script src="agenti/simulazioni.js"></script>
   <script src="agenti/confronti.js"></script>
   <script src="agenti/calendario.js"></script>
+  <script src="agenti/backtest.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

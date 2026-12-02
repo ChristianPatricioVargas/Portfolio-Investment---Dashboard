@@ -46,7 +46,7 @@ function pulisciStrumenti(dati) {
   }
   // Le impostazioni degli altri strumenti (vedi i loro file): si tengono così come sono, se sono un oggetto
   const altri = {};
-  for (const chiave of ["simulatore", "accumulo", "settori", "calendario"]) {
+  for (const chiave of ["simulatore", "accumulo", "settori", "calendario", "backtest"]) {
     if (d[chiave] && typeof d[chiave] === "object" && !Array.isArray(d[chiave])) altri[chiave] = d[chiave];
   }
   return {
@@ -81,6 +81,7 @@ const STRUMENTI = [
   ["inflazione", "Inflazione", () => disegnaInflazione()],              // agenti/confronti.js
   ["settori", "Settori", () => disegnaSettori()],                       // agenti/confronti.js
   ["calendario", "Calendario", () => disegnaCalendario()],              // agenti/calendario.js
+  ["passato", "Prova del cacciatore", () => disegnaBacktest()],         // agenti/backtest.js
 ];
 
 function disegnaStrumenti() {
