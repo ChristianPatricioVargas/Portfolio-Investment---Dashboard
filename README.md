@@ -26,6 +26,7 @@ e un file JavaScript che li mostra nella pagina.
 | 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
 | 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di Groq | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
+| 🧮 **Simulatore delle crisi** | *Cosa succederebbe* in una crisi | Di quanto sono scesi i titoli del portafoglio nelle crisi del 2008, 2020 e 2022 (per la pagina Strumenti) | `scripts/agenti/scenari.py` | `agenti/simulazioni.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
 Attorno agli agenti:
@@ -368,6 +369,33 @@ di oggi (un titolo che non ho ancora conta come la media del suo gruppo); gli im
 cambiando l'importo totale o gli acquisti in programma si riparte dagli esempi.
 **Copia per l'analisi** mette situazione e ripartizioni in un testo da incollare in una chat con Claude.
 
+### E se…
+
+Un'ipotesi alla volta sul portafoglio di oggi, con le quote salvate nel browser (i conti si fanno nella pagina):
+
+- **Un titolo cambia** (es. "se Airbus scende del 20%"): valore prima e dopo, differenza in euro e in % del portafoglio,
+  nuovo peso del titolo e guadagno totale prima e dopo.
+- **Aggiungo dei soldi** (es. "se aggiungo 100 € di small cap"), a un titolo che ho, a uno di `data/titoli.json`
+  o a un acquisto in programma: peso di ogni titolo prima e dopo, quota di ETF e azioni.
+- **Tutto il mercato** (es. "se le Borse mondiali scendono del 10%"): ogni titolo si muove come il suo **beta**
+  (lo statistico: 2 anni di variazioni settimanali rispetto al FTSE All-World); senza beta si muove come il mercato.
+
+**Le crisi del passato sul portafoglio di oggi**: tre grandi cadute, dal giorno del massimo a quello del minimo
+dell'indice mondiale (MSCI World in euro), applicate alle quote di oggi.
+
+| Crisi | Dal | Al | Borse mondiali in euro |
+|---|---|---|---|
+| Crisi finanziaria | 31 ottobre 2007 | 9 marzo 2009 | circa −53% |
+| Covid | 19 febbraio 2020 | 23 marzo 2020 | circa −34% |
+| Inflazione e tassi | 3 gennaio 2022 | 12 ottobre 2022 | circa −14% |
+
+Per ogni titolo del portafoglio il simulatore (`scripts/agenti/scenari.py`) usa la **variazione vera** tra quelle due
+date (chiusure di Yahoo, dividendi esclusi). Se il titolo non era ancora quotato (es. VWCE è nato nel 2019, quindi non
+ha il 2008) usa una **stima** = caduta dell'indice mondiale × il beta di oggi del titolo, segnata con l'asterisco.
+L'indice è `^990100-USD-STRD` di Yahoo (MSCI World in dollari) diviso per il cambio euro/dollaro (`EURUSD=X`) di ogni giorno.
+Una richiesta a Yahoo per titolo (2007-2022) e due per l'indice, **una volta sola**: i prezzi del passato non cambiano.
+Le crisi non si ripetono uguali: è un modo per immaginare un brutto periodo, non una previsione.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -480,6 +508,7 @@ direttamente al riquadro nella pagina Mercato.
 | Riassunto delle notizie | Groq (AI gratuita, senza carta di credito) | Con la chiave gratuita `GROQ_API_KEY` nei Secrets |
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
+| Crisi del passato (pagina Strumenti) | Yahoo Finance (prezzi dei titoli dal 2007, MSCI World e cambio euro/dollaro) | Senza chiave, una volta sola |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
@@ -526,7 +555,7 @@ trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in program
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -694,4 +723,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅

@@ -1685,3 +1685,18 @@ a.link { text-decoration: none; font-size: 12px; }
   width: 76px; padding: 5px 6px; border-radius: 6px; text-align: right;
   font-family: var(--carattere-numeri); font-size: 16px;   /* 16px: niente zoom automatico di Safari */
 }
+
+/* Il simulatore "E se…" (agenti/simulazioni.js) */
+.selettore-ipotesi { flex-wrap: wrap; margin-bottom: 10px; }
+.campi-ipotesi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 560px; }
+.campi-ipotesi .campo-con-pulsante { align-items: center; }
+@media (min-width: 560px) { .campi-ipotesi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; } }
+.risultato-ipotesi { margin-top: 12px; }
+.numeri-ipotesi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.numero-ipotesi { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 6px; background: var(--carta-2); min-width: 0; }
+.numero-ipotesi .etichetta { color: var(--testo-tenue); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.numero-ipotesi b { font-family: var(--carattere-numeri); font-size: clamp(0.85rem, 3.4vw, 1.1rem); font-weight: 600; overflow-wrap: anywhere; }
+.numero-ipotesi small { font-size: 11px; }
+.righe-crisi p { margin: 0 0 6px; font-size: 13px; }
+.tabella-crisi td small { display: block; font-size: 11px; opacity: 0.85; }
+.tabella .riga-totale td { font-weight: 600; border-top: 2px solid var(--bordo); }

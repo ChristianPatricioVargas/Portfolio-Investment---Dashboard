@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -905,6 +905,71 @@ def prova_biografo_wikipedia():
         aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = originali
 
 
+# ---------- Il simulatore delle crisi (pagina Strumenti) ----------
+
+def prova_crisi():
+    from datetime import date, timedelta
+    giorni = [(date(2007, 10, 1) + timedelta(days=i)).isoformat() for i in range(0, 5500)]
+    giorni = [g for g in giorni if g <= "2022-10-31"]
+    # Indice in dollari: 100, poi 50 durante il 2008 (−50%); il cambio euro/dollaro passa da 1,5 a 1,25
+    # → in euro l'indice va da 66,67 a 40: −40%
+    def indice(g):
+        return 50.0 if "2008-01-01" <= g <= "2009-03-09" else 80.0 if "2020-03-01" <= g <= "2020-03-23" else 100.0
+    def cambio(g):
+        return 1.25 if g >= "2008-01-01" else 1.5
+    elenco = scenari.cadute_indice(giorni, [indice(g) for g in giorni], giorni, [cambio(g) for g in giorni])
+    per_chiave = {c["chiave"]: c for c in elenco}
+    assert uguale(per_chiave["2008"]["indice"], -0.4) and uguale(per_chiave["2020"]["indice"], -0.2)
+    assert per_chiave["2022"]["indice"] == 0 and per_chiave["2008"]["da"] == "2007-10-31"
+    # Un titolo quotato solo dal 2015: il 2008 manca (None), il 2020 è reale (−30%)
+    recenti = [g for g in giorni if g >= "2015-06-01"]
+    prezzi = [70.0 if "2020-03-01" <= g <= "2020-03-23" else 100.0 for g in recenti]
+    reali = scenari.crisi_titolo(recenti, prezzi)
+    assert reali["2008"] is None and uguale(reali["2020"], -0.3) and reali["2022"] == 0
+    voci = scenari.voci_titolo(reali, 1.5, elenco)
+    assert voci["2020"] == {"variazione": -0.3, "come": "reale"}
+    assert voci["2008"]["come"] == "stima" and uguale(voci["2008"]["variazione"], -0.6) and voci["2008"]["beta"] == 1.5
+    # Senza beta il titolo si muove come l'indice, e lo si dice; una stima non scende mai sotto −95%
+    assert scenari.voci_titolo({}, None, elenco)["2008"]["senzaBeta"] is True
+    assert scenari.voci_titolo({}, 5.0, elenco)["2008"]["variazione"] == -0.95
+    # Una festività all'inizio della crisi: vale l'ultimo prezzo prima (entro una settimana)
+    assert uguale(scenari.variazione(["2020-02-17", "2020-03-23"], [100.0, 60.0], "2020-02-19", "2020-03-23"), -0.4)
+    assert scenari.variazione(["2020-01-02", "2020-03-23"], [100.0, 60.0], "2020-02-19", "2020-03-23") is None
+    # L'indice di Yahoo: la data si legge senza fuso orario (mezzanotte UTC = quel giorno)
+    grafico = {"timestamp": [1584921600], "indicators": {"quote": [{"close": [1602.1]}]}, "meta": {"gmtoffset": -14400}}
+    assert scenari.chiusure_indice(grafico) == (["2020-03-23"], [1602.1])
+
+
+def prova_crisi_direttore():
+    import aggiorna_analisi
+
+    class YahooFinto:
+        def __init__(self):
+            self.chiesti = []
+
+        def tra_date(self, ticker, da, a):
+            self.chiesti.append(ticker)
+            if ticker == "NUOVO.DE":
+                raise ValueError("nessun dato")
+            # 1° ottobre 2007 e 9 marzo 2009, mezzanotte UTC: prezzo da 100 a 50
+            return {"timestamp": [1191196800, 1193788800, 1236556800], "meta": {"gmtoffset": 0},
+                    "indicators": {"quote": [{"close": [1.0, 100.0, 50.0]}]}}
+
+    yahoo = YahooFinto()
+    schede = {"VECCHIO.DE": {"gruppo": "portafoglio", "volatilita": {"beta": 1.2}},
+              "NUOVO.DE": {"gruppo": "portafoglio"}, "ALTRO.DE": {"gruppo": "watchlist", "crisi": {"x": 1}}}
+    errori = []
+    crisi = aggiorna_analisi.aggiorna_crisi(yahoo, None, schede, errori)
+    assert errori == [] and crisi["versione"] == scenari.VERSIONE and len(crisi["elenco"]) == 3
+    assert uguale(schede["VECCHIO.DE"]["crisi"]["voci"]["2008"]["variazione"], -0.5)
+    assert schede["NUOVO.DE"]["crisi"]["voci"]["2008"]["come"] == "stima"     # non quotato: stima con beta 1
+    assert "crisi" not in schede["ALTRO.DE"]                                  # solo i titoli del portafoglio
+    # Al giro dopo si richiede solo il titolo che non aveva risposto: il passato degli altri non cambia
+    yahoo.chiesti.clear()
+    aggiorna_analisi.aggiorna_crisi(yahoo, crisi, schede, errori)
+    assert yahoo.chiesti == ["NUOVO.DE"]
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -913,7 +978,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
-         prova_cronista, prova_groq, prova_biografo_wikipedia]
+         prova_cronista, prova_groq, prova_biografo_wikipedia,
+         prova_crisi, prova_crisi_direttore]
 
 
 # ---------- Prova dal vivo (con internet) ----------

@@ -21,6 +21,8 @@ Cosa fa, passo per passo:
      un'analisi pro e contro per pochi titoli al giorno (altrimenti resta spenta)
   7. (in un passo a parte, con --solo-profili) il biografo prepara il profilo dell'azienda e il
      confronto con i concorrenti: una volta a settimana per titolo, da Finnhub e Wikipedia
+  7b. il simulatore delle crisi guarda cosa è successo ai titoli del portafoglio nel 2008, 2020 e 2022
+     (una richiesta a Yahoo per titolo, una volta sola: il passato non cambia)
   8. il cronista riassume in una riga le notizie della settimana di ogni titolo, con l'AI gratuita
      di Groq (serve il segreto GROQ_API_KEY): solo i titoli delle notizie, dati pubblici
   9. salva tutto in data/analisi.json (i numeri) e data/serie.json (le linee dei grafici),
@@ -45,7 +47,7 @@ from datetime import datetime, timedelta, timezone
 
 from aggiorna_mercato import INDIRIZZO_WIKIPEDIA, scarica_testo
 from aggiorna_prezzi import CARTELLA_DATI, FILE_NOTIZIE, FILE_TITOLI, leggi_json, notizie_di, scrivi_json
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import Finnhub, FonteNonDisponibile, TitoloNonCoperto
 from agenti.yahoo import Yahoo
 
@@ -331,6 +333,44 @@ def aggiorna_stagionalita(yahoo, schede, oggi, errori):
     print(f"STATISTICO: stagionalità rifatta per {fatti} titoli.")
 
 
+def aggiorna_crisi(yahoo, vecchie, schede, errori):
+    """Il simulatore delle crisi (pagina Strumenti): di quanto sono scesi l'indice mondiale e i titoli del portafoglio
+    nelle tre crisi del passato. I prezzi del passato non cambiano: l'indice si scarica una volta sola, ogni titolo
+    del portafoglio una volta sola (quando arriva). Le stime (titoli non ancora quotati) si rifanno a ogni giro,
+    perché usano il beta di oggi. Restituisce l'elenco delle crisi con la caduta dell'indice (o quello di prima)."""
+    crisi = vecchie if vecchie and vecchie.get("versione") == scenari.VERSIONE else None
+    if crisi is None:
+        try:
+            indice = scenari.chiusure_indice(yahoo.tra_date(scenari.INDICE_MONDO_USD, scenari.INIZIO_STORIA, scenari.FINE_STORIA))
+            cambio = scenari.chiusure_indice(yahoo.tra_date(scenari.CAMBIO_EURO_DOLLARO, scenari.INIZIO_STORIA, scenari.FINE_STORIA))
+            crisi = {"versione": scenari.VERSIONE, "indice": scenari.NOME_INDICE, "elenco": scenari.cadute_indice(*indice, *cambio)}
+        except Exception as errore:
+            errori.append(f"crisi del passato: indice mondiale non disponibile ({errore})")
+            print(f"ERRORE crisi: {errore} (riprovo al prossimo giro)")
+            return vecchie
+    fatti = 0
+    for ticker, scheda in schede.items():
+        if scheda.get("gruppo") != "portafoglio":
+            scheda.pop("crisi", None)
+            continue
+        vecchia = scheda.get("crisi") or {}
+        reali = vecchia.get("reali") if vecchia.get("versione") == scenari.VERSIONE else None
+        if reali is None:
+            try:
+                reali = scenari.crisi_titolo(*tecnico.chiusure(yahoo.tra_date(ticker, scenari.INIZIO_STORIA, scenari.FINE_STORIA)))
+                fatti += 1
+            except Exception as errore:
+                # Yahoo non ha risposto (o il titolo è quotato da poco e non ha prezzi in quegli anni):
+                # per oggi usiamo la stima, e al prossimo giro riproviamo ("reali" resta vuoto)
+                print(f"Crisi {ticker}: prezzi del passato non disponibili ({errore}), per oggi uso la stima")
+        beta = (scheda.get("volatilita") or {}).get("beta")
+        if (scheda.get("volatilita") or {}).get("eIndice"):
+            beta = 1.0      # l'ETF del FTSE All-World è il metro stesso
+        scheda["crisi"] = {"versione": scenari.VERSIONE, "reali": reali, "voci": scenari.voci_titolo(reali or {}, beta, crisi["elenco"])}
+    print(f"SIMULATORE: crisi del passato per {sum(1 for s in schede.values() if s.get('crisi'))} titoli ({fatti} scaricati ora).")
+    return crisi
+
+
 def analizza_titolo(yahoo, finnhub, voce, scheda, serie, oggi):
     """Fa lavorare gli agenti su un titolo: aggiorna la sua scheda e la sua serie per il grafico.
     Restituisce gli errori incontrati."""
@@ -465,6 +505,14 @@ def main():
         errori.append(f"stagionalità: {errore}")
         print(f"ERRORE stagionalità: {errore}")
 
+    # --- Il simulatore delle crisi (pagina Strumenti): 2008, 2020 e 2022 sui titoli del portafoglio ---
+    try:
+        crisi = aggiorna_crisi(yahoo, vecchia.get("crisi"), schede, errori)
+    except Exception as errore:
+        crisi = vecchia.get("crisi")
+        errori.append(f"crisi del passato: {errore}")
+        print(f"ERRORE crisi: {errore}")
+
     # --- Cacciatore: controlla i criteri su ogni azione con dati recenti ---
     for scheda in schede.values():
         scheda.pop("cacciatore", None)
@@ -519,6 +567,7 @@ def main():
         "classifica": in_classifica,
         "quasi": quasi,
         "titoli": schede,
+        "crisi": crisi,         # le tre crisi del passato, con la caduta dell'indice mondiale (pagina Strumenti)
     }
     # Senza rientri e spazi: questi file contengono migliaia di numeri, così pesano molto meno
     compatto = lambda dati: json.dumps(dati, ensure_ascii=False, separators=(",", ":")) + "\n"

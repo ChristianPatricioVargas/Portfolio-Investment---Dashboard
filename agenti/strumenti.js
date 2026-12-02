@@ -75,6 +75,7 @@ function salvaStrumenti() {
 // [chiave, nome sul pulsante, funzione che lo disegna]. Gli altri strumenti si aggiungono qui.
 const STRUMENTI = [
   ["investire", "Da investire", () => disegnaInvestire()],
+  ["ese", "E se…", () => disegnaEse()],                 // agenti/simulazioni.js
 ];
 
 function disegnaStrumenti() {
@@ -539,4 +540,5 @@ function collegaStrumenti() {
     if (conosciuto) $("programma-tipo").value = conosciuto.tipo;
   });
   $("copia-investire").onclick = () => copiaTestoStrumento(testoInvestire(), "esito-copia-investire", "testo-investire");
+  collegaSimulazioni();   // agenti/simulazioni.js
 }

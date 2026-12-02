@@ -642,6 +642,35 @@
         </section>
       </div>
 
+      <!-- 2. Il simulatore "e se" (agenti/simulazioni.js) -->
+      <div class="strumento" data-strumento="ese" hidden>
+        <section class="riquadro">
+          <h2>E se…</h2>
+          <p class="suggerimento">Scegli un'ipotesi: la pagina calcola cosa succederebbe al portafoglio di oggi.
+            È un conto, non una previsione.</p>
+          <div class="selettore selettore-ipotesi" id="tipo-ipotesi" role="group" aria-label="Tipo di ipotesi"></div>
+          <div class="campi-ipotesi">
+            <label id="etichetta-titolo-ipotesi"><span id="testo-titolo-ipotesi">Titolo</span>
+              <select id="ipotesi-titolo"></select>
+            </label>
+            <label><span id="testo-valore-ipotesi">Variazione</span>
+              <span class="campo-con-pulsante">
+                <input id="ipotesi-valore" type="text" inputmode="decimal" placeholder="es. -20">
+                <span class="unita-campo" id="unita-ipotesi">%</span>
+              </span>
+            </label>
+          </div>
+          <div class="risultato-ipotesi" id="risultato-ipotesi" aria-live="polite"></div>
+        </section>
+        <section class="riquadro">
+          <h2>Le crisi del passato sul portafoglio di oggi</h2>
+          <p class="suggerimento">Cosa sarebbe successo ai tuoi titoli, con le quote di oggi, durante tre grandi cadute delle Borse
+            (dal massimo al minimo dell'indice mondiale). Dove c'è l'asterisco il titolo non era ancora quotato: è una stima
+            fatta con il suo beta. Le crisi non si ripetono uguali, e dopo ognuna le Borse sono risalite (in tempi diversi).</p>
+          <div id="crisi-portafoglio"></div>
+        </section>
+      </div>
+
       <footer>
         <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
           Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>
@@ -1037,6 +1066,7 @@
   <script src="agenti/oggi.js"></script>
   <script src="agenti/disciplina.js"></script>
   <script src="agenti/strumenti.js"></script>
+  <script src="agenti/simulazioni.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>
