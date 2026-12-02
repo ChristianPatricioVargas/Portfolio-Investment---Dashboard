@@ -439,6 +439,31 @@ Mostra l'inflazione dal primo acquisto, i due guadagni (totale e per titolo) e q
 Eurostat pubblica l'indice di un mese dopo circa due settimane: i movimenti più recenti contano già come euro di oggi.
 È l'inflazione media dell'area euro; i titoli venduti del tutto non ci sono.
 
+### Quali settori salgono e quali scendono
+
+Un ETF per ognuno degli **11 grandi settori** (gli stessi della mappa del mercato), tutti sulle aziende grandi e medie dei
+paesi sviluppati, in euro su Xetra, più il **FTSE All-World** (VWCE) come metro di paragone:
+
+| Settore | ETF | Sigla |
+|---|---|---|
+| Tecnologia | Xtrackers MSCI World Information Technology | `XDWT.DE` |
+| Salute | Xtrackers MSCI World Health Care | `XDWH.DE` |
+| Finanza | Xtrackers MSCI World Financials | `XDWF.DE` |
+| Beni voluttuari | Xtrackers MSCI World Consumer Discretionary | `XDWC.DE` |
+| Beni di prima necessità | Xtrackers MSCI World Consumer Staples | `XDWS.DE` |
+| Comunicazione | Xtrackers MSCI World Communication Services | `XWTS.DE` |
+| Industria | Xtrackers MSCI World Industrials | `XDWI.DE` |
+| Energia | Xtrackers MSCI World Energy | `XDW0.DE` |
+| Servizi pubblici | Xtrackers MSCI World Utilities | `XDWU.DE` |
+| Immobiliare | iShares Developed Markets Property Yield (Xtrackers non ne ha uno su Xetra) | `IQQ6.DE` |
+| Materiali | Xtrackers MSCI World Materials | `XDWM.DE` |
+
+I prezzi arrivano da Yahoo a ogni giro (ogni 30 minuti, insieme alla mappa: una richiesta in più al massimo) e finiscono
+in `data/mercato.json` (`settori`); le sigle sono in `SETTORI_ETF` dentro `scripts/agenti/mercato.py`.
+La pagina mette i settori in fila dal migliore al peggiore per il periodo scelto (oggi, 1 settimana, 1 mese, 3 mesi,
+da gennaio, 1 anno), con una barra che parte dal centro (a destra sale, a sinistra scende) e, sotto il nome, le mie
+azioni di quel settore. È una fotografia del passato: non dice cosa succederà.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -553,6 +578,7 @@ direttamente al riquadro nella pagina Mercato.
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
 | Crisi del passato (pagina Strumenti) | Yahoo Finance (prezzi dei titoli dal 2007, MSCI World e cambio euro/dollaro) | Senza chiave, una volta sola |
+| Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
@@ -767,4 +793,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
-19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅
+19. ⏳ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅

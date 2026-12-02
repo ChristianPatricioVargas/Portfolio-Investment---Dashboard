@@ -17,7 +17,8 @@ Due volte al giorno (con l'opzione --completo, insieme agli agenti) fa anche il 
     al massimo PROFILI_PER_GIRO per giro, una richiesta al secondo (il limite gratuito è 60 al minuto).
     Prima quelle che il Nasdaq non conosce (le europee quotate in America solo "fuori listino", es. LVMUY)
 
-E poi le altre parti della pagina:
+E poi le altre parti della pagina (e della pagina Strumenti):
+  - gli 11 ETF settoriali (MSCI World, in euro su Xetra) per il confronto tra settori, a ogni giro
   - "paura e avidità" delle azioni, calcolato da noi con i prezzi già scaricati (S&P 500, VIX e le sue aziende),
     e quello delle criptovalute di alternative.me (gratuito, due volte al giorno)
   - i numeri dell'economia: euro/dollaro, petrolio e oro (Yahoo, ogni giro); tassi della BCE e della Fed,
@@ -409,7 +410,8 @@ def main():
         print("Manca il segreto FINNHUB_API_KEY: niente loghi e capitalizzazioni nuove.")
 
     # 3. I prezzi di tutte le aziende, più indici e mercati per le altre parti della pagina (ogni giro)
-    serie = scarica_prezzi(Yahoo(pausa=0.3), list(tutte) + [INDICE_SP500, SIGLA_VIX] + [m[0] for m in MERCATI], errori)
+    serie = scarica_prezzi(Yahoo(pausa=0.3), list(tutte) + [INDICE_SP500, SIGLA_VIX] + [m[0] for m in MERCATI]
+                           + [e[0] for e in mercato.SETTORI_ETF + [mercato.RIFERIMENTO_SETTORI]], errori)
     vecchi_titoli = vecchia.get("titoli") or {}
     titoli = {}
     for ticker, voce in tutte.items():
@@ -450,12 +452,17 @@ def main():
         if scelte is not None:
             quotazioni = {"aggiornato": oggi, "elenco": scelte}
     mercati = calcola_mercati(serie) or vecchio_mercato.get("mercati") or []
+    # Il confronto tra settori (pagina Strumenti): gli 11 ETF settoriali. Se Yahoo non li dà, restano quelli di prima
+    elenco_settori = mercato.settori(serie)
+    settori = {"aggiornato": adesso.strftime(FORMATO_ORA), "elenco": elenco_settori} \
+        if len(elenco_settori) >= len(mercato.SETTORI_ETF) // 2 else vecchio_mercato.get("settori")
     scrivi_compatto(FILE_MERCATO, {
         "aggiornato": adesso.strftime(FORMATO_ORA),
         "pauraAzioni": paura,
         "mercati": mercati,
         "lento": lento,      # tassi, inflazione e paura delle cripto (aggiornati due volte al giorno)
         "quotazioni": quotazioni,
+        "settori": settori,  # gli ETF settoriali, per il confronto tra settori (a ogni giro)
     })
     print(f"Paura e avidità delle azioni: {(paura or {}).get('valore')} ({(paura or {}).get('umore')}).")
     # L'archivio per i giri successivi: elenchi, profili Finnhub e quotazioni già controllate

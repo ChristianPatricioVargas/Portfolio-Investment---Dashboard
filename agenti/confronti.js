@@ -1,6 +1,7 @@
 // agenti/confronti.js = gli strumenti di CONFRONTO della pagina Strumenti:
 //   - "Contro il mercato": le mie azioni battono il FTSE All-World?
 //   - "Inflazione": il guadagno reale del portafoglio, al netto dell'inflazione dell'area euro
+//   - "Settori": quali settori salgono e quali scendono, con gli ETF settoriali (dati pubblici, data/mercato.json)
 // I conti si fanno qui, nel browser, con i TUOI acquisti e vendite: non escono dal dispositivo.
 // I prezzi sono quelli dei file dei grafici (data/grafici/<sigla>.json, 5 anni di chiusure di Yahoo).
 
@@ -292,4 +293,67 @@ async function disegnaInflazione() {
     (typeof annua.valore === "number" ? `Inflazione dell'ultimo anno: ${numeroIt(annua.valore, 1)}% (${meseLungo(annua.mese)}). ` : "") +
     "Reale in % = guadagno reale ÷ investito in euro di oggi. È l'inflazione media dell'area euro: quella che senti tu può essere diversa. " +
     "I titoli venduti del tutto non ci sono."));
+}
+
+// ---------- Quali settori salgono e quali scendono ----------
+// I numeri li prepara scripts/aggiorna_mercato.py a ogni giro (11 ETF settoriali e il FTSE All-World).
+// Qui li mettiamo in fila dal migliore al peggiore, per il periodo che scegli.
+
+const PERIODI_SETTORI = [
+  ["oggi", "Oggi"], ["settimana", "1S"], ["mese", "1M"], ["treMesi", "3M"], ["anno", "Da gennaio"], ["unAnno", "1A"],
+];
+
+function disegnaSettori() {
+  const periodo = PERIODI_SETTORI.some(([k]) => k === (strumenti.settori || {}).periodo) ? strumenti.settori.periodo : "mese";
+  const selettore = $("periodo-settori");
+  selettore.innerHTML = "";
+  for (const [chiave, nome] of PERIODI_SETTORI) {
+    const pulsante = crea("button", chiave === periodo ? "attivo" : "", nome);
+    pulsante.type = "button";
+    pulsante.onclick = () => { strumenti.settori = { periodo: chiave }; salvaStrumenti(); disegnaSettori(); };
+    selettore.appendChild(pulsante);
+  }
+  caricaDatiMercato().then(() => {
+    if (strumenti.scelto === "settori") disegnaBarreSettori(periodo);
+  });
+}
+
+function disegnaBarreSettori(periodo) {
+  const area = $("barre-settori");
+  area.innerHTML = "";
+  const elenco = (((datiMercato || {}).settori || {}).elenco || []).filter((e) => typeof e[periodo] === "number");
+  if (elenco.length === 0) {
+    area.appendChild(crea("p", "vuoto", "I prezzi degli ETF settoriali arriveranno con il prossimo aggiornamento dei prezzi."));
+    $("nota-settori").textContent = "";
+    return;
+  }
+  elenco.sort((a, b) => b[periodo] - a[periodo]);
+  // I settori delle tue azioni (dal settore che gli agenti scrivono nella scheda di ogni titolo)
+  const miei = {};
+  for (const p of posizioni) {
+    const settore = (analisi.titoli[p.ticker] || {}).settore;
+    if (settore && infoTitolo(p.ticker).tipo !== "ETF") (miei[settore] = miei[settore] || []).push(nomeCorto(p.ticker));
+  }
+  const massimo = Math.max(...elenco.map((e) => Math.abs(e[periodo])), 0.001);
+  for (const e of elenco) {
+    const riga = crea("div", "riga-settore" + (e.riferimento ? " riferimento" : ""));
+    const nome = crea("div", "nome-settore", e.settore);
+    if (miei[e.settore]) nome.appendChild(crea("small", "", "i tuoi: " + miei[e.settore].join(", ")));
+    else if (e.riferimento) nome.appendChild(crea("small", "", "metro di paragone"));
+    const barra = crea("div", "barra-settore");
+    const pezzo = crea("span", e[periodo] >= 0 ? "sale" : "scende");
+    const quota = Math.abs(e[periodo]) / massimo * 50;      // metà barra = il settore che si è mosso di più
+    pezzo.style.width = quota.toFixed(1) + "%";
+    pezzo.style.left = (e[periodo] >= 0 ? 50 : 50 - quota).toFixed(1) + "%";
+    barra.appendChild(pezzo);
+    const valore = crea("div", "numero valore-settore " + classeColore(e[periodo]), testoVariazione(e[periodo]));
+    riga.title = `${e.nome} (${e.sigla}) · ${euro(e.prezzo)} al ${dataBreve(e.giorno)}`;
+    riga.append(nome, barra, valore);
+    area.appendChild(riga);
+  }
+  const quando = (datiMercato.settori || {}).aggiornato;
+  $("nota-settori").textContent = "ETF: Xtrackers MSCI World di ogni settore (per l'immobiliare iShares Developed Markets Property Yield) " +
+    "e Vanguard FTSE All-World, prezzi di Xetra da Yahoo Finance" + (quando ? `, aggiornati ${momento(quando)}` : "") + ". " +
+    "\"Da gennaio\" = dall'ultima chiusura dell'anno scorso. Un settore che è salito molto non continua per forza a salire, " +
+    "e uno sceso molto non risale per forza: è una fotografia del passato.";
 }

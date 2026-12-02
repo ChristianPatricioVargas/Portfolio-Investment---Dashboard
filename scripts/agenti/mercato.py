@@ -174,6 +174,48 @@ def variazioni(tempi, chiusure):
     }
 
 
+# ---------- Il confronto tra settori (pagina Strumenti) ----------
+# Un ETF per ognuno degli 11 grandi settori: gli Xtrackers "MSCI World <settore>", quotati su Xetra in euro
+# (aziende grandi e medie dei paesi sviluppati). Per l'immobiliare Xtrackers non ha un ETF su Xetra:
+# usiamo l'iShares delle società immobiliari dei paesi sviluppati. Sigle controllate su Yahoo il 2 dicembre 2026.
+SETTORI_ETF = [
+    ("XDWT.DE", "Tecnologia", "Xtrackers MSCI World Information Technology"),
+    ("XDWH.DE", "Salute", "Xtrackers MSCI World Health Care"),
+    ("XDWF.DE", "Finanza", "Xtrackers MSCI World Financials"),
+    ("XDWC.DE", "Beni voluttuari", "Xtrackers MSCI World Consumer Discretionary"),
+    ("XDWS.DE", "Beni di prima necessità", "Xtrackers MSCI World Consumer Staples"),
+    ("XWTS.DE", "Comunicazione", "Xtrackers MSCI World Communication Services"),
+    ("XDWI.DE", "Industria", "Xtrackers MSCI World Industrials"),
+    ("XDW0.DE", "Energia", "Xtrackers MSCI World Energy"),
+    ("XDWU.DE", "Servizi pubblici", "Xtrackers MSCI World Utilities"),
+    ("IQQ6.DE", "Immobiliare", "iShares Developed Markets Property Yield"),
+    ("XDWM.DE", "Materiali", "Xtrackers MSCI World Materials"),
+]
+GIORNI_TRE_MESI = 63      # sedute in circa tre mesi
+# Il metro di paragone: tutte le Borse mondiali insieme (l'ETF del FTSE All-World, come per lo statistico)
+RIFERIMENTO_SETTORI = ("VWCE.DE", "Tutto il mondo", "Vanguard FTSE All-World")
+
+
+def settori(serie):
+    """Per ogni ETF settoriale: prezzo e variazioni (oggi, settimana, mese, tre mesi, da inizio anno, un anno).
+    "serie" sono le chiusure di un anno scaricate a gruppi (come per la mappa). Gli ETF senza prezzi si saltano."""
+    elenco = []
+    for sigla, settore, nome in SETTORI_ETF + [RIFERIMENTO_SETTORI]:
+        dati = serie.get(sigla) or {}
+        v = variazioni(dati.get("tempi"), dati.get("chiusure"))
+        if not v:
+            continue
+        chiusure = [c for t, c in zip(dati.get("tempi") or [], dati.get("chiusure") or []) if t and isinstance(c, (int, float)) and c > 0]
+        tempi = [t for t, c in zip(dati.get("tempi") or [], dati.get("chiusure") or []) if t and isinstance(c, (int, float)) and c > 0]
+        tre_mesi = round(chiusure[-1] / chiusure[-1 - GIORNI_TRE_MESI] - 1, 5) if len(chiusure) > GIORNI_TRE_MESI else None
+        # Un anno: solo se la serie copre davvero almeno 360 giorni
+        un_anno = round(chiusure[-1] / chiusure[0] - 1, 5) if tempi[-1] - tempi[0] >= 360 * 86400 else None
+        elenco.append({"sigla": sigla, "settore": settore, "nome": nome, "prezzo": v["prezzo"], "giorno": v["giorno"],
+                       "oggi": v["oggi"], "settimana": v["settimana"], "mese": v["mese"], "treMesi": tre_mesi,
+                       "anno": v["anno"], "unAnno": un_anno, "riferimento": sigla == RIFERIMENTO_SETTORI[0]})
+    return elenco
+
+
 def scheda_mappa(voce, prezzo, profilo):
     """Un riquadro della mappa: chi è (nome, settore), quanto è grande (capitalizzazione in miliardi
     di dollari, da Finnhub), il logo e le variazioni di prezzo."""

@@ -914,6 +914,30 @@ def prova_biografo_wikipedia():
         aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = originali
 
 
+# ---------- Il confronto tra settori (pagina Strumenti) ----------
+
+def prova_settori():
+    from datetime import datetime, timezone
+    # Un anno e qualche giorno di Borsa, un giorno ogni 1,45 giorni di calendario (circa 260 sedute in 375 giorni)
+    inizio = datetime(2025, 11, 20, tzinfo=timezone.utc).timestamp()
+    tempi = [int(inizio + i * 1.45 * 86400) for i in range(260)]
+    salita = [100.0 + i for i in range(260)]                      # sale sempre di 1 al giorno
+    serie = {"XDWT.DE": {"tempi": tempi, "chiusure": salita},
+             "XDWH.DE": {"tempi": tempi[-30:], "chiusure": salita[-30:]},     # solo 30 giorni: niente 3 mesi né anno
+             "XDWF.DE": {"tempi": [], "chiusure": []}}                         # nessun prezzo: si salta
+    elenco = mercato.settori(serie)
+    assert [e["sigla"] for e in elenco] == ["XDWT.DE", "XDWH.DE"] and not elenco[0]["riferimento"]
+    serie["VWCE.DE"] = {"tempi": tempi, "chiusure": salita}
+    assert mercato.settori(serie)[-1]["riferimento"] is True and mercato.settori(serie)[-1]["settore"] == "Tutto il mondo"
+    t = elenco[0]
+    assert t["settore"] == "Tecnologia" and t["prezzo"] == 359.0
+    assert uguale(t["oggi"], 359 / 358 - 1, 1e-5) and uguale(t["treMesi"], 359 / (359 - 63) - 1, 1e-5)
+    assert uguale(t["unAnno"], 359 / 100 - 1, 1e-5) and t["anno"] is not None
+    assert elenco[1]["treMesi"] is None and elenco[1]["unAnno"] is None and elenco[1]["mese"] is not None
+    # Gli 11 settori sono quelli della mappa, scritti uguali
+    assert {s for _, s, _ in mercato.SETTORI_ETF} == set(mercato.SETTORI.values())
+
+
 # ---------- Il simulatore delle crisi (pagina Strumenti) ----------
 
 def prova_crisi():
@@ -988,7 +1012,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
-         prova_crisi, prova_crisi_direttore]
+         prova_crisi, prova_crisi_direttore, prova_settori]
 
 
 # ---------- Prova dal vivo (con internet) ----------

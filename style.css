@@ -1729,3 +1729,15 @@ a.link { text-decoration: none; font-size: 12px; }
 .segno-linea { background-color: transparent !important; }
 .linea-strumento.confronto { stroke: var(--ambra); } .segno-linea.confronto { color: var(--ambra); }
 .tabella td small { display: block; font-size: 11px; opacity: 0.85; }
+
+/* Il confronto tra settori: una riga per settore, barre che partono dal centro (a destra sale, a sinistra scende) */
+.barre-settori { display: grid; gap: 2px; margin-top: 12px; }
+.riga-settore { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 5.6rem; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--bordo); }
+.riga-settore.riferimento { background: var(--carta-2); border-radius: 6px; padding: 5px 6px; border-top: none; margin: 4px 0; }
+.nome-settore { font-size: 13px; font-weight: 500; min-width: 0; }
+.nome-settore small { display: block; color: var(--testo-tenue); font-size: 11px; font-weight: 400; }
+.barra-settore { position: relative; height: 12px; background: linear-gradient(var(--bordo), var(--bordo)) center / 1px 100% no-repeat; }
+.barra-settore span { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+.barra-settore .sale { background: var(--verde); }
+.barra-settore .scende { background: var(--rosso); }
+.valore-settore { text-align: right; font-size: 13px; white-space: nowrap; }
