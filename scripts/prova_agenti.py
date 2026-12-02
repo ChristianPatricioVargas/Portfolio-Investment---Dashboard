@@ -1127,6 +1127,7 @@ def prova_dal_vivo():
                 ("7203.T", "TM"), ("005930.KS", "SSNLF"), ("AZN.L", "AZN"), ("NOVO-B.CO", "NVO")]
     americane = {"AAPL", "JPM"}
     prezzi_ok = conti_ok = 0
+    storie = []      # la storia trimestrale dei conti (prova del cacciatore sul passato): quanti trimestri arrivano
     for ticker, usa in campione:
         f, t = {}, None
         try:
@@ -1140,6 +1141,8 @@ def prova_dal_vivo():
                 raise RuntimeError("manca il segreto FINNHUB_API_KEY")
             f = fondamentale.analizza(finnhub.grezzi(usa, oggi), oggi, quotazione_estera=usa not in americane)
             stato_f = "ok" if fondamentale.ha_dati(f) else "vuoti"
+            storia = f.get("storiaConti") or {}
+            storie.append(f"{usa} {len(storia.get('eps') or [])} utili/{len(storia.get('margine') or [])} margini")
         except Exception as errore:
             stato_f = f"ERRORE {type(errore).__name__}: {errore}"
         prezzi_ok += stato_t == "ok"
@@ -1165,6 +1168,20 @@ def prova_dal_vivo():
             if not errori_nasdaq else f"ERRORE {errori_nasdaq[0]}"
     except Exception as errore:
         stato_nasdaq = f"ERRORE {type(errore).__name__}: {errore}"
+    # Le fonti della pagina Strumenti (solo informativo: se una non risponde resta il dato di prima)
+    try:
+        import json as _json
+        import aggiorna_mercato
+        from agenti.yahoo import Yahoo as _Yahoo
+        indice = mercato.leggi_indice_prezzi(_json.loads(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_EUROSTAT_INDICE)))
+        bce = mercato.leggi_riunioni_bce(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_RIUNIONI_BCE))
+        fed = mercato.leggi_riunioni_fed(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_RIUNIONI_FED))
+        settori = mercato.settori(_Yahoo().gruppo([e[0] for e in mercato.SETTORI_ETF], "1y"))
+        stato_strumenti = (f"indice dei prezzi Eurostat fino a {(indice or {}).get('ultimo')}, "
+                           f"{len((bce or {}).get('date') or [])} riunioni BCE, {len((fed or {}).get('date') or [])} riunioni Fed, "
+                           f"{len(settori)} ETF settoriali su {len(mercato.SETTORI_ETF)}")
+    except Exception as errore:
+        stato_strumenti = f"ERRORE {type(errore).__name__}: {errore}"
     # L'AI gratuita di Groq (riassunti delle notizie): risponde? Solo informativo, non fa fallire la prova
     chiave_ai = (os.environ.get("GROQ_API_KEY") or "").strip()
     if chiave_ai:
@@ -1186,6 +1203,8 @@ def prova_dal_vivo():
               f"AI gratuita di Groq (riassunti delle notizie): {stato_ai}.",
               f"Capitalizzazioni dal Nasdaq (mappa del mercato): {stato_nasdaq}.",
               f"Fondamentali e analisti: {conti_ok} titoli su {len(campione)}.",
+              f"Storia trimestrale dei conti (prova del cacciatore sul passato): {', '.join(storie) or 'non provata'}.",
+              f"Fonti della pagina Strumenti: {stato_strumenti}.",
               f"Grafico a 5 anni (SAP.DE): {stato_storia}."]
     testo = "\n".join(righe)
     print(testo)
