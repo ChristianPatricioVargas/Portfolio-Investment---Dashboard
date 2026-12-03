@@ -69,7 +69,6 @@ function euroCripto(numero) {
 // 1234567890 → "1,23 mld €"
 function miliardiEuro(numero) {
   if (!(numero > 0)) return "–";
-  if (numero >= 1e12) return numeroIt(numero / 1e12, 2) + " mila mld €";
   return numeroIt(numero / 1e9, numero >= 1e11 ? 0 : 1) + " mld €";
 }
 
@@ -98,7 +97,7 @@ function disegnaCripto() {
       const dalMassimo = crea("td", "numero destra tenue", m.dalMassimo === null || m.dalMassimo === undefined ? "–" : percUno(m.dalMassimo));
       if (m.dataMassimo) dalMassimo.appendChild(crea("small", "", "massimo del " + dataBreve(m.dataMassimo)));
       // "Prova" sta sotto il nome: così si vede anche sul telefono, dove la tabella scorre di lato
-      const pulsante = crea("button", "link prova-cripto", "Prova nel conto demo ›");
+      const pulsante = crea("button", "link prova-cripto", "Prova nel demo ›");
       pulsante.type = "button";
       pulsante.onclick = () => provaNelContoDemo("cripto:" + m.id);
       nome.appendChild(pulsante);
@@ -247,4 +246,76 @@ function schedaStrategia(nome, sottotitolo, s, regole, chiave) {
       (chiave === "intraday" ? " Le candele di 15 minuti più vecchie di 60 giorni non sono gratuite." : "")));
   }
   return scheda;
+}
+
+// ---------- La dominanza di Bitcoin (e, dal punto 4, la correlazione con il Nasdaq) ----------
+// Dominanza = quanta parte del valore di TUTTE le criptovalute è Bitcoin. Se sale, i soldi vanno verso Bitcoin
+// (di solito nei periodi di paura: è la cripto "più solida"); se scende, verso le altre (di solito quando c'è
+// voglia di rischiare). Descrive dove sono i soldi oggi: non dice dove andranno i prezzi.
+
+function disegnaNumeriCripto() {
+  const area = $("numeri-cripto");
+  area.innerHTML = "";
+  const d = (datiCripto || {}).dominanza;
+  if (!d || typeof d.bitcoin !== "number") return;
+  const numeri = crea("div", "numeri-ipotesi numeri-cripto");
+  const numero = (etichetta, testo, classe, sotto) => {
+    const box = crea("div", "numero-ipotesi");
+    box.append(crea("span", "etichetta", etichetta), crea("b", classe || "", testo));
+    if (sotto) box.appendChild(crea("small", "tenue", sotto));
+    numeri.appendChild(box);
+    return box;
+  };
+  // Il confronto con un mese (o una settimana) fa, dalla storia che la pagina raccoglie un giorno dopo l'altro
+  const prima = typeof d.meseFa === "number" ? ["un mese fa", d.meseFa] : typeof d.settimanaFa === "number" ? ["una settimana fa", d.settimanaFa] : null;
+  let sotto = "la storia si raccoglie da oggi, un giorno dopo l'altro";
+  if (prima) {
+    const punti = d.bitcoin - prima[1];
+    sotto = `${prima[0]} ${numeroIt(prima[1], 1)}% (${punti >= 0 ? "+" : "−"}${numeroIt(Math.abs(punti), 1)} punti)`;
+  }
+  numero("Dominanza di Bitcoin", numeroIt(d.bitcoin, 1) + "%", "", sotto);
+  if (typeof d.ethereum === "number") numero("Ethereum", numeroIt(d.ethereum, 1) + "%", "", "la seconda per valore");
+  if (d.capTotale) numero("Tutte le cripto", miliardiEuro(d.capTotale), "", d.capOggi === null || d.capOggi === undefined ? "" : `24 ore: ${percUno(d.capOggi, true)}`);
+  if (typeof disegnaCorrelazione === "function") disegnaCorrelazione(numero);   // punto 4
+  area.appendChild(numeri);
+
+  // La barra: Bitcoin, Ethereum e tutte le altre
+  const barra = crea("div", "barra-due barra-dominanza");
+  const altre = Math.max(0, 100 - d.bitcoin - (d.ethereum || 0));
+  for (const [classe, quota, nome] of [["parte-btc", d.bitcoin, "Bitcoin"], ["parte-eth", d.ethereum || 0, "Ethereum"], ["parte-altre", altre, "Altre"]]) {
+    const parte = crea("span", classe);
+    parte.style.width = quota + "%";
+    parte.title = `${nome}: ${numeroIt(quota, 1)}%`;
+    barra.appendChild(parte);
+  }
+  barra.setAttribute("role", "img");
+  barra.setAttribute("aria-label", `Bitcoin ${numeroIt(d.bitcoin, 1)}%, Ethereum ${numeroIt(d.ethereum || 0, 1)}%, altre ${numeroIt(altre, 1)}%`);
+  area.appendChild(barra);
+  const legenda = crea("div", "legenda-strumento legenda-dominanza");
+  for (const [classe, nome] of [["parte-btc", "Bitcoin"], ["parte-eth", "Ethereum"], ["parte-altre", "Tutte le altre"]]) {
+    const voce = crea("span", "");
+    voce.append(crea("i", "quadratino " + classe), document.createTextNode(nome));
+    legenda.appendChild(voce);
+  }
+  area.appendChild(legenda);
+
+  // La linea della dominanza nel tempo, quando ci sono almeno due settimane di storia
+  const storia = Object.entries(d.storia || {}).sort(([a], [b]) => a.localeCompare(b));
+  if (storia.length >= 14) {
+    const grafico = crea("div", "area-grafico-strumento");
+    area.appendChild(grafico);
+    requestAnimationFrame(() => graficoStrumento(grafico, [
+      { nome: "Dominanza di Bitcoin (%)", classe: "medio", punti: storia.map(([g, v]) => [new Date(g + "T12:00:00Z").getTime(), v]) },
+    ], { zero: false, testoY: (y) => numeroIt(y, 1) + "%", descrizione: "La dominanza di Bitcoin nel tempo",
+         testoX: (x) => new Date(x).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) }));
+  }
+
+  const spiega = crea("details", "glossario");
+  spiega.appendChild(crea("summary", "", "Cosa vuol dire dominanza?"));
+  spiega.appendChild(crea("p", "", "È quanta parte del valore di tutte le criptovalute è Bitcoin. Se sale, i soldi si spostano verso " +
+    "Bitcoin (succede spesso nei periodi di paura: è la criptovaluta più grande e più scambiata); se scende, verso le altre " +
+    "(succede spesso quando c'è voglia di rischiare). Descrive dove sono i soldi oggi: non dice dove andranno i prezzi."));
+  spiega.appendChild(crea("p", "", "Il dato è di CoinGecko. La versione gratuita non dà la dominanza del passato: la pagina la " +
+    "raccoglie da sola, un valore al giorno, e il grafico compare dopo due settimane."));
+  area.appendChild(spiega);
 }

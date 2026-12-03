@@ -6,7 +6,8 @@ Le criptovalute si scambiano anche di notte e nel fine settimana, quindi gira PI
 in ogni giro dei prezzi e in più ai minuti 22 e 52 di ogni ora, tutti i giorni.
 
 A ogni giro:
-  - chiede a CoinGecko (gratuito) i prezzi in euro delle criptovalute più grandi
+  - chiede a CoinGecko (gratuito) i prezzi in euro delle criptovalute più grandi e la "dominanza" di Bitcoin
+    (la sua parte del valore di tutte le criptovalute): la storia della dominanza la raccogliamo noi, un giorno dopo l'altro
     (con la chiave gratuita "demo" nel segreto COINGECKO_API_KEY, se c'è; senza, l'accesso pubblico);
   - chiede a Yahoo Finance le candele di 15 minuti di Bitcoin ed Ethereum (ultimi 5 giorni)
     e fa lavorare la strategia INTRADAY sulle candele chiuse dopo l'ultima già guardata;
@@ -32,6 +33,7 @@ from agenti.yahoo import Yahoo
 
 FILE_CRIPTO = CARTELLA_DATI / "cripto.json"
 INDIRIZZO_COINGECKO = "https://api.coingecko.com/api/v3/"
+GLOBALE_COINGECKO = "global"     # i numeri di tutto il mercato delle criptovalute (dominanza di Bitcoin)
 MERCATI_COINGECKO = ("coins/markets?vs_currency=eur&order=market_cap_desc&per_page=25&page=1"
                      "&price_change_percentage=24h,7d,30d")
 PRESENTAZIONE = "PortafoglioDashboard/1.0 (progetto personale open source)"
@@ -96,6 +98,20 @@ def main():
             errori.append("CoinGecko: risposta troppo corta")
     except Exception as errore:
         errori.append(f"CoinGecko prezzi: {type(errore).__name__}: {errore}")
+
+    # La dominanza di Bitcoin (CoinGecko): il valore di oggi, più la storia che raccogliamo noi un giorno dopo l'altro
+    dominanza = vecchio.get("dominanza") or {}
+    try:
+        globale = cripto.leggi_globale(scarica_coingecko(GLOBALE_COINGECKO))
+        if globale:
+            storia = cripto.aggiorna_storia(dominanza.get("storia"), oggi, globale["bitcoin"])
+            dominanza = {**globale, "aggiornato": adesso.strftime(FORMATO_ORA), "storia": storia,
+                         "settimanaFa": cripto.valore_giorni_fa(storia, oggi, 7),
+                         "meseFa": cripto.valore_giorni_fa(storia, oggi, 30)}
+        else:
+            errori.append("CoinGecko dominanza: risposta senza il dato")
+    except Exception as errore:
+        errori.append(f"CoinGecko dominanza: {type(errore).__name__}: {errore}")
 
     # 2. Le candele di 15 minuti di Bitcoin ed Ethereum (Yahoo, ultimi 5 giorni)
     quindici, prezzi = {}, dict(vecchio.get("prezzi") or {})
@@ -164,6 +180,7 @@ def main():
         "errori": errori,
         "mercati": mercati, "mercatiAggiornati": quando_mercati,
         "prezzi": prezzi,                     # Bitcoin ed Ethereum in euro, da Yahoo (se CoinGecko non risponde)
+        "dominanza": dominanza,               # quanta parte del valore di tutte le cripto è Bitcoin (e la sua storia)
         "regole": regole_testo(),
         "strategie": strategie,
         "giornaliero": giornaliero,

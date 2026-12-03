@@ -1219,6 +1219,23 @@ def prova_strategia_giorni():
     assert cripto.prova_sul_passato({"BTC-EUR": []}, s, 0) is None
 
 
+def prova_dominanza():
+    globale = {"data": {"market_cap_percentage": {"btc": 56.2345, "eth": 9.81}, "total_market_cap": {"eur": 1.7e12},
+                        "market_cap_change_percentage_24h_usd": -8.5}}
+    g = cripto.leggi_globale(globale)
+    assert g == {"bitcoin": 56.23, "ethereum": 9.81, "capTotale": 1.7e12, "capOggi": -0.085}, g
+    assert cripto.leggi_globale({}) is None and cripto.leggi_globale(None) is None
+    # La storia: un valore al giorno, lo stesso giorno si aggiorna, i giorni troppo vecchi si dimenticano
+    storia = {}
+    for i, giorno in enumerate(["2026-11-01", "2026-11-20", "2026-11-26", "2026-12-03"]):
+        storia = cripto.aggiorna_storia(storia, giorno, 50 + i)
+    storia = cripto.aggiorna_storia(storia, "2026-12-03", 60, massimo=3)
+    assert storia == {"2026-11-20": 51, "2026-11-26": 52, "2026-12-03": 60}
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 7) == 52       # il 26 novembre è 7 giorni prima
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 10) == 51      # il 23 non c'è: vale l'ultimo prima (il 20)
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 30) is None    # troppo indietro: la storia è appena nata
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1229,7 +1246,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
-         prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni]
+         prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni,
+         prova_dominanza]
 
 
 # ---------- Prova dal vivo (con internet) ----------

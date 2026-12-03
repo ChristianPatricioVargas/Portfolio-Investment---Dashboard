@@ -79,6 +79,36 @@ def leggi_mercati(dati, quante=QUANTE_CRIPTO):
     return elenco
 
 
+def leggi_globale(dati):
+    """Dalla risposta di CoinGecko /global: la DOMINANZA di Bitcoin (quanta parte del valore di tutte le criptovalute
+    è Bitcoin, in %), quella di Ethereum, il valore totale in euro e la sua variazione in 24 ore. None se manca."""
+    d = (dati or {}).get("data") or {}
+    quote = d.get("market_cap_percentage") or {}
+    if not isinstance(quote.get("btc"), (int, float)):
+        return None
+    totale = (d.get("total_market_cap") or {}).get("eur")
+    variazione = d.get("market_cap_change_percentage_24h_usd")
+    return {"bitcoin": round(quote["btc"], 2),
+            "ethereum": round(quote["eth"], 2) if isinstance(quote.get("eth"), (int, float)) else None,
+            "capTotale": totale if isinstance(totale, (int, float)) else None,
+            "capOggi": round(variazione / 100, 5) if isinstance(variazione, (int, float)) else None}
+
+
+def aggiorna_storia(storia, giorno, valore, massimo=MAX_GIORNI_STORIA):
+    """Una storia {giorno: valore}: aggiunge (o aggiorna) il giorno di oggi e dimentica i giorni più vecchi.
+    Serve alla dominanza: CoinGecko gratuito non dà quella del passato, quindi la raccogliamo noi giorno per giorno."""
+    nuova = dict(storia or {})
+    nuova[giorno] = valore
+    return {g: nuova[g] for g in sorted(nuova)[-massimo:]}
+
+
+def valore_giorni_fa(storia, oggi, giorni):
+    """Il valore della storia di circa "giorni" giorni fa (l'ultimo giorno disponibile fino a quella data)."""
+    limite = (datetime.strptime(oggi, "%Y-%m-%d") - timedelta(days=giorni)).strftime("%Y-%m-%d")
+    prima = [g for g in sorted(storia or {}) if g <= limite]
+    return storia[prima[-1]] if prima else None
+
+
 # ---------- 2. Le candele di Yahoo ----------
 
 def candele(grafico):

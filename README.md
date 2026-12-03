@@ -563,6 +563,16 @@ una richiesta a CoinGecko e due a Yahoo (al mese circa 3.000 richieste a CoinGec
 creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se CoinGecko non
 risponde, restano i prezzi del giro prima e il conto demo usa Bitcoin ed Ethereum di Yahoo.
 
+### La dominanza di Bitcoin
+
+In cima alla sezione Cripto: la **dominanza di Bitcoin**, cioè quanta parte del valore di tutte le criptovalute è
+Bitcoin (da CoinGecko, `/global`, nello stesso giro dei prezzi), con quella di Ethereum, il valore di tutte le cripto
+e una barra a tre colori (Bitcoin, Ethereum, tutte le altre). Se la dominanza sale, i soldi vanno verso Bitcoin
+(spesso nei periodi di paura); se scende, verso le altre. Descrive dove sono i soldi oggi, non dove andranno i prezzi.
+CoinGecko gratuito **non dà la dominanza del passato**: la raccogliamo noi, un valore al giorno (ultimi 400 giorni,
+in `dominanza.storia` di `data/cripto.json`); dopo una settimana compare il confronto ("una settimana fa", poi
+"un mese fa", in punti percentuali) e dopo due settimane il grafico.
+
 ### Due strategie automatiche
 
 Due conti virtuali con **10.000 € finti ciascuno** e **regole fisse**, che comprano e vendono Bitcoin ed Ethereum da
@@ -924,4 +934,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
 19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅
+20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅
