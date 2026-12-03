@@ -874,6 +874,40 @@
         </section>
       </div>
 
+      <!-- 2. Le criptovalute più grandi, con i prezzi di CoinGecko (agenti/cripto.js) -->
+      <div class="parte-demo" data-parte="cripto" hidden>
+        <section class="riquadro">
+          <h2>Criptovalute</h2>
+          <p class="suggerimento">Le dieci criptovalute più grandi (senza le monete "stabili", che valgono sempre un dollaro).
+            Si muovono molto più delle azioni: in un giorno possono salire o scendere del 10% e più.
+            "Prova" le mette nel modulo d'acquisto del conto demo, con soldi finti.</p>
+          <div id="numeri-cripto"></div>
+          <div id="elenco-cripto"></div>
+          <p class="nota-barra" id="paura-cripto-demo"></p>
+          <p class="fonte-notizie" id="fonte-cripto"></p>
+        </section>
+      </div>
+
+      <!-- 3. Le due strategie automatiche con soldi finti (agenti/cripto.js) -->
+      <div class="parte-demo" data-parte="strategie" hidden>
+        <section class="riquadro">
+          <h2>Due strategie automatiche a confronto</h2>
+          <p class="suggerimento">Due conti virtuali, ognuno con 10.000 € finti e regole fisse, che comprano e vendono Bitcoin ed
+            Ethereum da soli, giorno e notte, sui prezzi veri. Nessuno sceglie a mano: servono a vedere nel tempo se regole
+            semplici fanno meglio o peggio che <strong>tenere e basta</strong>. Sono simulazioni, non consigli.</p>
+          <p class="frase-agente" id="frase-strategie"></p>
+          <details class="glossario">
+            <summary>Regole uguali per tutte e due</summary>
+            <ul id="regole-comuni"></ul>
+            <p>Lavorano solo su candele già chiuse, senza sapere il futuro; il prezzo di ogni operazione è la chiusura della candela
+              che dà il segnale (nella realtà ci sarebbe un piccolo ritardo, e uno stop può scattare a un prezzo peggiore).</p>
+          </details>
+        </section>
+        <div class="griglia-strategie" id="schede-strategie"></div>
+        <p class="avvertenza">I risultati delle strategie sono calcolati con soldi finti e costi stimati: nessuna delle due è un consiglio,
+          e il passato non dice come andrà. Con le criptovalute si può perdere molto, e in fretta.</p>
+      </div>
+
       <footer>
         <p>Il conto demo usa soldi finti e prezzi veri, senza tasse né spread: <strong>è una simulazione, non consulenza finanziaria</strong>.
           Nessuno dice cosa comprare o vendere: la decisione resta tua.</p>
@@ -1274,6 +1308,7 @@
   <script src="agenti/calendario.js"></script>
   <script src="agenti/backtest.js"></script>
   <script src="agenti/demo.js"></script>
+  <script src="agenti/cripto.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

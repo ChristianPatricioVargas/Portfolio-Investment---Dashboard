@@ -52,7 +52,7 @@ Scelte di progetto:
 
 - **Dati personali solo in locale.** Gli agenti su GitHub lavorano solo su dati pubblici. Acquisti, tesi e
   titoli tolti dalla watchlist stanno nel browser (`localStorage`) e nel backup.
-- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`) stanno in GitHub Secrets.
+- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `COINGECKO_API_KEY`) stanno in GitHub Secrets.
 - **Pochi minuti di GitHub Actions.** I prezzi si aggiornano ogni 30 minuti; gli agenti lavorano due volte al giorno:
   alle 11:53 UTC (in Italia 12:53 d'inverno, 13:53 d'estate) e alle 21:23 UTC (dopo la chiusura di Wall Street).
   Ogni giro dura circa 8 minuti. Se un giro salta, lavorano al primo giro utile.
@@ -544,6 +544,50 @@ tiene il risultato).
 | Conto demo | valore di oggi ÷ capitale di partenza − 1 |
 | Il mio portafoglio vero | come il grafico del Portafoglio: guadagno nel periodo ÷ (valore all'inizio + soldi aggiunti dopo) |
 | FTSE All-World | prezzo di VWCE oggi ÷ chiusura del giorno d'inizio − 1 |
+| Bitcoin | prezzo di oggi ÷ chiusura del giorno d'inizio − 1 (dalla sezione cripto) |
+
+### Cripto
+
+Le **dieci criptovalute più grandi** con i prezzi in euro di **CoinGecko** (gratuito): prezzo, variazione in 24 ore,
+7 e 30 giorni, distanza dal massimo storico, capitalizzazione. Non ci sono le monete "stabili" (USDT, USDC…, valgono
+sempre un dollaro), le copie "impacchettate" (Wrapped…, Staked…) e le monete quasi ferme (meno dell'1% in un giorno,
+del 2% in una settimana e del 3% in un mese). "Prova nel conto demo" apre il modulo d'acquisto del conto demo con
+quella criptovaluta già scelta. Sotto, "paura e avidità" delle cripto (lo stesso indice della pagina Mercato).
+
+**Più spesso delle azioni, nei limiti gratuiti:** le criptovalute si scambiano sempre, quindi oltre ai giri dei prezzi
+c'è un giro leggero ai minuti 22 e 52 di ogni ora, **tutti i giorni** (anche di notte e nel fine settimana), che
+aggiorna solo `data/cripto.json` e ripubblica il sito (circa un minuto; il repository è pubblico, quindi i minuti di
+GitHub Actions sono gratuiti). Nei giorni di Borsa le cripto si aggiornano così ogni 15 minuti circa. Ogni giro fa
+una richiesta a CoinGecko e due a Yahoo (al mese circa 3.000 richieste a CoinGecko: il piano gratuito ne permette
+10.000). CoinGecko funziona anche senza chiave; se un giorno rifiutasse le richieste dai server di GitHub, si può
+creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se CoinGecko non
+risponde, restano i prezzi del giro prima e il conto demo usa Bitcoin ed Ethereum di Yahoo.
+
+### Due strategie automatiche
+
+Due conti virtuali con **10.000 € finti ciascuno** e **regole fisse**, che comprano e vendono Bitcoin ed Ethereum da
+soli (metà capitale per ciascuno), giorno e notte, per vedere nel tempo se regole semplici fanno meglio o peggio di
+**tenere e basta** (gli stessi soldi comprati il primo giorno e mai toccati). I calcoli sono in
+`scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
+
+| | Intraday | Più giorni |
+|---|---|---|
+| Candele | 15 minuti (Yahoo, BTC-EUR ed ETH-EUR) | giornaliere |
+| Entra quando | chiude sopra il massimo delle 8 candele prima (2 ore) **e** sopra la media delle ultime 50 chiusure (12 ore e mezza); solo dalle 8 alle 22 ora italiana | chiude sopra il massimo dei 20 giorni prima **e** sopra la media a 50 giorni |
+| Esce quando | +2% (obiettivo), −1% (stop), o alle 23:45 ora italiana (niente notte) | chiude sotto il minimo dei 10 giorni prima, o −10% (stop) |
+
+Regole comuni: compra con tutta la sua metà e rivende tutto (una posizione alla volta per criptovaluta); ogni
+operazione costa lo **0,25%** (commissione e spread stimati); si guardano solo le candele **già chiuse** e il prezzo è
+la chiusura della candela del segnale (nella realtà ci sarebbe un piccolo ritardo, e uno stop può scattare peggio).
+Il conto ricorda l'ultima candela guardata: se un giro di GitHub salta, al giro dopo recupera le candele perse
+(Yahoo dà 5 giorni di candele di 15 minuti), quindi il risultato non dipende da quando gira il programma.
+La strategia intraday lavora a ogni giro; quella a più giorni una volta al giorno, sul giorno appena finito (UTC).
+
+La pagina mostra per ognuna: valore, risultato e confronto con "tenere", operazioni chiuse e quante in guadagno,
+se adesso è dentro o fuori, il grafico del valore contro "tenere" (un punto al giorno), le regole, le ultime operazioni
+con il motivo e la **prova sul passato** con le stesse regole (ultimi 60 giorni per l'intraday, perché le candele di 15
+minuti più vecchie non sono gratuite; ultimi 2 anni per l'altra). Sono soldi finti e dati pubblici: le strategie
+stanno in `data/cripto.json` (nel sito pubblicato, come gli altri dati) e non sono un consiglio.
 
 ## La pagina Mercato
 
@@ -663,6 +707,7 @@ direttamente al riquadro nella pagina Mercato.
 | Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Cambi delle valute (pagina Demo) | Yahoo Finance (euro/dollaro, euro/yen, euro/sterlina e altre 10) | Senza chiave, a ogni giro |
+| Criptovalute (pagina Demo) | CoinGecko (prezzi in euro delle più grandi), Yahoo Finance (candele di BTC-EUR ed ETH-EUR) | Senza chiave; chiave gratuita "Demo" facoltativa (`COINGECKO_API_KEY`). Ogni 15-30 minuti, tutti i giorni |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
 **Come ci si è arrivati** (prove dal vivo del 14-15 novembre 2026, fatte dai server di GitHub):
@@ -709,19 +754,20 @@ con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più 
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), con `agenti/cripto.js` (criptovalute e strategie automatiche) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
+| `scripts/aggiorna_cripto.py` | Il direttore della sezione cripto della pagina Demo: prezzi di CoinGecko e le due strategie con soldi finti (a ogni giro, anche nel fine settimana) |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
-| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti |
+| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
@@ -878,4 +924,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
 19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅
+20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅
