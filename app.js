@@ -400,7 +400,7 @@ function disegna() {
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
-let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti" o "titolo"
+let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo" o "titolo"
 let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in un'altra pagina
 
 function vaiAlTitolo(ticker) {
@@ -422,6 +422,7 @@ function disegnaVista() {
   else if (vistaAperta === "oggi") disegnaOggi();
   else if (vistaAperta === "disciplina") disegnaDisciplina();
   else if (vistaAperta === "strumenti") disegnaStrumenti();
+  else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
   else disegnaGrafico();
 }
 
@@ -437,7 +438,7 @@ function mostraVista() {
   if (ticker && !esiste && mappa === null) caricaMappa().then(() => { if (datiMappa(ticker)) mostraVista(); });
   if (!esiste) arrivatoDaDentro = false;
   tickerAperto = esiste ? ticker : null;
-  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti"].includes(indirizzo) ? indirizzo : "oggi";
+  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo"].includes(indirizzo) ? indirizzo : "oggi";
 
   chiudiModulo();
   $("modulo-tesi").hidden = true;
@@ -448,6 +449,7 @@ function mostraVista() {
   $("vista-mercato").hidden = vistaAperta !== "mercato";
   $("vista-disciplina").hidden = vistaAperta !== "disciplina";
   $("vista-strumenti").hidden = vistaAperta !== "strumenti";
+  $("vista-demo").hidden = vistaAperta !== "demo";
   $("vista-titolo").hidden = vistaAperta !== "titolo";
   if (vistaAperta !== "titolo") document.body.classList.remove("dettaglio");   // pagina di nuovo stretta
   document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === vistaAperta));
@@ -928,11 +930,12 @@ function chiudiPosizione(posizione) {
 // ---------- Backup ----------
 // Copia i tuoi dati come testo: puoi incollarlo in Note per tenerlo al sicuro.
 // Dentro ci sono TUTTI i dati personali: acquisti e vendite, tesi, titoli tolti dalla watchlist,
-// linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina) e gli importi
-// della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni).
+// linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina), gli importi
+// della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni) e il conto con soldi finti
+// della pagina Demo (dalla versione 7).
 
 function datiPersonali() {
-  return { versione: 6, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti };
+  return { versione: 7, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo };
 }
 
 async function copiaBackup() {
@@ -977,6 +980,11 @@ function ripristinaBackup() {
       if (dati.strumenti) {
         strumenti = pulisciStrumenti(dati.strumenti);
         salvaStrumenti();
+      }
+      // Il conto demo con soldi finti (dalla versione 7): un backup più vecchio non lo tocca
+      if (dati.demo) {
+        demo = pulisciDemo(dati.demo);
+        salvaDemo();
       }
     }
     disegna();
@@ -1446,6 +1454,7 @@ async function avvia() {
   tesi = caricaTesi();
   watchlistLocale = caricaWatchlist();
   strumenti = caricaStrumenti();
+  demo = caricaDemo();
 
   try {
     // fetch = "vai a prendere" un file. await = "aspetta che arrivi".
@@ -1553,6 +1562,7 @@ async function avvia() {
   collegaOggi();
   collegaDisciplina();
   collegaStrumenti();
+  collegaDemo();
   collegaGlossario();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));

@@ -17,7 +17,7 @@ Due volte al giorno (con l'opzione --completo, insieme agli agenti) fa anche il 
     al massimo PROFILI_PER_GIRO per giro, una richiesta al secondo (il limite gratuito è 60 al minuto).
     Prima quelle che il Nasdaq non conosce (le europee quotate in America solo "fuori listino", es. LVMUY)
 
-E poi le altre parti della pagina (e della pagina Strumenti):
+E poi le altre parti della pagina (e delle pagine Strumenti e Demo):
   - gli 11 ETF settoriali (MSCI World, in euro su Xetra) per il confronto tra settori, a ogni giro
   - "paura e avidità" delle azioni, calcolato da noi con i prezzi già scaricati (S&P 500, VIX e le sue aziende),
     e quello delle criptovalute di alternative.me (gratuito, due volte al giorno)
@@ -25,6 +25,8 @@ E poi le altre parti della pagina (e della pagina Strumenti):
     inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno); l'indice dei prezzi
     dell'area euro mese per mese dal 2015 (Eurostat), per il guadagno "reale" della pagina Strumenti;
     le date delle riunioni sui tassi di BCE e Fed (pagine ufficiali), per il calendario della pagina Strumenti
+  - i cambi delle valute (euro/dollaro, euro/yen...), a ogni giro: la pagina Demo li usa per portare in euro
+    i prezzi delle aziende della watchlist quotate in un'altra valuta
   - le nuove quotazioni in Borsa (IPO) dal calendario gratuito di Finnhub, due volte al giorno:
     per le candidate chiede anche settore e numero di notizie (ognuna al massimo ogni 3 giorni),
     e per quelle scelte una riga su cosa fa l'azienda (da Wikipedia, gratuita)
@@ -417,7 +419,8 @@ def main():
 
     # 3. I prezzi di tutte le aziende, più indici e mercati per le altre parti della pagina (ogni giro)
     serie = scarica_prezzi(Yahoo(pausa=0.3), list(tutte) + [INDICE_SP500, SIGLA_VIX] + [m[0] for m in MERCATI]
-                           + [e[0] for e in mercato.SETTORI_ETF + [mercato.RIFERIMENTO_SETTORI]], errori)
+                           + [e[0] for e in mercato.SETTORI_ETF + [mercato.RIFERIMENTO_SETTORI]]
+                           + [mercato.sigla_cambio(v) for v in mercato.VALUTE_CAMBI], errori)
     vecchi_titoli = vecchia.get("titoli") or {}
     titoli = {}
     for ticker, voce in tutte.items():
@@ -469,6 +472,9 @@ def main():
         "lento": lento,      # tassi, inflazione e paura delle cripto (aggiornati due volte al giorno)
         "quotazioni": quotazioni,
         "settori": settori,  # gli ETF settoriali, per il confronto tra settori (a ogni giro)
+        # I cambi delle valute (quante unità vale 1 euro), per portare in euro i prezzi della pagina Demo.
+        # Se Yahoo oggi non li dà, restano quelli del giro prima
+        "cambi": mercato.cambi(serie) or vecchio_mercato.get("cambi") or {},
     })
     print(f"Paura e avidità delle azioni: {(paura or {}).get('valore')} ({(paura or {}).get('umore')}).")
     # L'archivio per i giri successivi: elenchi, profili Finnhub e quotazioni già controllate

@@ -91,6 +91,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
 - **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
   (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
+- **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
+  per provare un'operazione prima di farla davvero (dettagli più sotto, in "La pagina Demo"). È una simulazione.
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -509,6 +511,40 @@ agenti, in `analisi.json` (`backtest`).
 sono: il passato sembra migliore di com'era); ogni azione è nella sua valuta e il FTSE All-World in euro (i cambi non
 sono contati); niente dividendi, commissioni e tasse. Il passato non garantisce il futuro.
 
+## La pagina Demo
+
+Un **conto con soldi finti e prezzi veri** ("paper trading"): compro e vendo azioni, ETF e criptovalute per provare
+un'operazione prima di usare soldi veri, e vedo nel tempo come sarebbe andata. In cima alla pagina c'è sempre l'avviso
+giallo: **è una simulazione, non consulenza finanziaria**. Il codice è in `agenti/demo.js`.
+
+Il conto demo è **separato dai dati veri** (non tocca acquisti, tesi, disciplina, totale del portafoglio) e resta nel
+browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7.
+
+**Le regole del conto**, uguali per tutto:
+
+- capitale di partenza 10.000 € finti (se ne può scegliere un altro, tra 100 € e 10 milioni);
+- **1 € di commissione** a ordine, come su Trade Republic (entra nel costo, come nel portafoglio vero);
+- il **prezzo** è l'ultimo che la dashboard conosce: Xetra per i titoli del mio elenco (ogni 30 minuti), la Borsa
+  principale per la watchlist (il più recente tra la mappa del mercato e l'analisi degli agenti), **portato in euro**
+  con il cambio del giorno (`cambi` in `data/mercato.json`, da Yahoo: euro/dollaro, euro/yen, euro/sterlina…;
+  i prezzi di Londra in pence sono divisi per 100). A Borsa chiusa vale l'ultima chiusura. Se manca il prezzo o il
+  cambio, lo strumento non si può comprare;
+- le **vendite** usano il costo medio, come nel portafoglio vero; non ci sono tasse né spread (scritto nella pagina).
+
+**Cosa mostra:** valore del conto, risultato e liquidità; le posizioni con il risultato (e, se ho lo stesso titolo
+anche nel portafoglio vero, il suo risultato vero accanto); il modulo **Compra / Vendi** con l'anteprima ("compreresti
+2,6 quote a 188,22 €…") e un campo facoltativo "Perché lo fai?"; il **valore nel tempo** (un punto per ogni giorno in
+cui apro la pagina); il diario delle **operazioni finte**; i **conti passati** ("Ricomincia" chiude il conto e ne
+tiene il risultato).
+
+**Confronto con la realtà**, sullo stesso periodo (dal giorno in cui ho aperto il conto demo a oggi):
+
+| Riga | Come si calcola |
+|---|---|
+| Conto demo | valore di oggi ÷ capitale di partenza − 1 |
+| Il mio portafoglio vero | come il grafico del Portafoglio: guadagno nel periodo ÷ (valore all'inizio + soldi aggiunti dopo) |
+| FTSE All-World | prezzo di VWCE oggi ÷ chiusura del giorno d'inizio − 1 |
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -626,6 +662,7 @@ direttamente al riquadro nella pagina Mercato.
 | Crisi del passato (pagina Strumenti) | Yahoo Finance (prezzi dei titoli dal 2007, MSCI World e cambio euro/dollaro) | Senza chiave, una volta sola |
 | Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
+| Cambi delle valute (pagina Demo) | Yahoo Finance (euro/dollaro, euro/yen, euro/sterlina e altre 10) | Senza chiave, a ogni giro |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
 **Come ci si è arrivati** (prove dal vivo del 14-15 novembre 2026, fatte dai server di GitHub):
@@ -662,16 +699,17 @@ ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`lo
 Chi apre il link vede una dashboard vuota e può usarla per sé.
 Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
 linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
-trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
+con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -840,3 +878,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
 19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
+20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅

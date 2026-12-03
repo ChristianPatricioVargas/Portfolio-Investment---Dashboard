@@ -1095,6 +1095,16 @@ def prova_backtest_conti():
     assert calo["seiMesi"]["mondo"] is None          # senza il FTSE All-World il confronto resta vuoto
 
 
+def prova_cambi():
+    # I cambi per la pagina Demo: l'ultima chiusura valida di ogni valuta; quelle senza prezzo mancano
+    serie = {"EURUSD=X": {"tempi": [1, 2, 3], "chiusure": [1.08, 1.09, None]},
+             "EURJPY=X": {"tempi": [1], "chiusure": [170.123456789]},
+             "EURGBP=X": {"tempi": [], "chiusure": []}}
+    c = mercato.cambi(serie)
+    assert c == {"USD": 1.09, "JPY": 170.123}, c     # 6 cifre significative bastano
+    assert mercato.sigla_cambio("CHF") == "EURCHF=X" and mercato.cambi({}) == {}
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1104,7 +1114,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
-         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti]
+         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
+         prova_cambi]
 
 
 # ---------- Prova dal vivo (con internet) ----------

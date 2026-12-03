@@ -1769,3 +1769,33 @@ button.evento-calendario:hover { background: var(--carta-2); }
 .tabella-backtest td:first-child { font-size: 13px; }
 .tabella-backtest td:first-child { white-space: normal; min-width: 8rem; }
 .tabella-backtest th { white-space: normal; }
+
+/* ---------- La pagina Demo: il conto con soldi finti (agenti/demo.js) ---------- */
+/* Con la voce "Demo" il menu in basso ha sette voci: sugli schermi stretti scritte un po' più piccole
+   e meno spazio ai lati, così "Portafoglio" e "Disciplina" non si sovrappongono */
+@media (max-width: 480px) {
+  .navigazione { padding-left: 2px; padding-right: 2px; }
+  .navigazione a { padding: 6px 1px; font-size: 9.5px; letter-spacing: -0.01em; }
+}
+/* L'avviso "è una simulazione": sempre visibile in cima alla pagina, in giallo */
+.avviso-simulazione {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--ambra-sfondo); color: var(--testo); border-left: 3px solid var(--ambra);
+}
+.parte-demo > .riquadro:first-child, .parte-demo > div > .riquadro:first-child { margin-top: 12px; }
+.numeri-demo { margin: 4px 0 4px; }
+.pulsante.piccolo { padding: 5px 10px; font-size: 12px; }
+.modulo-demo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 0; margin: 0; }
+.modulo-demo .pulsante { justify-self: start; }
+.anteprima-demo { margin: 0; font-size: 13px; line-height: 1.45; color: var(--testo-tenue); min-height: 1.45em; }
+.anteprima-demo.attenzione { color: var(--ambra); }
+#demo-inizia .campo-importo { max-width: 360px; }
+.operazione-demo { display: grid; gap: 3px; padding: 8px 0; border-top: 1px solid var(--bordo); font-size: 13px; }
+.operazione-demo:first-child { border-top: none; padding-top: 0; }
+.testa-operazione { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.testa-operazione .tenue { margin-left: auto; font-size: 12px; }
+.operazione-demo small { font-size: 12px; }
+.motivo-operazione { color: var(--testo-tenue); font-style: italic; }
+.tag-evento.compra { background: var(--verde-sfondo); color: var(--verde); }
+.tag-evento.vendi { background: var(--rosso-sfondo, var(--carta-2)); color: var(--rosso); }
+.tabella .riga-totale td small { font-weight: 400; }
