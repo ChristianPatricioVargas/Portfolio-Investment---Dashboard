@@ -276,8 +276,8 @@ function disegnaNumeriCripto() {
   numero("Dominanza di Bitcoin", numeroIt(d.bitcoin, 1) + "%", "", sotto);
   if (typeof d.ethereum === "number") numero("Ethereum", numeroIt(d.ethereum, 1) + "%", "", "la seconda per valore");
   if (d.capTotale) numero("Tutte le cripto", miliardiEuro(d.capTotale), "", d.capOggi === null || d.capOggi === undefined ? "" : `24 ore: ${percUno(d.capOggi, true)}`);
-  if (typeof disegnaCorrelazione === "function") disegnaCorrelazione(numero);   // punto 4
   area.appendChild(numeri);
+  if (typeof disegnaCorrelazione === "function") disegnaCorrelazione(area);     // punto 4: una riga piccola
 
   // La barra: Bitcoin, Ethereum e tutte le altre
   const barra = crea("div", "barra-due barra-dominanza");
@@ -311,11 +311,30 @@ function disegnaNumeriCripto() {
   }
 
   const spiega = crea("details", "glossario");
-  spiega.appendChild(crea("summary", "", "Cosa vuol dire dominanza?"));
+  spiega.appendChild(crea("summary", "", (datiCripto || {}).correlazione ? "Cosa vogliono dire dominanza e correlazione?" : "Cosa vuol dire dominanza?"));
   spiega.appendChild(crea("p", "", "È quanta parte del valore di tutte le criptovalute è Bitcoin. Se sale, i soldi si spostano verso " +
     "Bitcoin (succede spesso nei periodi di paura: è la criptovaluta più grande e più scambiata); se scende, verso le altre " +
     "(succede spesso quando c'è voglia di rischiare). Descrive dove sono i soldi oggi: non dice dove andranno i prezzi."));
   spiega.appendChild(crea("p", "", "Il dato è di CoinGecko. La versione gratuita non dà la dominanza del passato: la pagina la " +
     "raccoglie da sola, un valore al giorno, e il grafico compare dopo due settimane."));
+  if ((datiCripto || {}).correlazione) {
+    spiega.appendChild(crea("p", "", "Correlazione con il Nasdaq: quanto Bitcoin e le grandi aziende tecnologiche americane (Nasdaq 100) " +
+      "si muovono insieme negli ultimi 90 giorni di Borsa, da −1 (al contrario) a +1 (sempre insieme). Alta (da 0,6) vuol dire che " +
+      "spesso salgono e scendono insieme: in quei periodi Bitcoin non bilancia un portafoglio di azioni. Media da 0,3, bassa sotto."));
+  }
   area.appendChild(spiega);
+}
+
+// ---------- La correlazione tra Bitcoin e il Nasdaq (punto 4): solo un numero piccolo ----------
+// Quanto Bitcoin e le grandi aziende tecnologiche americane (Nasdaq 100) si muovono insieme, negli ultimi 90 giorni
+// di Borsa. Alta = spesso salgono e scendono insieme, quindi Bitcoin non "protegge" un portafoglio di azioni.
+
+function disegnaCorrelazione(area) {
+  const c = (datiCripto || {}).correlazione;
+  if (!c || typeof c.valore !== "number") return;
+  const riga = crea("p", "riga-correlazione");
+  riga.append(document.createTextNode("Correlazione Bitcoin–Nasdaq: "), crea("b", "", c.giudizio),
+              crea("span", "tenue", ` (${c.valore.toLocaleString("it-IT")}, ultimi ${c.giorni} giorni di Borsa)`));
+  riga.title = "Da −1 (si muovono al contrario) a +1 (sempre insieme). Alta: Bitcoin tende a salire e scendere con le azioni tecnologiche.";
+  area.appendChild(riga);
 }

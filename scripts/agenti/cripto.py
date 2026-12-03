@@ -138,6 +138,45 @@ def per_giorno(lista):
     return {datetime.fromtimestamp(c[0], timezone.utc).strftime("%Y-%m-%d"): c[4] for c in lista}
 
 
+# ---------- La correlazione tra Bitcoin e il Nasdaq ----------
+# "Correlazione" = quanto due prezzi si muovono insieme, da −1 a +1:
+#   +1 = salgono e scendono sempre insieme; 0 = ognuno per conto suo; −1 = quando uno sale l'altro scende.
+# Si calcola sulle variazioni di un giorno di Borsa all'altro, solo nei giorni in cui sono aperti tutti e due
+# (il Bitcoin si scambia anche il sabato e la domenica: la variazione del lunedì comprende il fine settimana).
+
+GIORNI_CORRELAZIONE = 90      # circa quattro mesi di Borsa
+MINIMO_CORRELAZIONE = 30      # con meno giorni in comune il numero non è affidabile
+
+
+def giudizio_correlazione(r):
+    """La parola da mostrare: alta, media, bassa oppure opposta."""
+    if r >= 0.6:
+        return "alta"
+    if r >= 0.3:
+        return "media"
+    if r > -0.3:
+        return "bassa"
+    return "opposta"
+
+
+def correlazione(prezzi_a, prezzi_b, giorni=GIORNI_CORRELAZIONE):
+    """Correlazione (di Pearson) tra le variazioni giornaliere di due serie {giorno: chiusura},
+    sugli ultimi "giorni" giorni in comune. None se i giorni in comune sono troppo pochi."""
+    comuni = sorted(set(prezzi_a) & set(prezzi_b))[-(giorni + 1):]
+    if len(comuni) < MINIMO_CORRELAZIONE + 1:
+        return None
+    va = [prezzi_a[g] / prezzi_a[p] - 1 for p, g in zip(comuni, comuni[1:])]
+    vb = [prezzi_b[g] / prezzi_b[p] - 1 for p, g in zip(comuni, comuni[1:])]
+    ma, mb = sum(va) / len(va), sum(vb) / len(vb)
+    covarianza = sum((a - ma) * (b - mb) for a, b in zip(va, vb))
+    varianza_a = sum((a - ma) ** 2 for a in va)
+    varianza_b = sum((b - mb) ** 2 for b in vb)
+    if varianza_a <= 0 or varianza_b <= 0:
+        return None
+    r = covarianza / (varianza_a * varianza_b) ** 0.5
+    return {"valore": round(r, 2), "giudizio": giudizio_correlazione(r), "giorni": len(va), "dal": comuni[0], "al": comuni[-1]}
+
+
 # ---------- 3. Le due strategie automatiche ----------
 # Ogni regola guarda le candele fino alla i-esima (mai quelle dopo: niente futuro) e dice
 # ("entra", motivo), ("esci", motivo) oppure None.

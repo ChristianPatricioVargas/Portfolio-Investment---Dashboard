@@ -1236,6 +1236,33 @@ def prova_dominanza():
     assert cripto.valore_giorni_fa(storia, "2026-12-03", 30) is None    # troppo indietro: la storia è appena nata
 
 
+def prova_correlazione():
+    import random
+    caso = random.Random(7)
+    giorni = [f"2026-{m:02d}-{g:02d}" for m in range(1, 7) for g in range(1, 29)]
+    a, b, c = {}, {}, {}
+    pa = pb = pc = 100.0
+    for g in giorni:
+        mossa = caso.uniform(-0.03, 0.03)
+        pa *= 1 + mossa
+        pb *= 1 + mossa * 0.5            # si muove sempre nella stessa direzione: correlazione +1
+        pc *= 1 - mossa                  # sempre al contrario: −1
+        a[g], b[g], c[g] = pa, pb, pc
+    r = cripto.correlazione(a, b)
+    assert uguale(r["valore"], 1.0, 0.011) and r["giudizio"] == "alta" and r["giorni"] == 90 and r["al"] == giorni[-1]
+    assert cripto.correlazione(a, c)["giudizio"] == "opposta"
+    # Solo i giorni in comune contano (il Bitcoin ha anche i fine settimana, il Nasdaq no)
+    meno = {g: v for i, (g, v) in enumerate(b.items()) if i % 7 not in (5, 6)}
+    assert uguale(cripto.correlazione(a, meno)["valore"], 1.0, 0.011)
+    # Due serie indipendenti: correlazione bassa
+    d = {g: 100 * (1 + caso.uniform(-0.2, 0.2)) for g in giorni}
+    assert cripto.correlazione(a, d)["giudizio"] in ("bassa", "media", "opposta")
+    assert [cripto.giudizio_correlazione(x) for x in (0.7, 0.45, 0.1, -0.5)] == ["alta", "media", "bassa", "opposta"]
+    # Troppi pochi giorni in comune, o un prezzo fermo: nessun numero
+    assert cripto.correlazione(dict(list(a.items())[:20]), b) is None
+    assert cripto.correlazione(a, {g: 5.0 for g in giorni}) is None
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1247,7 +1274,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
          prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni,
-         prova_dominanza]
+         prova_dominanza, prova_correlazione]
 
 
 # ---------- Prova dal vivo (con internet) ----------

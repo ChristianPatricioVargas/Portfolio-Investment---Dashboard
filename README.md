@@ -573,6 +573,15 @@ CoinGecko gratuito **non dà la dominanza del passato**: la raccogliamo noi, un 
 in `dominanza.storia` di `data/cripto.json`); dopo una settimana compare il confronto ("una settimana fa", poi
 "un mese fa", in punti percentuali) e dopo due settimane il grafico.
 
+### La correlazione tra Bitcoin e il Nasdaq
+
+Sotto la dominanza, **una riga piccola**: "Correlazione Bitcoin–Nasdaq: **media** (0,43, ultimi 90 giorni di Borsa)".
+Dice quanto Bitcoin e il Nasdaq 100 (le grandi aziende tecnologiche americane) si muovono insieme, da −1 (al contrario)
+a +1 (sempre insieme): correlazione di Pearson delle variazioni giornaliere di BTC-USD e `^NDX` (Yahoo, tutti e due in
+dollari), solo nei giorni in cui sono aperti tutti e due (la variazione del lunedì del Bitcoin comprende il fine
+settimana), negli ultimi 90. Parole: **alta** da 0,6, **media** da 0,3, **bassa** sopra −0,3, **opposta** sotto.
+Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
+
 ### Due strategie automatiche
 
 Due conti virtuali con **10.000 € finti ciascuno** e **regole fisse**, che comprano e vendono Bitcoin ed Ethereum da
@@ -934,4 +943,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
 19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅
+20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅, correlazione Bitcoin-Nasdaq ✅

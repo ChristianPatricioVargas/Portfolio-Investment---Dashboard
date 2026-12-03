@@ -1815,10 +1815,11 @@ button.evento-calendario:hover { background: var(--carta-2); }
 
 /* La dominanza di Bitcoin: tre numeri e una barra a tre colori */
 .numeri-cripto { margin: 4px 0 10px; }
-@media (min-width: 700px) { .numeri-cripto { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 700px) { .numeri-cripto { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .barra-dominanza .parte-btc, .quadratino.parte-btc { background: var(--ambra); }
 .barra-dominanza .parte-eth, .quadratino.parte-eth { background: var(--accento); }
 .barra-dominanza .parte-altre, .quadratino.parte-altre { background: var(--testo-tenue); }
 .quadratino { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .legenda-dominanza { margin-bottom: 6px; }
 #numeri-cripto .glossario { margin: 4px 0 12px; }
+.riga-correlazione { margin: -4px 0 10px; font-size: 12px; }

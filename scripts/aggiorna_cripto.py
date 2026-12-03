@@ -15,7 +15,8 @@ A ogni giro:
 
 Una volta al giorno (al primo giro dopo la mezzanotte UTC):
   - le candele giornaliere degli ultimi 5 anni: la strategia a PIÙ GIORNI guarda il giorno appena finito;
-  - le "prove sul passato" delle due strategie (60 giorni per l'intraday, 2 anni per l'altra).
+  - le "prove sul passato" delle due strategie (60 giorni per l'intraday, 2 anni per l'altra);
+  - la correlazione tra Bitcoin e il Nasdaq 100 negli ultimi 90 giorni di Borsa.
 
 Cosa scrive: data/cripto.json (solo dati pubblici e soldi finti: niente di personale).
 Se una fonte non risponde restano i dati del giro prima.
@@ -28,7 +29,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 from aggiorna_prezzi import CARTELLA_DATI, leggi_json
-from agenti import cripto
+from agenti import cripto, tecnico
 from agenti.yahoo import Yahoo
 
 FILE_CRIPTO = CARTELLA_DATI / "cripto.json"
@@ -165,6 +166,20 @@ def main():
         except Exception as errore:
             errori.append(f"lavoro del giorno: {type(errore).__name__}: {errore}")
 
+    # La correlazione tra Bitcoin e il Nasdaq 100 (una volta al giorno): tutti e due in dollari, chiusure di Yahoo
+    correlazione = vecchio.get("correlazione")
+    if (correlazione or {}).get("giorno") != oggi or forza:
+        try:
+            serie = {}
+            for sigla in ("BTC-USD", "^NDX"):
+                giorni, chiusure = tecnico.chiusure(yahoo.grafico(sigla, "1y", "1d"))
+                serie[sigla] = dict(zip(giorni, chiusure))
+            nuova = cripto.correlazione(serie["BTC-USD"], serie["^NDX"])
+            if nuova:
+                correlazione = {**nuova, "giorno": oggi}
+        except Exception as errore:
+            errori.append(f"correlazione: {type(errore).__name__}: {errore}")
+
     # 5. Il valore di oggi delle due strategie (un punto al giorno) e i numeri da mostrare
     for chiave, voce in (("intraday", intraday), ("giorni", piu_giorni)):
         if not voce:
@@ -181,6 +196,7 @@ def main():
         "mercati": mercati, "mercatiAggiornati": quando_mercati,
         "prezzi": prezzi,                     # Bitcoin ed Ethereum in euro, da Yahoo (se CoinGecko non risponde)
         "dominanza": dominanza,               # quanta parte del valore di tutte le cripto è Bitcoin (e la sua storia)
+        "correlazione": correlazione,         # Bitcoin e Nasdaq 100: quanto si muovono insieme (−1 … +1)
         "regole": regole_testo(),
         "strategie": strategie,
         "giornaliero": giornaliero,
