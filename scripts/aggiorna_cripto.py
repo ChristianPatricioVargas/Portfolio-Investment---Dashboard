@@ -16,7 +16,8 @@ A ogni giro:
 Una volta al giorno (al primo giro dopo la mezzanotte UTC):
   - le candele giornaliere degli ultimi 5 anni: la strategia a PIÙ GIORNI guarda il giorno appena finito;
   - le "prove sul passato" delle due strategie (60 giorni per l'intraday, 2 anni per l'altra);
-  - la correlazione tra Bitcoin e il Nasdaq 100 negli ultimi 90 giorni di Borsa.
+  - la correlazione tra Bitcoin e il Nasdaq 100 negli ultimi 90 giorni di Borsa;
+  - la classifica dei backtest: regole semplici provate sugli ultimi 2 anni di Bitcoin, contro "tenere Bitcoin".
 
 Cosa scrive: data/cripto.json (solo dati pubblici e soldi finti: niente di personale).
 Se una fonte non risponde restano i dati del giro prima.
@@ -140,6 +141,7 @@ def main():
 
     # 4. Il lavoro del giorno: candele giornaliere, strategia a più giorni, prove sul passato
     giornaliero = vecchio.get("giornaliero") or {}
+    classifica = vecchio.get("classifica")
     piu_giorni = strategie.get("giorni")
     if giornaliero.get("giorno") != oggi or forza:
         try:
@@ -155,6 +157,10 @@ def main():
                 cripto.esegui(piu_giorni["conto"], sigla, lista, cripto.STRATEGIE["giorni"])
             inizio_prova = secondi - ANNI_PROVA_GIORNI * 365 * cripto.UN_GIORNO
             piu_giorni["prova"] = cripto.prova_sul_passato(giornaliere, cripto.STRATEGIE["giorni"], inizio_prova)
+            # La classifica delle regole semplici sugli ultimi 2 anni di Bitcoin (punto 5)
+            classifica = cripto.classifica_regole(giornaliere["BTC-EUR"])
+            if classifica:
+                classifica["giorno"] = oggi
             btc = giornaliere["BTC-EUR"][-cripto.MAX_GIORNI_STORIA:]
             giornaliero = {"giorno": oggi, "storiaBtc": cripto.per_giorno(btc)}
             # La prova dell'intraday sugli ultimi 60 giorni (le candele di 15 minuti più vecchie Yahoo non le dà)
@@ -197,6 +203,7 @@ def main():
         "prezzi": prezzi,                     # Bitcoin ed Ethereum in euro, da Yahoo (se CoinGecko non risponde)
         "dominanza": dominanza,               # quanta parte del valore di tutte le cripto è Bitcoin (e la sua storia)
         "correlazione": correlazione,         # Bitcoin e Nasdaq 100: quanto si muovono insieme (−1 … +1)
+        "classifica": classifica,             # le regole semplici provate sugli ultimi 2 anni di Bitcoin
         "regole": regole_testo(),
         "strategie": strategie,
         "giornaliero": giornaliero,

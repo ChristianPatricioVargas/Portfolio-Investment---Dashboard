@@ -608,6 +608,29 @@ con il motivo e la **prova sul passato** con le stesse regole (ultimi 60 giorni 
 minuti più vecchie non sono gratuite; ultimi 2 anni per l'altra). Sono soldi finti e dati pubblici: le strategie
 stanno in `data/cripto.json` (nel sito pubblicato, come gli altri dati) e non sono un consiglio.
 
+### Classifica delle regole (backtest)
+
+Alcune **regole semplici provate sugli ultimi 2 anni di Bitcoin** (chiusure giornaliere di BTC-EUR da Yahoo; le
+chiusure di prima servono solo a medie e RSI), come se le avessi seguite giorno per giorno senza sapere il futuro,
+messe in fila dal risultato migliore al peggiore e confrontate con **tenere Bitcoin**. Calcoli in
+`scripts/agenti/cripto.py` (`classifica_regole`), una volta al giorno, in `classifica` di `data/cripto.json`.
+
+| Regola | Come funziona |
+|---|---|
+| Tenere Bitcoin | compra il primo giorno e non vende mai (il metro di paragone) |
+| Sopra la media a 50 giorni | dentro quando chiude sopra la media a 50 giorni, fuori quando chiude sotto |
+| Sopra la media a 200 giorni | lo stesso, con la media a 200 giorni |
+| Incrocio delle medie 20 e 50 | dentro quando la media a 20 giorni è sopra quella a 50 |
+| RSI: compra sotto 30, vende sopra 70 | RSI a 14 giorni (lo stesso dell'analista tecnico) |
+| Rottura dei 20 giorni | le stesse regole della strategia automatica "più giorni" |
+| Acquisto a rate ogni settimana | 104 rate uguali, una ogni 7 giorni, senza vendere (la parte non investita resta in liquidità) |
+
+Tutto dentro o tutto fuori, alla chiusura del giorno del segnale; ogni acquisto e vendita costa lo 0,25%; niente tasse.
+Per ogni regola: **risultato** in 2 anni (costi compresi), **calo massimo** (la discesa peggiore dal punto più alto),
+**operazioni**, **tempo dentro** (quota di giorni in Bitcoin) e se ha fatto meglio che tenere.
+La pagina lo scrive chiaro: è il passato, simulato; in un periodo di discesa vince chi esce dal mercato, in uno di
+salita chi tiene, e cercare la regola "migliore" guardando il passato è l'errore più comune.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -943,4 +966,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
 19. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-20. ⏳ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅, correlazione Bitcoin-Nasdaq ✅
+20. ✅ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅, correlazione Bitcoin-Nasdaq ✅, classifica dei backtest ✅

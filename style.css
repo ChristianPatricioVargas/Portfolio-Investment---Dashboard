@@ -1823,3 +1823,10 @@ button.evento-calendario:hover { background: var(--carta-2); }
 .legenda-dominanza { margin-bottom: 6px; }
 #numeri-cripto .glossario { margin: 4px 0 12px; }
 .riga-correlazione { margin: -4px 0 10px; font-size: 12px; }
+
+/* La classifica delle regole (agenti/cripto.js) */
+.tabella-classifica .nome-cella { min-width: 12rem; }
+.tabella-classifica .nome-cella small { white-space: normal; }
+.tabella .riga-riferimento td { background: var(--carta-2); }
+@media (max-width: 560px) { .tabella-classifica .nome-cella { min-width: 9.5rem; } }
+.tabella-classifica td.destra small { color: var(--testo-tenue); }

@@ -338,3 +338,52 @@ function disegnaCorrelazione(area) {
   riga.title = "Da −1 (si muovono al contrario) a +1 (sempre insieme). Alta: Bitcoin tende a salire e scendere con le azioni tecnologiche.";
   area.appendChild(riga);
 }
+
+// ---------- La classifica dei backtest (punto 5) ----------
+// Regole semplici provate sugli ultimi 2 anni di Bitcoin (calcoli in scripts/agenti/cripto.py, classifica_regole),
+// messe in fila dal risultato migliore al peggiore e confrontate con "tenere Bitcoin".
+
+PARTI_DEMO.push(["classifica", "Classifica delle regole", () => disegnaClassificaRegole()]);
+
+function disegnaClassificaRegole() {
+  const k = (datiCripto || {}).classifica;
+  const area = $("tabella-classifica");
+  area.innerHTML = "";
+  $("frase-classifica").textContent = "";
+  if (!k || !Array.isArray(k.regole) || !k.regole.length) {
+    area.appendChild(crea("p", "vuoto", "La classifica arriverà con il prossimo giro automatico (si aggiorna una volta al giorno)."));
+    return;
+  }
+  const tenere = k.regole.find((r) => r.chiave === "tenere");
+  const prima = k.regole[0];
+  const meglio = k.regole.filter((r) => r.meglioDiTenere).length;
+  const altre = k.regole.length - 1;
+  $("frase-classifica").textContent =
+    `Dal ${dataBreve(k.dal)} al ${dataBreve(k.al)}: ${prima.chiave === "tenere" ? "nessuna regola ha battuto" : `la prima è "${prima.nome}" (${percUno(prima.rendimento, true)})`}` +
+    (tenere ? `; tenere Bitcoin ha fatto ${percUno(tenere.rendimento, true)}. ` : ". ") +
+    `${meglio === 0 ? "Nessuna" : meglio === altre ? "Tutte le" : meglio} ${meglio === 1 ? "regola su " + altre + " ha" : (meglio === altre ? altre + " regole hanno" : "regole su " + altre + " hanno")} fatto meglio che tenere.`;
+
+  const tabella = crea("table", "tabella tabella-classifica");
+  const corpo = intestaTabella(tabella, [["#", ""], ["Regola", ""], ["Risultato", "destra"], ["Calo massimo", "destra"], ["Operazioni", "destra"], ["Tempo dentro", "destra"]]);
+  k.regole.forEach((r, i) => {
+    const riga = corpo.insertRow();
+    if (r.chiave === "tenere") riga.className = "riga-riferimento";
+    const nome = crea("td", "nome-cella");
+    nome.append(crea("b", "", r.nome), crea("small", "tenue", r.spiegazione));
+    const risultato = crea("td", "numero destra " + classeColore(r.rendimento), percUno(r.rendimento, true));
+    if (r.chiave !== "tenere" && tenere) {
+      risultato.appendChild(crea("small", "", r.meglioDiTenere ? "▲ batte tenere" : "▼ sotto tenere"));
+    } else if (r.chiave === "tenere") risultato.appendChild(crea("small", "", "riferimento"));
+    riga.append(crea("td", "numero tenue", String(i + 1)), nome, risultato,
+                crea("td", "numero destra", percUno(r.caloMassimo)),
+                crea("td", "numero destra", String(r.operazioni)),
+                crea("td", "numero destra", Math.round(r.tempoDentro * 100) + "%"));
+  });
+  const scorri = crea("div", "scorri");
+  scorri.appendChild(tabella);
+  area.appendChild(scorri);
+  area.appendChild(crea("p", "suggerimento", "Risultato = quanto sarebbero cresciuti (o calati) i soldi in 2 anni, costi compresi. " +
+    "Calo massimo = la discesa peggiore dal punto più alto, cioè quanto avresti dovuto sopportare. " +
+    "Tempo dentro = quanti giorni i soldi erano in Bitcoin invece che fermi in liquidità. " +
+    `Ogni acquisto e ogni vendita costano lo ${numeroIt((k.costo || 0.0025) * 100, 2)}%.`));
+}

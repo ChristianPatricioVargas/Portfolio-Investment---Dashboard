@@ -351,3 +351,146 @@ def prova_sul_passato(liste, strategia, inizio):
     fine = max(lista[-1][0] + strategia["durata"] for lista in liste.values())
     return {"dal": datetime.fromtimestamp(inizio, timezone.utc).strftime("%Y-%m-%d"),
             "al": datetime.fromtimestamp(fine, timezone.utc).strftime("%Y-%m-%d"), **riepilogo(conto, ultimi)}
+
+
+# ---------- 5. La classifica dei backtest: regole semplici sugli ultimi 2 anni di Bitcoin ----------
+# Ogni regola parte con gli stessi soldi finti, nello stesso giorno di 2 anni fa, e guarda solo le chiusure
+# giornaliere fino a quel giorno (le chiusure di prima servono solo a calcolare medie e RSI: niente futuro).
+# Ogni acquisto e ogni vendita costano lo 0,25%. Si confronta tutto con "tenere Bitcoin" (comprare il primo
+# giorno e non vendere mai). Il passato non dice come andrà il futuro: una regola che ha vinto negli ultimi
+# 2 anni può perdere nei prossimi.
+
+ANNI_CLASSIFICA = 2
+RATE_SETTIMANALI = 104        # il piano a rate: 104 rate, una a settimana (circa 2 anni)
+
+REGOLE_CLASSIFICA = [
+    ("tenere", "Tenere Bitcoin", "compra il primo giorno e non vende mai: il metro di paragone"),
+    ("media50", "Sopra la media a 50 giorni", "dentro quando il prezzo chiude sopra la media degli ultimi 50 giorni, fuori quando chiude sotto"),
+    ("media200", "Sopra la media a 200 giorni", "come sopra, con la media lenta degli ultimi 200 giorni"),
+    ("incrocio", "Incrocio delle medie 20 e 50", "dentro quando la media a 20 giorni è sopra quella a 50 (il prezzo accelera), fuori quando scende sotto"),
+    ("rsi", "RSI: compra sotto 30, vende sopra 70", "compra quando l'RSI a 14 giorni scende sotto 30 (molto venduto) e rivende quando sale sopra 70 (molto comprato)"),
+    ("rottura", "Rottura dei 20 giorni", "le stesse regole della strategia automatica \"più giorni\": entra sul massimo dei 20 giorni sopra la media a 50, esce sotto il minimo dei 10 o a −10%"),
+    ("rate", "Acquisto a rate ogni settimana", f"divide i soldi in {RATE_SETTIMANALI} rate uguali e ne compra una ogni 7 giorni, senza mai vendere"),
+]
+
+
+def medie_mobili(valori, giorni):
+    """Per ogni giorno la media degli ultimi N valori (None finché non ci sono N giorni)."""
+    risultato, somma = [], 0.0
+    for i, v in enumerate(valori):
+        somma += v
+        if i >= giorni:
+            somma -= valori[i - giorni]
+        risultato.append(somma / giorni if i >= giorni - 1 else None)
+    return risultato
+
+
+def rsi_giorno_per_giorno(valori, giorni=14):
+    """L'RSI (metodo di Wilder) di ogni giorno, come quello dell'analista tecnico (None per i primi giorni)."""
+    risultato = [None] * len(valori)
+    if len(valori) <= giorni:
+        return risultato
+    variazioni = [b - a for a, b in zip(valori, valori[1:])]
+    rialzi = sum(max(v, 0) for v in variazioni[:giorni]) / giorni
+    ribassi = sum(max(-v, 0) for v in variazioni[:giorni]) / giorni
+    for i in range(giorni, len(valori)):
+        if i > giorni:
+            v = variazioni[i - 1]
+            rialzi = (rialzi * (giorni - 1) + max(v, 0)) / giorni
+            ribassi = (ribassi * (giorni - 1) + max(-v, 0)) / giorni
+        risultato[i] = 100.0 if ribassi == 0 else 100 - 100 / (1 + rialzi / ribassi)
+    return risultato
+
+
+def simula_regola(chiusure, inizio, voglio_stare_dentro):
+    """Tutto dentro o tutto fuori: alla chiusura di ogni giorno (da "inizio") la regola dice dove vuole stare
+    e, se serve, si compra o si vende a quel prezzo pagando COSTO. Restituisce valore finale (su 1 €),
+    calo massimo, numero di operazioni e quota di giorni passati dentro."""
+    cassa, quantita, dentro = 1.0, 0.0, False
+    picco, calo_massimo, operazioni, giorni_dentro = 1.0, 0.0, 0, 0
+    prezzo_ingresso = None
+    for i in range(inizio, len(chiusure)):
+        prezzo = chiusure[i]
+        vuole = voglio_stare_dentro(i, dentro, prezzo_ingresso)
+        if vuole and not dentro:
+            quantita, cassa, dentro, prezzo_ingresso = cassa * (1 - COSTO) / prezzo, 0.0, True, prezzo
+            operazioni += 1
+        elif not vuole and dentro:
+            cassa, quantita, dentro, prezzo_ingresso = quantita * prezzo * (1 - COSTO), 0.0, False, None
+            operazioni += 1
+        valore_oggi = cassa + quantita * prezzo
+        picco = max(picco, valore_oggi)
+        calo_massimo = min(calo_massimo, valore_oggi / picco - 1)
+        giorni_dentro += dentro
+    giorni = len(chiusure) - inizio
+    return {"finale": cassa + quantita * chiusure[-1], "caloMassimo": calo_massimo, "operazioni": operazioni,
+            "tempoDentro": giorni_dentro / giorni if giorni else 0.0}
+
+
+def simula_rate(chiusure, inizio, rate=RATE_SETTIMANALI):
+    """Il piano a rate: 1 € diviso in "rate" parti uguali, una comprata ogni 7 giorni. La parte non ancora
+    investita resta in cassa (conta nel valore). Nessuna vendita."""
+    cassa, quantita, operazioni, picco, calo_massimo, giorni_dentro = 1.0, 0.0, 0, 1.0, 0.0, 0
+    rata = 1.0 / rate
+    for passo, i in enumerate(range(inizio, len(chiusure))):
+        prezzo = chiusure[i]
+        if passo % 7 == 0 and operazioni < rate and cassa > 1e-12:
+            spesa = min(rata, cassa)
+            quantita += spesa * (1 - COSTO) / prezzo
+            cassa -= spesa
+            operazioni += 1
+        valore_oggi = cassa + quantita * prezzo
+        picco = max(picco, valore_oggi)
+        calo_massimo = min(calo_massimo, valore_oggi / picco - 1)
+        giorni_dentro += quantita > 0
+    giorni = len(chiusure) - inizio
+    return {"finale": cassa + quantita * chiusure[-1], "caloMassimo": calo_massimo, "operazioni": operazioni,
+            "tempoDentro": giorni_dentro / giorni if giorni else 0.0}
+
+
+def classifica_regole(lista, anni=ANNI_CLASSIFICA):
+    """La classifica delle regole sulle candele giornaliere di Bitcoin (lista di [inizio, apertura, massimo,
+    minimo, chiusura]). Si prova sugli ultimi "anni" anni; servono almeno 200 giorni prima, per le medie.
+    Restituisce None se la storia è troppo corta."""
+    chiusure = [c[4] for c in lista]
+    inizio = len(chiusure) - anni * 365
+    if inizio < 200:
+        return None
+    m20, m50, m200 = medie_mobili(chiusure, 20), medie_mobili(chiusure, 50), medie_mobili(chiusure, 200)
+    rsi = rsi_giorno_per_giorno(chiusure)
+
+    def con_rsi(i, dentro, _):
+        if rsi[i] is None:
+            return dentro
+        if not dentro:
+            return rsi[i] < 30
+        return rsi[i] <= 70
+
+    def con_rottura(i, dentro, prezzo_ingresso):
+        esito = regola_piu_giorni(lista, i, {"prezzo": prezzo_ingresso} if dentro else None)
+        if esito and esito[0] == "entra":
+            return True
+        if esito and esito[0] == "esci":
+            return False
+        return dentro
+
+    decisioni = {
+        "tenere": lambda i, dentro, _: True,
+        "media50": lambda i, dentro, _: chiusure[i] > m50[i],
+        "media200": lambda i, dentro, _: chiusure[i] > m200[i],
+        "incrocio": lambda i, dentro, _: m20[i] > m50[i],
+        "rsi": con_rsi,
+        "rottura": con_rottura,
+    }
+    risultati = []
+    for chiave, nome, spiegazione in REGOLE_CLASSIFICA:
+        r = simula_rate(chiusure, inizio) if chiave == "rate" else simula_regola(chiusure, inizio, decisioni[chiave])
+        risultati.append({"chiave": chiave, "nome": nome, "spiegazione": spiegazione,
+                          "rendimento": round(r["finale"] - 1, 5), "caloMassimo": round(r["caloMassimo"], 5),
+                          "operazioni": r["operazioni"], "tempoDentro": round(r["tempoDentro"], 4)})
+    tenere = next(r for r in risultati if r["chiave"] == "tenere")["rendimento"]
+    for r in risultati:
+        r["meglioDiTenere"] = r["chiave"] != "tenere" and r["rendimento"] > tenere
+    risultati.sort(key=lambda r: r["rendimento"], reverse=True)
+    giorno = lambda c: datetime.fromtimestamp(c[0], timezone.utc).strftime("%Y-%m-%d")
+    return {"dal": giorno(lista[inizio]), "al": giorno(lista[-1]), "costo": COSTO, "regole": risultati}

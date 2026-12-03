@@ -1263,6 +1263,39 @@ def prova_correlazione():
     assert cripto.correlazione(a, {g: 5.0 for g in giorni}) is None
 
 
+def prova_classifica_regole():
+    c = cripto.COSTO
+    # Tenere: compra il primo giorno (paga il costo una volta) e non vende mai; il calo massimo si vede
+    r = cripto.simula_regola([100.0, 200.0, 100.0, 150.0], 0, lambda i, dentro, _: True)
+    assert uguale(r["finale"], 1.5 * (1 - c)) and uguale(r["caloMassimo"], -0.5) and r["operazioni"] == 1 and r["tempoDentro"] == 1
+    # Dentro e fuori: due operazioni, ognuna paga il costo; fuori dal mercato il valore non si muove
+    r = cripto.simula_regola([100.0, 110.0, 50.0], 0, lambda i, dentro, _: i == 0)
+    assert uguale(r["finale"], 1.1 * (1 - c) ** 2) and r["operazioni"] == 2 and uguale(r["tempoDentro"], 1 / 3)
+    # Le rate a prezzo fermo: si perde solo il costo; 3 rate su 21 giorni (giorni 0, 7, 14)
+    r = cripto.simula_rate([100.0] * 21, 0, rate=3)
+    assert uguale(r["finale"], 1 - c) and r["operazioni"] == 3
+    # L'RSI giorno per giorno, all'ultimo giorno, è lo stesso dell'analista tecnico
+    prezzi = [100 + (i % 7) * 3 - (i % 5) * 2 + i * 0.2 for i in range(80)]
+    assert uguale(cripto.rsi_giorno_per_giorno(prezzi)[-1], tecnico.rsi(prezzi), 1e-6)
+    assert cripto.medie_mobili([1, 2, 3, 4], 2) == [None, 1.5, 2.5, 3.5]
+
+    # La classifica intera su una storia finta: 3 anni che salgono piano, poi un crollo
+    giorno = 86400
+    chiusure = [100 * 1.002 ** i for i in range(950)] + [100 * 1.002 ** 949 * 0.99 ** k for k in range(1, 151)]
+    lista = [[1600000000 + i * giorno, p, p, p, p] for i, p in enumerate(chiusure)]
+    k = cripto.classifica_regole(lista)
+    regole = {r["chiave"]: r for r in k["regole"]}
+    assert set(regole) == {v[0] for v in cripto.REGOLE_CLASSIFICA}
+    inizio = len(chiusure) - 2 * 365
+    assert uguale(regole["tenere"]["rendimento"], round(chiusure[-1] / chiusure[inizio] * (1 - c) - 1, 5))
+    assert [r["rendimento"] for r in k["regole"]] == sorted((r["rendimento"] for r in k["regole"]), reverse=True)
+    # Nel crollo la media a 50 giorni fa uscire: perde meno di chi tiene
+    assert regole["media50"]["rendimento"] > regole["tenere"]["rendimento"] and regole["media50"]["meglioDiTenere"]
+    assert not regole["tenere"]["meglioDiTenere"] and regole["rate"]["operazioni"] == cripto.RATE_SETTIMANALI
+    # Storia troppo corta (meno di 2 anni + 200 giorni per le medie): niente classifica
+    assert cripto.classifica_regole(lista[:800]) is None
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1274,7 +1307,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
          prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni,
-         prova_dominanza, prova_correlazione]
+         prova_dominanza, prova_correlazione, prova_classifica_regole]
 
 
 # ---------- Prova dal vivo (con internet) ----------
