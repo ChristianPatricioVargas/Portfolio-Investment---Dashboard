@@ -86,6 +86,8 @@
   <div class="striscia" id="striscia" aria-label="Prezzi di oggi"></div>
 
   <main>
+    <!-- La scritta della Demo: compare (con la cornice rossa) nella pagina Demo e nella pagina demo di un titolo -->
+    <div class="etichetta-demo" id="etichetta-demo" hidden>DEMO · soldi finti</div>
 
     <!-- ===== VISTA "Oggi": il riepilogo di tutti gli agenti (la riempie agenti/oggi.js) ===== -->
     <div id="vista-oggi" hidden>
@@ -821,15 +823,43 @@
         </section>
 
         <div id="demo-aperto" hidden>
-          <section class="riquadro">
-            <div class="intestazione-riquadro">
-              <h2>Il mio conto demo</h2>
-              <button type="button" class="link" id="demo-ricomincia">Ricomincia</button>
-            </div>
-            <div class="numeri-ipotesi numeri-demo" id="demo-numeri"></div>
+          <!-- In alto il valore del conto, come nella pagina Portafoglio -->
+          <header class="testata testata-demo">
+            <div class="etichetta-alta">Valore del conto demo
+              <button type="button" class="link" id="demo-ricomincia">Ricomincia</button></div>
+            <div class="totale" id="demo-valore">–</div>
+            <span class="chip" id="demo-risultato"></span>
+            <div class="sotto" id="demo-sotto"></div>
             <p class="nota-barra" id="demo-nota-prezzi"></p>
-            <div id="demo-posizioni"></div>
+          </header>
+
+          <!-- Il grafico del conto demo: lo stesso disegno di quello del Portafoglio (agenti/demo.js) -->
+          <section class="grafico" id="sezione-grafico-demo" aria-label="Andamento del conto demo">
+            <div class="intestazione-grafico">
+              <h2 id="titolo-grafico-demo">Rendimento del conto demo</h2>
+              <div class="selettore" role="group" aria-label="Unità del grafico">
+                <button type="button" id="demo-perc" class="attivo">%</button>
+                <button type="button" id="demo-euro">€</button>
+              </div>
+            </div>
+            <!-- I periodi (1S, 1M, Anno, Tutto): li crea agenti/demo.js -->
+            <div class="periodi" id="periodi-demo" role="group" aria-label="Periodo del grafico"></div>
+            <p class="riepilogo-periodo" id="riepilogo-demo"></p>
+            <div class="legenda" id="legenda-demo"></div>
+            <div class="area-grafico" id="area-grafico-demo">
+              <svg id="grafico-demo" role="img"></svg>
+              <div class="fumetto" hidden></div>
+            </div>
+            <p class="nota-grafico" id="nota-grafico-demo" hidden></p>
           </section>
+
+          <!-- Le schede delle posizioni finte, uguali a "I miei titoli" -->
+          <div class="intestazione-sezione">
+            <h2>Le mie posizioni demo</h2>
+            <button class="pulsante" id="demo-vai-ordine" type="button">+ Compra</button>
+          </div>
+          <div id="demo-schede"></div>
+          <p class="vuoto" id="demo-vuoto" hidden>Nessuna posizione: il conto è tutto in liquidità. Tocca <strong>+ Compra</strong> per la prima.</p>
 
           <div class="griglia-oggi">
             <div class="colonna-oggi">
@@ -855,15 +885,11 @@
                 </form>
               </section>
               <section class="riquadro">
-                <h2>Il valore nel tempo</h2>
-                <div id="demo-grafico" class="area-grafico-strumento"></div>
+                <h2>E se avessi comprato VWCE?</h2>
+                <div id="demo-confronto"></div>
               </section>
             </div>
             <div class="colonna-oggi">
-              <section class="riquadro">
-                <h2>Confronto con la realtà</h2>
-                <div id="demo-confronto"></div>
-              </section>
               <section class="riquadro">
                 <h2>Operazioni finte</h2>
                 <div id="demo-operazioni"></div>
@@ -959,6 +985,17 @@
 
           <!-- Una griglia di numeri: quote, prezzo medio, ecc. (la riempie app.js) -->
           <dl class="numeri-titolo" id="numeri-titolo"></dl>
+
+          <!-- Solo nella versione DEMO della pagina: la posizione del conto demo (la riempie agenti/demo.js) -->
+          <section class="riquadro riquadro-demo" id="sezione-demo-titolo" hidden>
+            <h2>La mia posizione demo</h2>
+            <dl class="numeri-agente" id="numeri-demo-titolo"></dl>
+            <p class="suggerimento" id="nota-demo-titolo"></p>
+            <div class="pulsanti-demo-titolo">
+              <button type="button" class="pulsante" id="demo-titolo-compra">Compra ancora</button>
+              <button type="button" class="pulsante secondario" id="demo-titolo-vendi">Vendi</button>
+            </div>
+          </section>
 
           <!-- Un'azienda della mappa del mercato che gli agenti non seguono (la riempie agenti/mercato.js) -->
           <section class="riquadro" id="sezione-dalla-mappa" hidden>

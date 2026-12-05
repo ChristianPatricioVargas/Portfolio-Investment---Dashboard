@@ -92,7 +92,8 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
 - **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
   (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
 - **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
-  per provare un'operazione prima di farla davvero (dettagli più sotto, in "La pagina Demo"). È una simulazione.
+  per provare un'operazione prima di farla davvero, con la cornice rossa "DEMO" (dettagli più sotto, in "La pagina Demo").
+  È una simulazione.
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -535,7 +536,11 @@ un'operazione prima di usare soldi veri, e vedo nel tempo come sarebbe andata. I
 giallo: **è una simulazione, non consulenza finanziaria**. Il codice è in `agenti/demo.js`.
 
 Il conto demo è **separato dai dati veri** (non tocca acquisti, tesi, disciplina, totale del portafoglio) e resta nel
-browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7.
+browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7. **Non si confronta con il portafoglio
+vero**: nel demo si fanno prove che con il portafoglio vero non c'entrano.
+
+Per non confondersi mai, quando sono nella Demo c'è una **cornice rossa** intorno alla pagina e in alto la scritta
+**"DEMO · soldi finti"** (classe `in-demo` su `<body>`, messa da `app.js`).
 
 **Le regole del conto**, uguali per tutto:
 
@@ -548,20 +553,33 @@ browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7.
   cambio, lo strumento non si può comprare;
 - le **vendite** usano il costo medio, come nel portafoglio vero; non ci sono tasse né spread (scritto nella pagina).
 
-**Cosa mostra:** valore del conto, risultato e liquidità; le posizioni con il risultato (e, se ho lo stesso titolo
-anche nel portafoglio vero, il suo risultato vero accanto); il modulo **Compra / Vendi** con l'anteprima ("compreresti
-2,6 quote a 188,22 €…") e un campo facoltativo "Perché lo fai?"; il **valore nel tempo** (un punto per ogni giorno in
-cui apro la pagina); il diario delle **operazioni finte**; i **conti passati** ("Ricomincia" chiude il conto e ne
-tiene il risultato).
+**Cosa mostra**, con la stessa forma della pagina Portafoglio (stesse schede e stesso disegno del grafico, riusati da
+`app.js`): in alto il **valore del conto** con il risultato (▲/▼ € e %), il capitale di partenza e la liquidità; il
+**grafico del rendimento** (% oppure €, periodi 1S, 1M, Anno, Tutto: niente "1G", perché watchlist e cripto non hanno
+i prezzi ogni 5 minuti). I punti sono quelli annotati un giorno alla volta, nei giorni in cui apro la pagina;
+rendimento del periodo = valore di oggi ÷ valore all'inizio del periodo − 1 (con "Tutto", il capitale di partenza).
+Poi le **schede delle posizioni demo**, il modulo **Compra / Vendi** con l'anteprima ("compreresti 2,6 quote a
+188,22 €…") e un campo facoltativo "Perché lo fai?", il diario delle **operazioni finte** e i **conti passati**
+("Ricomincia" chiude il conto e ne tiene il risultato).
 
-**Confronto con la realtà**, sullo stesso periodo (dal giorno in cui ho aperto il conto demo a oggi):
+**La pagina del titolo in versione demo** (`#demo-titolo=SAP.DE`): toccando la scheda di un titolo del conto demo si
+apre la sua pagina, con tutte le analisi degli agenti (grafico, tecnica, conti, concorrenti, notizie), ma **senza
+niente di vero**: mentre la pagina si disegna, tutte le parti vedono un portafoglio vero vuoto e nessuna tesi, quindi
+spariscono acquisti, rendimento, tesi, "Se vendo" e dividendi incassati. Al loro posto c'è **"La mia posizione demo"**
+(quote, prezzo medio, valore, risultato) con **Compra ancora** e **Vendi**, che riportano al modulo della Demo già
+compilato. Sul grafico ci sono **solo i pallini delle operazioni demo** (blu acquisti, rossi vendite) e le linee
+disegnate lì sono **separate** da quelle della pagina vera (stanno in `demo.disegni`, quindi nel backup del conto
+demo). Nella pagina vera del titolo, viceversa, non compare mai niente del demo. Le criptovalute avranno la loro
+pagina con le cripto nella pagina Mercato.
 
-| Riga | Come si calcola |
-|---|---|
-| Conto demo | valore di oggi ÷ capitale di partenza − 1 |
-| Il mio portafoglio vero | come il grafico del Portafoglio: guadagno nel periodo ÷ (valore all'inizio + soldi aggiunti dopo) |
-| FTSE All-World | prezzo di VWCE oggi ÷ chiusura del giorno d'inizio − 1 |
-| Bitcoin | prezzo di oggi ÷ chiusura del giorno d'inizio − 1 (dalla sezione cripto) |
+**E se avessi comprato VWCE?** L'unico metro di paragone: gli stessi soldi, negli stessi giorni, nell'indice mondiale.
+Ogni operazione demo ha un **gemello** in VWCE: a ogni acquisto il gemello compra la stessa cifra di VWCE lo stesso
+giorno (con la stessa commissione di 1 €); quando vendo una parte di una posizione (es. il 40% di SAP), il gemello vende
+**la stessa parte** del VWCE comprato al posto di quella posizione. Così l'unica differenza è *cosa* ho scelto, non
+*quando* ero investito. Il prezzo di VWCE è la chiusura del giorno dell'operazione (`data/storico.json`; a Borsa chiusa
+quella del giorno prima), per oggi il prezzo di adesso. La pagina scrive di quanti punti le mie scelte hanno fatto
+meglio o peggio. Se le operazioni sono più di 500 le più vecchie si dimenticano e il confronto non si può più rifare
+(la pagina lo dice).
 
 ### Cripto
 

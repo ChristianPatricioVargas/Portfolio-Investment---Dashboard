@@ -327,14 +327,14 @@ i.linea-valore { border-top: 2px solid var(--linea-valore); }
 i.linea-investito { border-top: 2px dashed var(--linea-investito); }
 
 .area-grafico { position: relative; touch-action: pan-y; }
-#grafico { display: block; width: 100%; overflow: visible; }
+#grafico, #grafico-demo { display: block; width: 100%; overflow: visible; }
 
-#grafico path.linea-valore { fill: none; stroke: var(--linea-valore); stroke-width: 2; stroke-linejoin: round; }
-#grafico path.linea-investito { fill: none; stroke: var(--linea-investito); stroke-width: 1.5; stroke-dasharray: 5 4; }
-#grafico .griglia { stroke: var(--carta-2); stroke-width: 1; }
-#grafico .asse { fill: var(--testo-tenue); font-size: 11px; font-variant-numeric: tabular-nums; }
-#grafico .mirino { stroke: var(--testo-tenue); stroke-width: 1; }
-#grafico .punto { fill: var(--linea-valore); stroke: var(--carta); stroke-width: 2; }
+#grafico path.linea-valore, #grafico-demo path.linea-valore { fill: none; stroke: var(--linea-valore); stroke-width: 2; stroke-linejoin: round; }
+#grafico path.linea-investito, #grafico-demo path.linea-investito { fill: none; stroke: var(--linea-investito); stroke-width: 1.5; stroke-dasharray: 5 4; }
+#grafico .griglia, #grafico-demo .griglia { stroke: var(--carta-2); stroke-width: 1; }
+#grafico .asse, #grafico-demo .asse { fill: var(--testo-tenue); font-size: 11px; font-variant-numeric: tabular-nums; }
+#grafico .mirino, #grafico-demo .mirino { stroke: var(--testo-tenue); stroke-width: 1; }
+#grafico .punto, #grafico-demo .punto { fill: var(--linea-valore); stroke: var(--carta); stroke-width: 2; }
 
 .fumetto {
   position: absolute;
@@ -355,7 +355,7 @@ i.linea-investito { border-top: 2px dashed var(--linea-investito); }
 .nota-grafico { color: var(--testo-tenue); font-size: 0.9rem; margin: 4px 0 8px; }
 
 /* La riga dello zero nei grafici in %: sopra = guadagno, sotto = perdita */
-#grafico .zero, #grafico-titolo .zero { stroke: var(--testo-tenue); stroke-width: 1; stroke-dasharray: 2 3; }
+#grafico .zero, #grafico-titolo .zero, #grafico-demo .zero { stroke: var(--testo-tenue); stroke-width: 1; stroke-dasharray: 2 3; }
 #grafico-titolo path.linea-valore { fill: none; stroke: var(--linea-valore); stroke-width: 2; stroke-linejoin: round; }
 #grafico-titolo path.linea-investito { fill: none; stroke: var(--linea-investito); stroke-width: 1.5; stroke-dasharray: 5 4; }
 #grafico-titolo .griglia { stroke: var(--carta-2); stroke-width: 1; }
@@ -1838,3 +1838,31 @@ button.evento-calendario:hover { background: var(--carta-2); }
 .tabella .riga-riferimento td { background: var(--carta-2); }
 @media (max-width: 560px) { .tabella-classifica .nome-cella { min-width: 9.5rem; } }
 .tabella-classifica td.destra small { color: var(--testo-tenue); }
+
+/* ---------- La DEMO: cornice rossa e scritta, così non si confonde mai con il portafoglio vero ----------
+   Valgono nella pagina Demo e nella pagina demo di un titolo (app.js mette "in-demo" su <body>). */
+body.in-demo main {
+  box-shadow: inset 0 0 0 3px var(--rosso);
+  border-radius: 14px;
+  min-height: calc(100vh - var(--sotto-striscia) - 72px);
+}
+.etichetta-demo {
+  position: sticky;
+  top: calc(var(--sotto-striscia) + 6px);
+  z-index: 15;
+  width: fit-content;
+  margin: 0 auto 10px;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: var(--rosso);
+  color: #fff;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+}
+.testata-demo .etichetta-alta { display: flex; align-items: center; gap: 12px; }
+.testata-demo .etichetta-alta .link { text-transform: none; letter-spacing: 0; font-size: 13px; }
+.riquadro-demo { border-color: var(--rosso); }
+.pulsanti-demo-titolo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.confronto-demo { display: grid; gap: 6px; margin: 8px 0; }
+.confronto-demo > div { display: flex; justify-content: space-between; gap: 12px; }

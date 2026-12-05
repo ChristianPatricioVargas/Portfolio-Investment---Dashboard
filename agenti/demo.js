@@ -3,7 +3,11 @@
 // prima di farla con soldi veri, e vedere nel tempo come sarebbe andata.
 //
 // È una SIMULAZIONE: nessun ordine parte davvero, e non è consulenza finanziaria.
-// Il conto demo è SEPARATO dai tuoi dati veri: non tocca acquisti, tesi, disciplina né il totale del portafoglio.
+// Il conto demo è SEPARATO dai tuoi dati veri: non tocca acquisti, tesi, disciplina né il totale del portafoglio,
+// e non si confronta con il portafoglio vero (sono prove, non c'entrano). L'unico metro di paragone è VWCE:
+// "e se gli stessi soldi, negli stessi giorni, li avessi messi nell'indice mondiale?".
+// La pagina ha la stessa forma della pagina Portafoglio (valore in alto, grafico, schede) e la cornice rossa "DEMO".
+// Toccando una posizione si apre la pagina del titolo in versione demo (#demo-titolo=...), con i soli pallini demo.
 // Resta solo nel browser di questo dispositivo (chiave "demo-v1") ed è incluso nel backup.
 //
 // Le regole del conto, semplici e uguali per tutto:
@@ -27,8 +31,11 @@ const MAX_OPERAZIONI_DEMO = 500;   // oltre, le operazioni più vecchie si dimen
 //     storia: [["2026-12-03", 10000], ...]    il valore del conto, un punto per ogni giorno in cui apri la pagina
 //   },
 //   passati: [{ dal, al, capitale, finale }]  i conti demo che hai chiuso con "Ricomincia"
+//   disegni: { "SAP.DE": [...] }              le linee disegnate sui grafici della pagina DEMO dei titoli
+//                                             (separate da quelle della pagina vera: vedi agenti/grafico.js)
 // }
-let demo = { scelto: "conto", conto: null, passati: [] };
+// conto.tagliate = true se le operazioni più vecchie sono state dimenticate (oltre MAX_OPERAZIONI_DEMO)
+let demo = { scelto: "conto", conto: null, passati: [], disegni: {} };
 
 const numeroDemo = (n) => (typeof n === "number" && Number.isFinite(n) ? n : 0);
 const giornoDemoValido = (g) => typeof g === "string" && /^\d{4}-\d{2}-\d{2}$/.test(g);
@@ -36,7 +43,8 @@ const giornoDemoValido = (g) => typeof g === "string" && /^\d{4}-\d{2}-\d{2}$/.t
 // Controlla i dati (letti dal browser o da un backup): tiene solo quelli sensati
 function pulisciDemo(dati) {
   const d = dati && typeof dati === "object" ? dati : {};
-  const pulito = { scelto: typeof d.scelto === "string" ? d.scelto : "conto", conto: null, passati: [] };
+  const pulito = { scelto: typeof d.scelto === "string" ? d.scelto : "conto", conto: null, passati: [],
+                   disegni: pulisciDisegni(d.disegni) };
   pulito.passati = (Array.isArray(d.passati) ? d.passati : [])
     .filter((p) => p && giornoDemoValido(p.dal) && giornoDemoValido(p.al))
     .slice(-50)
@@ -61,7 +69,8 @@ function pulisciDemo(dati) {
     const storia = (Array.isArray(c.storia) ? c.storia : [])
       .filter((p) => Array.isArray(p) && giornoDemoValido(p[0]) && Number.isFinite(p[1]))
       .slice(-2000);
-    pulito.conto = { inizio: c.inizio, capitale: c.capitale, cassa: numeroDemo(c.cassa), posizioni, operazioni, storia };
+    pulito.conto = { inizio: c.inizio, capitale: c.capitale, cassa: numeroDemo(c.cassa), posizioni, operazioni, storia,
+                     tagliate: c.tagliate === true || (Array.isArray(c.operazioni) && c.operazioni.length > MAX_OPERAZIONI_DEMO) };
   }
   return pulito;
 }
@@ -198,7 +207,10 @@ function registraOperazioneDemo(strumento, verso, quantita, motivo, risultato) {
     tipo: strumento.tipo, verso, quantita, prezzo: strumento.prezzo, commissione: COMMISSIONE_DEMO,
     motivo: (motivo || "").trim().slice(0, 200), risultato,
   });
-  if (conto.operazioni.length > MAX_OPERAZIONI_DEMO) conto.operazioni.splice(0, conto.operazioni.length - MAX_OPERAZIONI_DEMO);
+  if (conto.operazioni.length > MAX_OPERAZIONI_DEMO) {
+    conto.operazioni.splice(0, conto.operazioni.length - MAX_OPERAZIONI_DEMO);
+    conto.tagliate = true;     // il confronto con VWCE non si può più rifare: lo diciamo nella pagina
+  }
   annotaValoreDemo(valutaContoDemo().valore);
 }
 
@@ -242,64 +254,58 @@ function disegnaContoDemo() {
   const v = valutaContoDemo();
   if (!v.senzaPrezzo) annotaValoreDemo(v.valore);    // un punto al giorno nella storia (solo con tutti i prezzi)
 
-  // I numeri in cima
-  const numeri = $("demo-numeri");
-  numeri.innerHTML = "";
-  const numero = (etichetta, testo, classe, sotto) => {
-    const box = crea("div", "numero-ipotesi");
-    box.append(crea("span", "etichetta", etichetta), crea("b", classe || "", testo));
-    if (sotto) box.appendChild(crea("small", "tenue", sotto));
-    numeri.appendChild(box);
-  };
-  numero("Valore del conto", euro(v.valore), "", `partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)}`);
-  numero("Risultato", euro(v.risultato, true), classeColore(v.risultato), percUno(v.rendimento, true));
-  numero("Liquidità", euro(conto.cassa), "", `${percUno(conto.cassa / v.valore)} del conto`);
+  // In alto, come nella pagina Portafoglio: valore, risultato, da quanto e con quanto sei partito
+  $("demo-valore").textContent = euro(v.valore);
+  const chip = $("demo-risultato");
+  chip.textContent = (v.risultato >= 0 ? "▲ " : "▼ ") + euro(v.risultato, true) + " · " + percentuale(v.rendimento);
+  chip.className = "chip " + classeColore(v.risultato);
+  $("demo-sotto").textContent = `Partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)} · liquidità ${euro(conto.cassa)}`;
   $("demo-nota-prezzi").textContent = v.senzaPrezzo
     ? `Per ${v.senzaPrezzo === 1 ? "un titolo" : v.senzaPrezzo + " titoli"} oggi manca il prezzo: vale quanto è costato.` : "";
 
-  disegnaPosizioniDemo(v);
-  disegnaOrdineDemo();
-  disegnaGraficoDemo();
+  disegnaSchedeDemo(v);
+  disegnaRendimentoDemo();
   disegnaConfrontoDemo(v);
   disegnaOperazioniDemo();
+  // Se sei arrivato dalla pagina demo di un titolo ("Compra ancora" o "Vendi"), il modulo è già pronto
+  if (ordineInSospesoDemo) {
+    const chiave = ordineInSospesoDemo;
+    ordineInSospesoDemo = null;
+    disegnaOrdineDemo(chiave);
+    $("demo-ordine").scrollIntoView({ behavior: "smooth", block: "start" });
+    $("demo-quanto").focus({ preventScroll: true });
+  } else disegnaOrdineDemo();
 }
 
-function disegnaPosizioniDemo(v) {
-  const area = $("demo-posizioni");
+// Le schede delle posizioni finte: le stesse della pagina Portafoglio (creaScheda, in app.js)
+function disegnaSchedeDemo(v) {
+  const area = $("demo-schede");
   area.innerHTML = "";
-  if (!v.righe.length) {
-    area.appendChild(crea("p", "vuoto", "Nessuna posizione: il conto è tutto in liquidità. Prova un acquisto qui sotto."));
-    return;
-  }
-  const tabella = crea("table", "tabella");
-  const corpo = intestaTabella(tabella, [["Strumento", ""], ["Valore", "destra"], ["Risultato", "destra"], ["", "destra"]]);
+  $("demo-vuoto").hidden = v.righe.length > 0;
   for (const r of v.righe) {
-    const riga = corpo.insertRow();
-    const nome = crea("td", "nome-cella");
-    nome.append(crea("b", "", r.nome), crea("small", "tenue",
-      `${r.tipo} · ${quantitaDemo(r.quantita)} ${r.tipo === "Cripto" ? "" : "quote "}a ${r.prezzo ? euro(r.prezzo) : "–"}`));
-    // Se hai lo stesso titolo anche nel portafoglio vero, mettiamo i due risultati vicini
     const ticker = r.chiave.startsWith("titolo:") ? r.chiave.slice(7) : null;
-    const vera = ticker ? posizioni.find((p) => p.ticker === ticker) : null;
-    const c = vera ? calcola(vera) : null;
-    if (c) nome.appendChild(crea("small", "tenue", `nel portafoglio vero: ${percUno(c.gpPerc, true)}`));
-    const valore = crea("td", "numero destra", euro(r.valore));
-    const risultato = crea("td", "numero destra " + classeColore(r.risultato), euro(r.risultato, true));
-    risultato.appendChild(crea("small", "", r.costo > 0 ? percUno(r.risultato / r.costo, true) : ""));
-    const azioni = crea("td", "destra");
-    const vendi = crea("button", "pulsante secondario piccolo", "Vendi");
-    vendi.type = "button";
-    vendi.onclick = () => {
-      versoOrdineDemo = "vendi";
-      disegnaOrdineDemo(r.chiave);
-      $("demo-ordine").scrollIntoView({ behavior: "smooth", block: "start" });
-    };
-    azioni.appendChild(vendi);
-    riga.append(nome, valore, risultato, azioni);
+    let sigla, colori;
+    if (ticker) {
+      const info = infoTitolo(ticker);
+      sigla = ticker.split(".")[0].slice(0, 6);
+      colori = info.colori;
+    } else {
+      // Una criptovaluta: "Bitcoin (BTC)" → "BTC"
+      const trovata = r.nome.match(/\(([^)]+)\)$/);
+      sigla = (trovata ? trovata[1] : r.nome).slice(0, 6);
+      colori = COLORI_SIGLA[[...sigla].reduce((somma, c) => somma + c.charCodeAt(0), 0) % COLORI_SIGLA.length];
+    }
+    let riga2 = r.tipo + (r.prezzo ? " · ora " + euro(r.prezzo) : " · prezzo di oggi mancante");
+    if (!ticker) riga2 += " · la sua pagina arriverà con le cripto in Mercato";
+    area.appendChild(creaScheda({
+      sigla, colori, nome: r.nome.replace(/ \([^)]+\)$/, ""), tipo: r.tipo,
+      riga1: `${quantitaDemo(r.quantita)} ${r.tipo === "Cripto" ? "" : "quote "}· prezzo medio ${euro(r.costo / r.quantita)}`,
+      riga2, valore: euro(r.valore), chip: r.costo > 0 ? percentuale(r.risultato / r.costo) : "",
+      classeChip: classeColore(r.risultato),
+      // Un titolo apre la sua pagina in versione demo; le cripto per ora non hanno una pagina
+      tocco: ticker ? () => { arrivatoDaDentro = true; location.hash = "demo-titolo=" + encodeURIComponent(ticker); } : null,
+    }));
   }
-  const scorri = crea("div", "scorri");
-  scorri.appendChild(tabella);
-  area.appendChild(scorri);
 }
 
 // 0.001234 → "0,001234"; 12.5 → "12,5": quante quote, senza zeri inutili
@@ -419,85 +425,170 @@ function confermaOrdineDemo(evento) {
   esito.hidden = false;
 }
 
-// ---------- Il grafico del valore nel tempo ----------
+// ---------- Il grafico del rendimento (lo stesso disegno della pagina Portafoglio) ----------
+// I punti sono quelli che la pagina annota, uno al giorno, nei giorni in cui la apri (conto.storia).
+// Niente "1G": il conto demo non ha i prezzi ogni 5 minuti di watchlist e cripto.
+// Rendimento del periodo = valore di oggi ÷ valore all'inizio del periodo − 1
+// (con "Tutto" l'inizio è il capitale di partenza). Nel conto demo non si aggiungono soldi dopo, quindi basta così.
 
-function disegnaGraficoDemo() {
+const PERIODI_DEMO = [
+  ["1s", "1S", "Ultima settimana"],
+  ["1m", "1M", "Ultimo mese"],
+  ["anno", "Anno", "Da inizio anno"],
+  ["tutto", "Tutto", "Da quando hai aperto il conto"],
+];
+let periodoDemo = "tutto";
+let unitaDemo = "perc";            // "perc" = rendimento %, "euro" = valore in €
+
+function inizioPeriodoDemo() {
+  const d = new Date();
+  if (periodoDemo === "1s") d.setDate(d.getDate() - 7);
+  else if (periodoDemo === "1m") d.setMonth(d.getMonth() - 1);
+  else if (periodoDemo === "anno") return `${d.getFullYear()}-01-01`;
+  else return null;
+  return d.toISOString().slice(0, 10);
+}
+
+function disegnaRendimentoDemo() {
   const conto = demo.conto;
-  const area = $("demo-grafico");
-  const tempo = (g) => new Date(g + "T12:00:00Z").getTime();
-  if (conto.storia.length < 2) {
-    area.innerHTML = "";
-    area.appendChild(crea("p", "suggerimento", "Il grafico comparirà da domani: la pagina annota il valore del conto ogni giorno in cui la apri."));
+  const svg = $("grafico-demo");
+  if (!conto || vistaAperta !== "demo") return;
+  nascondiFumetto(svg);
+  document.querySelectorAll("#periodi-demo button").forEach((b) => b.classList.toggle("attivo", b.dataset.periodo === periodoDemo));
+  $("demo-perc").classList.toggle("attivo", unitaDemo === "perc");
+  $("demo-euro").classList.toggle("attivo", unitaDemo === "euro");
+
+  let punti = conto.storia.map(([giorno, valore]) => ({ giorno, valore, investito: conto.capitale }));
+  let base = { valore: conto.capitale };
+  const inizio = inizioPeriodoDemo();
+  if (inizio) {
+    const prima = punti.filter((p) => p.giorno < inizio);
+    if (prima.length) {
+      base = prima[prima.length - 1];                         // l'ultimo punto prima del periodo
+      punti = [base, ...punti.filter((p) => p.giorno >= inizio)];
+    }
+  }
+  punti = punti.map((p) => ({ ...p, gpP: p.valore - base.valore, rendP: p.valore / base.valore - 1 }));
+
+  const nome = PERIODI_DEMO.find(([chiave]) => chiave === periodoDemo)[2];
+  const riepilogo = $("riepilogo-demo");
+  const area = $("area-grafico-demo");
+  const nota = $("nota-grafico-demo");
+  if (punti.length < 2) {
+    riepilogo.textContent = nome;
+    riepilogo.className = "riepilogo-periodo";
+    area.hidden = true;
+    nota.hidden = false;
+    nota.textContent = "Il grafico comparirà da domani: la pagina annota il valore del conto ogni giorno in cui la apri.";
+    $("legenda-demo").innerHTML = "";
     return;
   }
-  graficoStrumento(area, [
-    { nome: "Valore del conto demo", classe: "medio", punti: conto.storia.map(([g, v]) => [tempo(g), v]) },
-    { nome: "Capitale di partenza", classe: "versato", tratteggiata: true,
-      punti: [[tempo(conto.storia[0][0]), conto.capitale], [tempo(conto.storia[conto.storia.length - 1][0]), conto.capitale]] },
-  ], { zero: false, testoY: euroCompatto, descrizione: "Il valore del conto demo nel tempo",
-       testoX: (x) => new Date(x).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) });
-}
-
-// ---------- Il confronto con la realtà ----------
-// Stesso periodo (dal giorno in cui hai aperto il conto demo a oggi):
-//   - il conto demo;
-//   - il tuo portafoglio vero, con lo stesso metodo del grafico del Portafoglio
-//     (i soldi aggiunti dopo non contano come guadagno: aumentano solo la base);
-//   - il FTSE All-World (VWCE), "e se avessi tenuto solo l'indice mondiale?";
-//   - il Bitcoin (dal punto 2, se ci sono i suoi prezzi).
-
-function rendimentoVeroDal(inizio) {
-  const { punti } = calcolaSerie(lotti(), storico);
-  if (!punti.length) return null;
-  const prima = punti.filter((p) => p.giorno <= inizio);
-  const b = prima.length ? prima[prima.length - 1] : { valore: 0, investito: 0 };
   const ultimo = punti[punti.length - 1];
-  const guadagno = ultimo.valore - ultimo.investito - (b.valore - b.investito);
-  const base = b.valore + (ultimo.investito - b.investito);
-  return base > 0 ? guadagno / base : null;
+  riepilogo.textContent = `${nome}: ${euro(ultimo.gpP, true)} · ${percentuale(ultimo.rendP)}`;
+  riepilogo.className = "riepilogo-periodo " + classeColore(ultimo.gpP);
+  area.hidden = false;
+  nota.hidden = false;
+  nota.textContent = "Un punto per ogni giorno in cui hai aperto la pagina: nei giorni in cui non l'hai aperta la linea va dritta.";
+  const linee = unitaDemo === "perc"
+    ? [{ campo: "rendP", classe: "linea-valore", nome: "Rendimento" }]
+    : [{ campo: "valore", classe: "linea-valore", nome: "Valore" },
+       { campo: "investito", classe: "linea-investito", nome: "Capitale di partenza" }];
+  $("titolo-grafico-demo").textContent = unitaDemo === "perc" ? "Rendimento del conto demo" : "Valore del conto demo";
+  scriviLegenda($("legenda-demo"), linee);
+  disegnaLinee(svg, area, punti, linee, unitaDemo);
 }
 
-function rendimentoIndiceDal(inizio) {
+// ---------- Il confronto con VWCE: "e se gli stessi soldi li avessi messi nell'indice mondiale?" ----------
+// Ogni operazione demo ha un "gemello" che fa la stessa cosa con VWCE (FTSE All-World), lo stesso giorno:
+//   - compri 500 € di SAP  → il gemello compra 500 € di VWCE (con la stessa commissione di 1 €);
+//   - vendi il 40% di SAP  → il gemello vende il 40% del VWCE comprato al posto di SAP.
+// Così l'unica differenza tra i due è COSA hai scelto, non QUANDO eri investito o quanti soldi tenevi fermi.
+// Il prezzo di VWCE di ogni giorno è la chiusura (data/storico.json); per oggi è il prezzo di adesso.
+
+// "2026-12-05T09:14:00Z" → "2026-12-05", nel giorno del tuo dispositivo
+function giornoLocale(testoISO) {
+  const d = new Date(testoISO);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Rifà tutte le operazioni del conto con il gemello in VWCE.
+// Restituisce { valore, rendimento, usatoGiornoPrima } oppure { problema: "testo" } se non si può fare
+function gemelloVwce() {
+  const conto = demo.conto;
   const storia = storico[SIGLA_INDICE_MONDO];
   const adesso = prezzi[SIGLA_INDICE_MONDO];
-  if (!storia || !adesso) return null;
-  const giorni = Object.keys(storia).filter((g) => g <= inizio).sort();
-  const allora = giorni.length ? storia[giorni[giorni.length - 1]] : null;
-  return allora ? adesso.prezzo / allora - 1 : null;
+  if (!storia || !adesso) return { problema: "mancano i prezzi di VWCE: riprova dopo il prossimo aggiornamento." };
+  if (conto.tagliate) return { problema: `hai fatto più di ${MAX_OPERAZIONI_DEMO} operazioni e le più vecchie sono state dimenticate: il confronto non si può rifare.` };
+  const giorni = Object.keys(storia).sort();
+  const oggi = oggiISO();
+  let usatoGiornoPrima = false;
+  // Il prezzo di VWCE in un giorno: la chiusura di quel giorno, o dell'ultimo giorno di Borsa prima (weekend, feste)
+  const prezzoDel = (giorno) => {
+    if (giorno >= oggi) return adesso.prezzo;
+    let trovato = null;
+    for (const g of giorni) {
+      if (g > giorno) break;
+      trovato = g;
+    }
+    if (trovato && trovato !== giorno) usatoGiornoPrima = true;
+    return trovato ? storia[trovato] : null;
+  };
+
+  let cassa = conto.capitale;
+  const quoteGemello = {};      // per strumento: quante quote di VWCE ha comprato il gemello al suo posto
+  const quoteDemo = {};         // per strumento: quante quote avevi nel conto demo (servono a sapere "che parte" vendi)
+  for (const o of conto.operazioni) {
+    const prezzo = prezzoDel(giornoLocale(o.quando));
+    if (!prezzo) return { problema: "per qualche giorno mancano i prezzi di VWCE." };
+    if (o.verso === "compra") {
+      const spesa = o.quantita * o.prezzo;
+      cassa -= spesa + o.commissione;
+      quoteGemello[o.chiave] = (quoteGemello[o.chiave] || 0) + spesa / prezzo;
+      quoteDemo[o.chiave] = (quoteDemo[o.chiave] || 0) + o.quantita;
+    } else {
+      const avevi = quoteDemo[o.chiave] || 0;
+      if (!(avevi > 0)) continue;
+      const parte = Math.min(o.quantita / avevi, 1);
+      const vendute = (quoteGemello[o.chiave] || 0) * parte;
+      cassa += vendute * prezzo - o.commissione;
+      quoteGemello[o.chiave] -= vendute;
+      quoteDemo[o.chiave] = avevi - o.quantita;
+    }
+  }
+  const valore = cassa + Object.values(quoteGemello).reduce((somma, q) => somma + q * adesso.prezzo, 0);
+  return { valore, rendimento: valore / conto.capitale - 1, usatoGiornoPrima };
 }
 
 function disegnaConfrontoDemo(v) {
   const conto = demo.conto;
   const area = $("demo-confronto");
   area.innerHTML = "";
-  const voci = [["Conto demo", v.rendimento, "Le operazioni finte che hai fatto qui"]];
-  const vero = posizioni.length ? rendimentoVeroDal(conto.inizio) : null;
-  voci.push(["Il mio portafoglio vero", vero, posizioni.length ? (vero === null ? "servono i prezzi dello storico" : "i titoli che hai davvero, stesso periodo") : "non hai ancora titoli"]);
-  voci.push(["FTSE All-World", rendimentoIndiceDal(conto.inizio), "tenere solo l'indice mondiale (VWCE)"]);
-  if (typeof rendimentoBitcoinDal === "function") voci.push(["Bitcoin", rendimentoBitcoinDal(conto.inizio), "tenere solo Bitcoin"]);
-
+  if (!conto.operazioni.length) {
+    area.appendChild(crea("p", "vuoto", "Quando farai il primo acquisto, qui vedrai come sarebbero andati gli stessi soldi, negli stessi giorni, in VWCE."));
+    return;
+  }
+  const g = gemelloVwce();
+  if (g.problema) {
+    area.appendChild(crea("p", "vuoto", "Il confronto con VWCE non è disponibile: " + g.problema));
+    return;
+  }
+  const scarto = (v.rendimento - g.rendimento) * 100;
+  area.appendChild(crea("p", "frase-agente",
+    `Con gli stessi soldi negli stessi giorni, VWCE avrebbe fatto ${percUno(g.rendimento, true)}: ` +
+    (Math.abs(scarto) < 0.05 ? "finora le tue scelte sono pari all'indice mondiale."
+      : `le tue scelte hanno fatto ${numeroIt(Math.abs(scarto), 1)} punti ${scarto > 0 ? "meglio" : "peggio"}.`)));
+  const righe = crea("div", "confronto-demo");
+  for (const [nome, valore, rendimento] of [["Il mio conto demo", v.valore, v.rendimento], ["Gli stessi soldi in VWCE", g.valore, g.rendimento]]) {
+    const riga = crea("div", "");
+    riga.append(crea("span", "", nome), crea("b", "numero " + classeColore(rendimento), `${euro(valore)} (${percUno(rendimento, true)})`));
+    righe.appendChild(riga);
+  }
+  area.appendChild(righe);
   const giorni = Math.round((Date.now() - new Date(conto.inizio + "T00:00:00").getTime()) / 86400000);
-  const frase = crea("p", "frase-agente");
-  if (vero === null) frase.textContent = `Dal ${dataBreve(conto.inizio)} il conto demo ha fatto ${percUno(v.rendimento, true)}.`;
-  else {
-    const scarto = (v.rendimento - vero) * 100;
-    frase.textContent = `Dal ${dataBreve(conto.inizio)} il conto demo ha fatto ${percUno(v.rendimento, true)}, il portafoglio vero ${percUno(vero, true)}: ` +
-      (Math.abs(scarto) < 0.05 ? "finora sono pari." : `il demo ha fatto ${scarto > 0 ? "meglio" : "peggio"} di ${numeroIt(Math.abs(scarto), 1)} punti.`);
-  }
-  area.appendChild(frase);
-  const tabella = crea("table", "tabella");
-  const corpo = intestaTabella(tabella, [["Stesso periodo", ""], ["Risultato", "destra"]]);
-  for (const [nome, valore, spiegazione] of voci) {
-    const riga = corpo.insertRow();
-    if (nome === "Conto demo") riga.className = "riga-totale";
-    const cella = crea("td", "nome-cella", nome);
-    cella.appendChild(crea("small", "tenue", spiegazione));
-    riga.append(cella, crea("td", "numero destra " + (valore === null ? "" : classeColore(valore)), valore === null ? "–" : percUno(valore, true)));
-  }
-  area.appendChild(tabella);
   area.appendChild(crea("p", "avvertenza", (giorni < 30 ? `Il conto è aperto da ${giorni} ${giorni === 1 ? "giorno" : "giorni"}: su così poco tempo il confronto dice poco. ` : "") +
-    "Il portafoglio vero è calcolato come nel grafico del Portafoglio: i soldi aggiunti dopo non contano come guadagno. " +
-    "Il conto demo non paga tasse né spread (la differenza tra prezzo di acquisto e di vendita): nella realtà il risultato sarebbe un po' più basso."));
+    "Ogni tuo acquisto ha un gemello che compra la stessa cifra di VWCE lo stesso giorno; quando vendi una parte, il gemello vende la stessa parte. " +
+    (g.usatoGiornoPrima ? "Per le operazioni fatte a Borsa chiusa si usa la chiusura di VWCE del giorno prima. " : "") +
+    "Niente tasse né spread (la differenza tra prezzo di acquisto e di vendita): nella realtà il risultato sarebbe un po' più basso."));
 }
 
 // ---------- Il diario delle operazioni finte ----------
@@ -565,8 +656,96 @@ function disegnaContiPassati() {
   }
 }
 
+// ---------- La pagina del titolo in versione DEMO (#demo-titolo=SAP.DE) ----------
+// app.js disegna la pagina del titolo con le analisi degli agenti (senza nessun dato vero);
+// qui aggiungiamo il riquadro "La mia posizione demo" e diamo al grafico i soli pallini demo.
+
+let ordineInSospesoDemo = null;   // lo strumento da mettere nel modulo quando torni alla Demo
+
+// Si può aprire la pagina demo di un titolo se è (o è stato) nel conto demo
+function titoloNelContoDemo(ticker) {
+  const conto = demo.conto;
+  const chiave = "titolo:" + ticker;
+  return Boolean(conto) && (Boolean(conto.posizioni[chiave]) || conto.operazioni.some((o) => o.chiave === chiave));
+}
+
+// Le operazioni demo di un titolo, per i pallini del grafico (agenti/grafico.js)
+function operazioniDemoDelTitolo(ticker) {
+  const conto = demo.conto;
+  const lista = conto ? conto.operazioni.filter((o) => o.chiave === "titolo:" + ticker) : [];
+  const voce = (o) => ({ data: giornoLocale(o.quando), quote: o.quantita, importo: o.quantita * o.prezzo });
+  return { acquisti: lista.filter((o) => o.verso === "compra").map(voce), vendite: lista.filter((o) => o.verso === "vendi").map(voce) };
+}
+
+function disegnaPosizioneDemoTitolo() {
+  const chiave = "titolo:" + tickerAperto;
+  const p = demo.conto && demo.conto.posizioni[chiave];
+  const strumento = trovaStrumentoDemo(chiave);
+  $("sezione-demo-titolo").hidden = false;
+  // La riga sotto il prezzo non deve dire "non hai questo titolo in portafoglio": qui conta il conto demo
+  const fonte = $("fonte-prezzi-titolo");
+  fonte.textContent = fonte.textContent.replace(" · non hai questo titolo in portafoglio", "") + " · versione demo";
+  const griglia = $("numeri-demo-titolo");
+  griglia.innerHTML = "";
+  if (p) {
+    const prezzo = strumento && strumento.prezzo > 0 ? strumento.prezzo : null;
+    const valore = prezzo ? p.quantita * prezzo : p.costo;
+    const risultato = valore - p.costo;
+    aggiungiDato(griglia, "Quote", quantitaDemo(p.quantita));
+    aggiungiDato(griglia, "Prezzo medio", euro(p.costo / p.quantita));
+    aggiungiDato(griglia, "Valore", euro(valore));
+    aggiungiDato(griglia, "Risultato", `${euro(risultato, true)} (${percUno(risultato / p.costo, true)})`, classeColore(risultato));
+  }
+  $("nota-demo-titolo").textContent = (p ? "" : "Non hai più questo titolo nel conto demo. ") +
+    "Sul grafico vedi solo le tue operazioni finte: blu gli acquisti, rossi le vendite. Le linee che disegni qui restano separate da quelle della pagina vera." +
+    (strumento && strumento.nota ? ` Prezzo ${strumento.nota}.` : "");
+  $("demo-titolo-compra").disabled = !(strumento && strumento.prezzo > 0);
+  $("demo-titolo-vendi").hidden = !p;
+}
+
+// "Compra ancora" e "Vendi": torni alla Demo con il modulo già pronto
+function apriOrdineDemo(verso) {
+  demo.scelto = "conto";
+  salvaDemo();
+  versoOrdineDemo = verso;
+  ordineInSospesoDemo = "titolo:" + tickerAperto;
+  location.hash = "demo";
+}
+
 function collegaDemo() {
   $("demo-apri").onclick = iniziaContoDemo;
+  $("demo-titolo-compra").onclick = () => apriOrdineDemo("compra");
+  $("demo-titolo-vendi").onclick = () => apriOrdineDemo("vendi");
+  $("demo-vai-ordine").onclick = () => {
+    versoOrdineDemo = "compra";
+    disegnaOrdineDemo();
+    $("demo-ordine").scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  // Il grafico del rendimento: % o €, e i periodi (la scelta resta salvata su questo dispositivo)
+  try {
+    if (localStorage.getItem("unita-demo") === "euro") unitaDemo = "euro";
+    const salvato = localStorage.getItem("periodo-demo");
+    if (PERIODI_DEMO.some(([k]) => k === salvato)) periodoDemo = salvato;
+  } catch (errore) { /* non importa */ }
+  for (const [id, unita] of [["demo-perc", "perc"], ["demo-euro", "euro"]]) {
+    $(id).onclick = () => {
+      unitaDemo = unita;
+      try { localStorage.setItem("unita-demo", unita); } catch (errore) { /* non importa */ }
+      disegnaRendimentoDemo();
+    };
+  }
+  for (const [chiave, scritta, descrizione] of PERIODI_DEMO) {
+    const pulsante = crea("button", "", scritta);
+    pulsante.type = "button";
+    pulsante.title = descrizione;
+    pulsante.dataset.periodo = chiave;
+    pulsante.onclick = () => {
+      periodoDemo = chiave;
+      try { localStorage.setItem("periodo-demo", chiave); } catch (errore) { /* non importa */ }
+      disegnaRendimentoDemo();
+    };
+    $("periodi-demo").appendChild(pulsante);
+  }
   $("demo-ricomincia").onclick = ricominciaDemo;
   $("modulo-demo").addEventListener("submit", confermaOrdineDemo);
   for (const id of ["demo-strumento", "demo-quanto"]) {

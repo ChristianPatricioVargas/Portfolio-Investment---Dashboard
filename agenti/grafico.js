@@ -286,14 +286,18 @@ function svuotaGrafico(stato) {
 
 // Disegna (o aggiorna) il grafico del prezzo di un titolo dentro un contenitore <div>.
 // Prima scarica (se serve) il file del grafico del titolo, poi disegna.
-function disegnaGraficoPrezzo(contenitore, ticker) {
+// demo = true: è la pagina del titolo nella versione DEMO. Allora pallini e disegni sono quelli
+// del conto demo, mai quelli veri (e nella pagina vera, mai quelli demo).
+function disegnaGraficoPrezzo(contenitore, ticker, demo = false) {
   contenitore.dataset.ticker = ticker;
+  contenitore.dataset.demo = demo ? "si" : "";
   Promise.all([caricaSerie(), caricaGrafico(ticker)]).then(() => {
-    if (contenitore.dataset.ticker === ticker) disegnaOra(contenitore, ticker);   // nel frattempo hai cambiato titolo?
+    // Nel frattempo hai cambiato titolo, o sei passato dalla pagina vera a quella demo?
+    if (contenitore.dataset.ticker === ticker && contenitore.dataset.demo === (demo ? "si" : "")) disegnaOra(contenitore, ticker, demo);
   });
 }
 
-function disegnaOra(contenitore, ticker) {
+function disegnaOra(contenitore, ticker, demo = false) {
   const area = contenitore.closest(".area-grafico");
   const t = (analisi.titoli[ticker] || {}).tecnica;
   const dati = t ? datiPrezzo(ticker) : null;
@@ -304,7 +308,8 @@ function disegnaOra(contenitore, ticker) {
   if (!stato) stato = graficiPrezzo[contenitore.id] = creaGraficoPrezzo(contenitore);
   // Stesso titolo, stesso modo, stessi dati: il grafico è già giusto (così non perdi lo zoom).
   // Aggiorniamo solo i pallini, nel caso tu abbia aggiunto o cambiato un acquisto.
-  const nuovoTitolo = stato.ticker !== ticker;
+  // Passare dalla pagina vera a quella demo (o viceversa) conta come un titolo nuovo: si ridisegna tutto
+  const nuovoTitolo = stato.ticker !== ticker || stato.demo !== demo;
   if (nuovoTitolo || stato.confronto === ticker) stato.confronto = null;   // cambi titolo: il confronto riparte da zero
   // Durante il confronto si vedono solo linee (due serie di candele sarebbero confuse)
   const modo = stato.confronto ? "linea" : modoGrafico;
@@ -319,6 +324,7 @@ function disegnaOra(contenitore, ticker) {
   const intervallo = nuovoTitolo ? null : stato.grafico.timeScale().getVisibleRange();
   svuotaGrafico(stato);
   stato.ticker = ticker;
+  stato.demo = demo;
   stato.modo = modo;
   stato.dati = dati;
   riempiGrafico(stato, t);
@@ -424,38 +430,33 @@ function riempiGrafico(stato, t) {
 }
 
 // ---------- I pallini dei tuoi acquisti e delle tue vendite ----------
-// Leggono le operazioni salvate su questo dispositivo (le stesse della pagina Portafoglio):
-// niente esce dal browser. Acquisti: pallino blu sotto il prezzo. Vendite: pallino rosso sopra.
+// Leggono le operazioni salvate su questo dispositivo: niente esce dal browser.
+// Acquisti: pallino blu sotto il prezzo. Vendite: pallino rosso sopra.
+// Nella pagina vera del titolo sono le operazioni vere (le stesse della pagina Portafoglio);
+// nella pagina DEMO sono solo quelle del conto demo. Mai le due cose insieme.
 
-// Gli acquisti di un titolo, raggruppati per giorno di Borsa del grafico:
-// { "2026-03-10": { quote, investito, quanti }, ... }
-function acquistiSulGrafico(ticker, giorni) {
+// Le operazioni di un titolo: { acquisti: [{ data, quote, importo }], vendite: [{ data, quote, importo }] }
+function operazioniDelTitolo(ticker, demo) {
+  if (demo) return operazioniDemoDelTitolo(ticker);          // agenti/demo.js
   const posizione = posizioni.find((p) => p.ticker === ticker);
-  const perGiorno = {};
-  if (!posizione || !giorni.length) return perGiorno;
-  for (const a of posizione.acquisti) {
-    if (!a.data || a.data < giorni[0]) continue;            // più vecchio del grafico: non si vede
-    // Comprato di sabato, di domenica o in un giorno di festa: il pallino va sul primo giorno di Borsa dopo
-    const giorno = giorni.find((g) => g >= a.data) || giorni[giorni.length - 1];
-    const voce = perGiorno[giorno] || (perGiorno[giorno] = { quote: 0, investito: 0, quanti: 0 });
-    voce.quote += a.quote;
-    voce.investito += a.investito;
-    voce.quanti += 1;
-  }
-  return perGiorno;
+  if (!posizione) return { acquisti: [], vendite: [] };
+  return {
+    acquisti: posizione.acquisti.map((a) => ({ data: a.data, quote: a.quote, importo: a.investito })),
+    vendite: (posizione.vendite || []).map((v) => ({ data: v.data, quote: v.quote, importo: v.incassato })),
+  };
 }
 
-// Le vendite di un titolo, raggruppate per giorno di Borsa: { "2026-11-20": { quote, incassato, quanti } }
-function venditeSulGrafico(ticker, giorni) {
-  const posizione = posizioni.find((p) => p.ticker === ticker);
+// Raggruppa le operazioni per giorno di Borsa del grafico: { "2026-03-10": { quote, importo, quanti }, ... }
+function perGiornoDiBorsa(lista, giorni) {
   const perGiorno = {};
-  if (!posizione || !giorni.length) return perGiorno;
-  for (const v of posizione.vendite || []) {
-    if (!v.data || v.data < giorni[0]) continue;
-    const giorno = giorni.find((g) => g >= v.data) || giorni[giorni.length - 1];
-    const voce = perGiorno[giorno] || (perGiorno[giorno] = { quote: 0, incassato: 0, quanti: 0 });
-    voce.quote += v.quote;
-    voce.incassato += v.incassato;
+  if (!giorni.length) return perGiorno;
+  for (const o of lista) {
+    if (!o.data || o.data < giorni[0]) continue;            // più vecchia del grafico: non si vede
+    // Fatta di sabato, di domenica o in un giorno di festa: il pallino va sul primo giorno di Borsa dopo
+    const giorno = giorni.find((g) => g >= o.data) || giorni[giorni.length - 1];
+    const voce = perGiorno[giorno] || (perGiorno[giorno] = { quote: 0, importo: 0, quanti: 0 });
+    voce.quote += o.quote;
+    voce.importo += o.importo;
     voce.quanti += 1;
   }
   return perGiorno;
@@ -463,8 +464,9 @@ function venditeSulGrafico(ticker, giorni) {
 
 // Mette (o aggiorna) i pallini: blu sotto il prezzo per gli acquisti, rossi sopra per le vendite
 function mettiPallini(stato) {
-  stato.acquisti = acquistiSulGrafico(stato.ticker, stato.dati.giorni);
-  stato.vendite = venditeSulGrafico(stato.ticker, stato.dati.giorni);
+  const operazioni = operazioniDelTitolo(stato.ticker, stato.demo);
+  stato.acquisti = perGiornoDiBorsa(operazioni.acquisti, stato.dati.giorni);
+  stato.vendite = perGiornoDiBorsa(operazioni.vendite, stato.dati.giorni);
   const firma = JSON.stringify([stato.acquisti, stato.vendite]);
   if (firma === stato.firmaPallini) return;                  // niente di nuovo
   stato.firmaPallini = firma;
@@ -619,9 +621,14 @@ function salvaDisegni() {
   try { localStorage.setItem(CHIAVE_DISEGNI, JSON.stringify(disegni)); } catch (errore) { /* memoria piena: pazienza */ }
 }
 
+// I disegni della pagina vera e quelli della pagina DEMO sono separati:
+// quelli demo stanno dentro il conto demo (agenti/demo.js), e quindi anche nel suo backup
+const raccoltaDisegni = (stato) => (stato.demo ? demo.disegni : disegni);
+const salvaRaccoltaDisegni = (stato) => (stato.demo ? salvaDemo() : salvaDisegni());
+
 // Disegna nel grafico le linee salvate per il titolo (solo se sono cambiate)
 function mostraDisegni(stato) {
-  const lista = disegni[stato.ticker] || [];
+  const lista = raccoltaDisegni(stato)[stato.ticker] || [];
   const firma = JSON.stringify(lista);
   if (firma === stato.firmaDisegni) return;
   stato.firmaDisegni = firma;
@@ -690,7 +697,7 @@ function aggiornaPulsantiDisegno(stato) {
     b.classList.toggle("attivo", b.dataset.strumento === stato.strumento);
     b.setAttribute("aria-pressed", b.dataset.strumento === stato.strumento ? "true" : "false");
   });
-  const quanti = (disegni[stato.ticker] || []).length;
+  const quanti = (raccoltaDisegni(stato)[stato.ticker] || []).length;
   barra.querySelectorAll("button[data-togli]").forEach((b) => (b.hidden = quanti === 0));
 }
 
@@ -717,10 +724,11 @@ function toccoPerDisegnare(stato, parametri) {
 }
 
 function aggiungiDisegno(stato, disegno) {
-  const lista = disegni[stato.ticker] || (disegni[stato.ticker] = []);
+  const raccolta = raccoltaDisegni(stato);
+  const lista = raccolta[stato.ticker] || (raccolta[stato.ticker] = []);
   if (lista.length >= MASSIMO_DISEGNI) return scriviNotaDisegno(stato, `Al massimo ${MASSIMO_DISEGNI} linee per titolo: togline qualcuna.`);
   lista.push(disegno);
-  salvaDisegni();
+  salvaRaccoltaDisegni(stato);
   stato.strumento = null;
   stato.primoPunto = null;
   scriviNotaDisegno(stato, "");
@@ -729,13 +737,14 @@ function aggiungiDisegno(stato, disegno) {
 
 // "Togli ultima" e "Togli tutte"
 function togliDisegni(stato, tutte) {
-  const lista = disegni[stato.ticker] || [];
+  const raccolta = raccoltaDisegni(stato);
+  const lista = raccolta[stato.ticker] || [];
   if (!lista.length) return;
   if (tutte && !confirm(`Togliere tutte le ${lista.length} linee disegnate su questo titolo?`)) return;
   if (tutte) lista.length = 0;
   else lista.pop();
-  if (!lista.length) delete disegni[stato.ticker];
-  salvaDisegni();
+  if (!lista.length) delete raccolta[stato.ticker];
+  salvaRaccoltaDisegni(stato);
   aggiornaTuttiIDisegni();
 }
 
@@ -802,13 +811,13 @@ function scriviRigaGrafico(stato, tempo) {
   const acquisto = stato.acquisti && stato.acquisti[chiave];
   if (acquisto) {
     pezzi.push(["● Acquist" + (acquisto.quanti > 1 ? "i" : "o"),
-      `${quote(acquisto.quote)} quote a ${euro(acquisto.investito / acquisto.quote)}`]);
+      `${stato.demo ? quantitaDemo(acquisto.quote) : quote(acquisto.quote)} quote a ${euro(acquisto.importo / acquisto.quote)}`]);
   }
   // Il giorno di una tua vendita (pallino rosso)
   const vendita = stato.vendite && stato.vendite[chiave];
   if (vendita) {
     pezzi.push(["● Vendit" + (vendita.quanti > 1 ? "e" : "a"),
-      `${quote(vendita.quote)} quote a ${euro(vendita.incassato / vendita.quote)}`]);
+      `${stato.demo ? quantitaDemo(vendita.quote) : quote(vendita.quote)} quote a ${euro(vendita.importo / vendita.quote)}`]);
   }
   scriviRiga(riga, pezzi);
 }
@@ -877,7 +886,7 @@ function disegnaGraficoTecnico() {
   // Senza l'analisi tecnica il riquadro del grafico è nascosto: non serve scaricare niente
   // (succede con le aziende della mappa del mercato che gli agenti non seguono)
   if (!(analisi.titoli[tickerAperto] || {}).tecnica) return;
-  disegnaGraficoPrezzo($("grafico-tecnico"), tickerAperto);
+  disegnaGraficoPrezzo($("grafico-tecnico"), tickerAperto, titoloDemo);
 }
 
 // Collega i pulsanti dei grafici del prezzo (lo chiama app.js all'avvio)

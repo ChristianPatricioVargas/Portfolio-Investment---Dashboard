@@ -38,22 +38,6 @@ function strumentiCripto() {
                                    quando: d.aggiornato || null, nota: "prezzo di Yahoo Finance" }));
 }
 
-// Il prezzo di Bitcoin adesso (CoinGecko, o Yahoo)
-function prezzoBitcoin() {
-  const d = datiCripto || {};
-  const btc = (d.mercati || []).find((m) => m.id === "bitcoin");
-  return btc ? btc.prezzo : (d.prezzi || {})["BTC-EUR"] || null;
-}
-
-// Per il "Confronto con la realtà" del conto demo: quanto ha fatto Bitcoin dal giorno "inizio"
-function rendimentoBitcoinDal(inizio) {
-  const storia = ((datiCripto || {}).giornaliero || {}).storiaBtc || {};
-  const giorni = Object.keys(storia).filter((g) => g <= inizio).sort();
-  const allora = giorni.length ? storia[giorni[giorni.length - 1]] : null;
-  const adesso = prezzoBitcoin();
-  return allora && adesso ? adesso / allora - 1 : null;
-}
-
 // Le due nuove parti della pagina Demo
 PARTI_DEMO.push(
   ["cripto", "Cripto", () => disegnaCripto()],
