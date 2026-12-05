@@ -72,6 +72,28 @@ def prossima_trimestrale(calendario, oggi):
     return future[0] if future else None
 
 
+ANNI_STORIA_CONTI = 6     # la prova del cacciatore guarda 5 anni indietro, più uno per confrontare gli utili
+
+
+def storia_conti(serie, oggi):
+    """La storia trimestrale dei conti (dalla parte "series" della risposta di Finnhub), in forma neutra e corta:
+    {"eps": [["2025-03-31", 1.23], ...], "margine": [["2025-03-31", 0.21], ...]} (dal più vecchio).
+    Solo gli ultimi 6 anni. Serve alla prova del cacciatore sul passato: sono numeri APPROSSIMATI
+    (Finnhub li ricostruisce dai bilanci, e per le aziende non americane usa la versione quotata negli USA).
+    Dati mancanti → None, senza errori."""
+    trimestri = ((serie or {}).get("quarterly") or {}) if isinstance(serie, dict) else {}
+    inizio = f"{int(oggi[:4]) - ANNI_STORIA_CONTI}{oggi[4:]}"
+
+    def punti(chiave):
+        voci = trimestri.get(chiave) or []
+        elenco = {v["period"][:10]: v["v"] for v in voci if isinstance(v, dict) and isinstance(v.get("period"), str)
+                  and isinstance(v.get("v"), (int, float)) and not isinstance(v.get("v"), bool) and v["period"][:10] >= inizio}
+        return [[p, round(elenco[p], 4)] for p in sorted(elenco)]
+
+    storia = {"eps": punti("eps"), "margine": punti("netMargin")}
+    return storia if storia["eps"] or storia["margine"] else None
+
+
 def analizza(grezzi, oggi=None, quotazione_estera=False):
     """Dai dati grezzi di Finnhub alla scheda dei fondamentali.
 
@@ -136,6 +158,8 @@ def analizza(grezzi, oggi=None, quotazione_estera=False):
         # Calendario
         "prossimaTrimestrale": prossima_trimestrale(grezzi.get("calendar"), oggi),
         "sorprese": sorprese_utili(grezzi.get("earnings")),
+        # La storia trimestrale (approssimata) per la prova del cacciatore sul passato
+        "storiaConti": storia_conti(grezzi.get("series"), oggi),
     }
 
 

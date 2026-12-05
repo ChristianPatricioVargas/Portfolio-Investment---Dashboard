@@ -70,6 +70,11 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5"></circle><path d="M6.5 10.2 l2.4 2.4 l4.6 -5"></path></svg>
       <span>Disciplina</span>
     </a>
+    <a href="#strumenti" data-vista="strumenti">
+      <!-- Una calcolatrice: simulazioni e confronti -->
+      <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.5"></rect><rect x="6.5" y="5" width="7" height="3" rx="0.5"></rect><path d="M7 11h0.01 M10 11h0.01 M13 11h0.01 M7 14h0.01 M10 14h0.01 M13 14h0.01" stroke-width="2.2" stroke-linecap="round"></path></svg>
+      <span>Strumenti</span>
+    </a>
   </nav>
 
   <!-- La striscia dei prezzi in alto: i tuoi titoli e gli indici di mercato (la riempie agenti/oggi.js) -->
@@ -560,6 +565,230 @@
       </footer>
     </div>
 
+    <!-- ===== VISTA "Strumenti": simulazioni e confronti (la riempie agenti/strumenti.js; ogni strumento
+         ha il suo riquadro qui sotto, se ne vede uno alla volta). Gli importi che scrivi restano su questo dispositivo. ===== -->
+    <div id="vista-strumenti" hidden>
+      <header class="testata-pagina">
+        <h1 class="titolo-pagina">Strumenti</h1>
+        <span class="etichetta-alta">simulazioni, non previsioni</span>
+      </header>
+      <!-- I pulsanti per scegliere lo strumento (li crea agenti/strumenti.js) -->
+      <div class="pillole-strumenti" id="pillole-strumenti" role="group" aria-label="Scegli lo strumento"></div>
+
+      <!-- 1. "Ho dei soldi da investire" -->
+      <div class="strumento" data-strumento="investire" hidden>
+        <section class="riquadro">
+          <h2>Ho dei soldi da investire</h2>
+          <p class="suggerimento">Scrivi quanto vuoi investire: la pagina mette insieme la situazione (composizione, acquisti
+            in programma, occasioni) e ti mostra quattro modi di dividere l'importo, con la composizione che ne verrebbe.
+            Le ripartizioni sono <strong>esempi calcolati dalla tua composizione di oggi</strong>:
+            puoi cambiare ogni importo, e la scelta resta tua.</p>
+          <div class="campo-con-pulsante campo-importo">
+            <input id="importo-investire" type="text" inputmode="decimal" placeholder="es. 550" aria-label="Importo da investire, in euro">
+            <span class="unita-campo">€</span>
+          </div>
+        </section>
+
+        <div class="griglia-oggi">
+          <div class="colonna-oggi">
+            <section class="riquadro">
+              <h2>Composizione di oggi</h2>
+              <div id="investire-composizione"></div>
+            </section>
+            <section class="riquadro">
+              <h2>Acquisti in programma</h2>
+              <p class="suggerimento">Gli acquisti che hai già in mente (es. MSCI World Small Cap). Restano su questo dispositivo
+                e sono nel backup.</p>
+              <div class="righe-brevi" id="elenco-programma"></div>
+              <form class="modulo-programma" id="modulo-programma">
+                <label>Cosa
+                  <input id="programma-nome" type="text" list="nomi-programma" maxlength="80" placeholder="es. MSCI World Small Cap" required>
+                </label>
+                <datalist id="nomi-programma"></datalist>
+                <label>Tipo
+                  <select id="programma-tipo"><option value="ETF">ETF</option><option value="Azione">Azione</option></select>
+                </label>
+                <label>Importo previsto (€, facoltativo)
+                  <input id="programma-importo" type="text" inputmode="decimal" placeholder="es. 100">
+                </label>
+                <button type="submit" class="pulsante secondario">+ Aggiungi</button>
+              </form>
+            </section>
+          </div>
+          <div class="colonna-oggi">
+            <section class="riquadro">
+              <div class="intestazione-riquadro">
+                <h2>Occasioni del momento</h2>
+                <a class="link" href="#occasioni">Tutte</a>
+              </div>
+              <p class="suggerimento">Le aziende della watchlist con più segnali del cacciatore: una selezione da studiare, non un consiglio.</p>
+              <div id="investire-occasioni"></div>
+            </section>
+            <section class="riquadro">
+              <h2>Fatti aiutare a ragionare</h2>
+              <p class="suggerimento">Copia la situazione e le quattro ripartizioni e incollale in una chat con Claude.</p>
+              <button type="button" class="pulsante" id="copia-investire">Copia per l'analisi</button>
+              <p class="nota-riquadro" id="esito-copia-investire" hidden></p>
+              <textarea id="testo-investire" rows="8" readonly hidden aria-label="Testo per l'analisi"></textarea>
+              <p class="avvertenza">Il testo contiene i tuoi importi: resta sul dispositivo finché non lo incolli tu.</p>
+            </section>
+          </div>
+        </div>
+
+        <section class="riquadro">
+          <h2>Quattro modi di dividerlo</h2>
+          <p class="suggerimento" id="spiega-ripartizioni"></p>
+          <div class="ripartizioni" id="investire-ripartizioni"></div>
+        </section>
+      </div>
+
+      <!-- 2. Il simulatore "e se" (agenti/simulazioni.js) -->
+      <div class="strumento" data-strumento="ese" hidden>
+        <section class="riquadro">
+          <h2>E se…</h2>
+          <p class="suggerimento">Scegli un'ipotesi: la pagina calcola cosa succederebbe al portafoglio di oggi.
+            È un conto, non una previsione.</p>
+          <div class="selettore selettore-ipotesi" id="tipo-ipotesi" role="group" aria-label="Tipo di ipotesi"></div>
+          <div class="campi-ipotesi">
+            <label id="etichetta-titolo-ipotesi"><span id="testo-titolo-ipotesi">Titolo</span>
+              <select id="ipotesi-titolo"></select>
+            </label>
+            <label><span id="testo-valore-ipotesi">Variazione</span>
+              <span class="campo-con-pulsante">
+                <input id="ipotesi-valore" type="text" inputmode="decimal" placeholder="es. -20">
+                <span class="unita-campo" id="unita-ipotesi">%</span>
+              </span>
+            </label>
+          </div>
+          <div class="risultato-ipotesi" id="risultato-ipotesi" aria-live="polite"></div>
+        </section>
+        <section class="riquadro">
+          <h2>Le crisi del passato sul portafoglio di oggi</h2>
+          <p class="suggerimento">Cosa sarebbe successo ai tuoi titoli, con le quote di oggi, durante tre grandi cadute delle Borse
+            (dal massimo al minimo dell'indice mondiale). Dove c'è l'asterisco il titolo non era ancora quotato: è una stima
+            fatta con il suo beta. Le crisi non si ripetono uguali, e dopo ognuna le Borse sono risalite (in tempi diversi).</p>
+          <div id="crisi-portafoglio"></div>
+        </section>
+      </div>
+
+      <!-- 3. Il piano di accumulo virtuale (agenti/simulazioni.js) -->
+      <div class="strumento" data-strumento="accumulo" hidden>
+        <section class="riquadro">
+          <h2>Piano di accumulo virtuale</h2>
+          <p class="suggerimento">Un versamento ogni mese in un ETF, con l'interesse composto: anche i guadagni passati
+            guadagnano. Tre scenari di rendimento medio annuo, che puoi cambiare: <strong>non è una previsione</strong>,
+            in Borsa ci sono anni buoni e anni cattivi, e nessuno sa in che ordine arriveranno.</p>
+          <div class="campi-accumulo">
+            <label>ETF
+              <select id="accumulo-etf"></select>
+            </label>
+            <label>Versamento ogni mese (€)
+              <input id="accumulo-mensile" type="text" inputmode="decimal" placeholder="es. 100">
+            </label>
+            <label>Capitale di partenza (€)
+              <input id="accumulo-iniziale" type="text" inputmode="decimal" placeholder="0">
+            </label>
+            <label><span>Durata: <b id="testo-anni-accumulo"></b></span>
+              <input id="accumulo-anni" type="range" min="5" max="30" step="1">
+            </label>
+          </div>
+          <div class="campi-scenari" role="group" aria-label="Rendimento medio annuo dei tre scenari">
+            <label><span><span class="pallino-scenario pessimistico"></span>Pessimistico (% l'anno)</span>
+              <input id="accumulo-tasso-0" type="text" inputmode="decimal"></label>
+            <label><span><span class="pallino-scenario medio"></span>Medio (% l'anno)</span>
+              <input id="accumulo-tasso-1" type="text" inputmode="decimal"></label>
+            <label><span><span class="pallino-scenario ottimistico"></span>Ottimistico (% l'anno)</span>
+              <input id="accumulo-tasso-2" type="text" inputmode="decimal"></label>
+          </div>
+          <div id="risultato-accumulo"></div>
+          <p class="nota-barra" id="storia-accumulo"></p>
+        </section>
+      </div>
+
+      <!-- 4. Confronto con il mercato (agenti/confronti.js) -->
+      <div class="strumento" data-strumento="mercato" hidden>
+        <section class="riquadro">
+          <h2>Le mie azioni battono il FTSE All-World?</h2>
+          <p class="suggerimento">Scegliere azioni singole costa tempo e rischio: ha reso più della scelta semplice? Per ogni
+            acquisto di un'azione la pagina immagina un "gemello" che, lo stesso giorno, mette gli stessi euro nell'ETF del
+            FTSE All-World (VWCE); quando vendi, il gemello vende la stessa parte. Se le tue azioni fanno meglio del gemello,
+            le tue scelte hanno battuto il mercato. Su pochi mesi dice poco: conta su anni.</p>
+          <p class="frase-agente" id="frase-confronto"></p>
+          <div id="grafico-confronto" class="area-grafico-strumento"></div>
+          <div id="tabella-confronto"></div>
+        </section>
+      </div>
+
+      <!-- 5. Il portafoglio contro l'inflazione europea (agenti/confronti.js) -->
+      <div class="strumento" data-strumento="inflazione" hidden>
+        <section class="riquadro">
+          <h2>Il portafoglio contro l'inflazione</h2>
+          <p class="suggerimento">I prezzi salgono, quindi 100 € di due anni fa comprano meno di 100 € oggi. La pagina porta
+            ogni acquisto (e ogni vendita) in "euro di oggi" con l'indice dei prezzi dell'area euro (Eurostat) e calcola il
+            guadagno <strong>reale</strong>: quanto è cresciuto davvero ciò che i tuoi soldi possono comprare.</p>
+          <p class="frase-agente" id="frase-inflazione"></p>
+          <div id="numeri-inflazione"></div>
+          <div id="tabella-inflazione"></div>
+        </section>
+      </div>
+
+      <!-- 6. Il confronto tra settori con gli ETF settoriali (agenti/confronti.js) -->
+      <div class="strumento" data-strumento="settori" hidden>
+        <section class="riquadro">
+          <h2>Quali settori salgono e quali scendono</h2>
+          <p class="suggerimento">Un ETF per ognuno degli 11 grandi settori dell'economia (aziende grandi e medie dei paesi
+            sviluppati, in euro su Xetra), più il FTSE All-World come metro di paragone. Dice cosa è successo, non cosa succederà.</p>
+          <div class="selettore selettore-ipotesi" id="periodo-settori" role="group" aria-label="Periodo"></div>
+          <div class="barre-settori" id="barre-settori"></div>
+          <p class="avvertenza" id="nota-settori"></p>
+        </section>
+      </div>
+
+      <!-- 7. Il calendario degli eventi (agenti/calendario.js) -->
+      <div class="strumento" data-strumento="calendario" hidden>
+        <section class="riquadro">
+          <h2>Calendario dei prossimi mesi</h2>
+          <p class="suggerimento">Trimestrali e dividendi dei tuoi titoli, eventi annunciati nelle loro notizie (per esempio
+            un'audizione al Senato o un'assemblea degli azionisti), riunioni sui tassi della BCE e della Fed, dati
+            sull'inflazione. Sono i giorni in cui i prezzi possono muoversi di più: sapere che arrivano aiuta a non farsi sorprendere.</p>
+          <div class="selettore selettore-ipotesi" id="periodo-calendario" role="group" aria-label="Quanto avanti guardare"></div>
+          <div id="elenco-calendario"></div>
+          <p class="avvertenza" id="nota-calendario"></p>
+        </section>
+      </div>
+
+      <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
+      <div class="strumento" data-strumento="passato" hidden>
+        <section class="riquadro">
+          <h2>Il cacciatore avrebbe funzionato?</h2>
+          <p class="suggerimento">La domanda è: <strong>se negli ultimi anni avessi comprato le azioni segnalate dal cacciatore,
+            sarebbe andata meglio che comprare il FTSE All-World?</strong> Il programma torna indietro alla fine di ogni mese
+            degli ultimi anni e guarda le azioni della watchlist come le avrebbe viste il cacciatore quel giorno, senza sapere
+            il futuro. Ogni volta che un'azione era scesa abbastanza dal massimo dell'anno conta un "segnale", come se
+            l'avessi comprata quel giorno. Poi guarda quanto valeva 6 mesi e un anno dopo, e lo confronta con il FTSE All-World
+            negli stessi mesi.</p>
+          <div class="selettore selettore-ipotesi" id="orizzonte-backtest" role="group" aria-label="Dopo quanto tempo"></div>
+          <p class="frase-agente" id="frase-backtest"></p>
+          <div id="tabella-backtest"></div>
+          <div id="esempi-backtest"></div>
+          <div class="avvertenza">
+            <strong>Numeri del passato, approssimati.</strong> I prezzi sono precisi (chiusure giornaliere di Yahoo, gli
+            stessi dei grafici); utili e conti del passato sono approssimati e i giudizi degli analisti non sono provati.
+            La watchlist è fatta di aziende grandi <em>oggi</em>: quelle fallite o uscite negli anni scorsi non ci sono,
+            e questo fa sembrare il passato migliore di com'era. Ogni azione è nella sua valuta (dollari, yen…), il FTSE
+            All-World in euro: i cambi non sono contati. Niente dividendi, commissioni e tasse. Un segnale al massimo ogni
+            6 mesi per azione. Il passato non garantisce il futuro.
+          </div>
+        </section>
+      </div>
+
+      <footer>
+        <p>Gli strumenti fanno calcoli su ipotesi: <strong>non sono previsioni né consulenza finanziaria</strong>.
+          Mostrano cosa succederebbe <em>se</em>; la decisione resta tua.</p>
+        <p>Importi, acquisti in programma e impostazioni restano su questo dispositivo e sono nel backup (pagina Portafoglio).</p>
+      </footer>
+    </div>
+
     <!-- ===== VISTA 2: la pagina di un singolo titolo ===== -->
     <div id="vista-titolo" hidden>
       <button type="button" class="link indietro" id="indietro">‹ Indietro</button>
@@ -947,6 +1176,11 @@
   <script src="agenti/notiziario.js"></script>
   <script src="agenti/oggi.js"></script>
   <script src="agenti/disciplina.js"></script>
+  <script src="agenti/strumenti.js"></script>
+  <script src="agenti/simulazioni.js"></script>
+  <script src="agenti/confronti.js"></script>
+  <script src="agenti/calendario.js"></script>
+  <script src="agenti/backtest.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

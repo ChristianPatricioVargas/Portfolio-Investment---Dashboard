@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, cacciatore, fondamentale, mercato, notiziario, profilo, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, backtest, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -485,6 +485,35 @@ def prova_mercato_macro():
     assert usa == {"valore": 10.0, "mese": "2026-09", "prima": 6.7}
     assert mercato.leggi_bls({"status": "errore"}) is None
 
+    # L'indice dei prezzi dell'area euro, mese per mese (per il guadagno "reale" della pagina Strumenti).
+    # Un mese senza valore (l'ultimo, non ancora pubblicato) si salta
+    tempi = {f"2025-{m:02d}": m - 1 for m in range(1, 13)} | {"2026-01": 12, "2026-02": 13}
+    valori = {str(i): 100.0 + i for i in range(13)}
+    indice = mercato.leggi_indice_prezzi({"value": valori, "dimension": {"time": {"category": {"index": tempi}}}})
+    assert indice["ultimo"] == "2026-01" and indice["mesi"]["2025-01"] == 100.0 and "2026-02" not in indice["mesi"]
+    assert list(indice["mesi"])[0] == "2025-01" and indice["base"] == "2015 = 100"
+    assert mercato.leggi_indice_prezzi({"value": {"0": 1.0}, "dimension": {"time": {"category": {"index": {"2025-01": 0}}}}}) is None
+
+    # Le riunioni della BCE: solo quelle sui tassi con la conferenza stampa (il giorno della decisione)
+    voce = lambda giorno, testo: f"<dt> \n{giorno}\n</dt>\n<dd>\n{testo}<br>\n</dd>"
+    pagina = "".join([
+        voce("16/12/2026", "Governing Council of the ECB: monetary policy meeting in Frankfurt (Day 1)"),
+        voce("17/12/2026", "Governing Council of the ECB: monetary policy meeting in Frankfurt (Day 2), followed by press conference"),
+        voce("24/02/2027", "Governing Council of the ECB: non-monetary policy meeting (virtual)"),
+        voce("18/03/2027", "Governing Council: monetary policy meeting, followed by press conference"),
+        voce("29/04/2027", "Governing Council: monetary policy meeting (Day 2), followed by <b>press conference</b>"),
+    ])
+    assert mercato.leggi_riunioni_bce(pagina)["date"] == ["2026-12-17", "2027-03-18", "2027-04-29"]
+    assert mercato.leggi_riunioni_bce("<html>pagina cambiata</html>") is None      # meno di 3 date: meglio niente
+    # Le riunioni della Fed: l'ultimo giorno di ogni riunione, anche a cavallo di due mesi; le straordinarie si saltano
+    riunione = lambda mese, giorni: (f'<div class="fomc-meeting__month col-xs-5"><strong>{mese}</strong></div>'
+                                     f'<div class="fomc-meeting__date col-xs-4">{giorni}</div>')
+    pagina = ("<h4>2026 FOMC Meetings</h4>" + riunione("January", "27-28") + riunione("March", "17-18*")
+              + riunione("Apr/May", "30-1") + riunione("August", "5 (unscheduled)")
+              + "<h4>2027 FOMC Meetings</h4>" + riunione("January", "26-27"))
+    assert mercato.leggi_riunioni_fed(pagina)["date"] == ["2026-01-28", "2026-03-18", "2026-05-01", "2027-01-27"]
+    assert mercato.leggi_riunioni_fed("") is None
+
 
 # ---------- La pagina Mercato: le nuove quotazioni ----------
 
@@ -804,6 +833,37 @@ def prova_cronista():
         if gettone is not None:
             os.environ["GROQ_API_KEY"] = gettone
     assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
+    prova_eventi_cronista()
+
+
+def prova_eventi_cronista():
+    """Gli eventi futuri trovati nelle notizie (Calendario): date vere e future, notizie che esistono,
+    niente consigli; restano anche quando le notizie cambiano, finché la data non passa."""
+    import json as _json
+    from datetime import date
+    oggi = date(2026, 12, 5)
+    risposta = _json.dumps({"riassunto": "Il capo dell'azienda sarà ascoltato dal Senato americano sui chip.",
+                            "eventi": [{"n": 1, "data": "2026-12-10", "evento": "Il CEO testimonia al Senato USA"},
+                                       {"n": 1, "data": "2026-12-10", "evento": "Il CEO testimonia al Senato USA"},   # doppione
+                                       {"n": 2, "data": "2026-11-20", "evento": "Assemblea degli azionisti"},         # già passato
+                                       {"n": 9, "data": "2026-12-20", "evento": "Evento di una notizia che non c'è"},
+                                       {"n": 3, "data": "2026-13-45", "evento": "Data impossibile da leggere"},
+                                       {"n": 3, "data": "2029-01-01", "evento": "Troppo lontano per essere vero"},
+                                       {"n": 4, "data": "2027-01-15", "evento": "Momento giusto per comprare le azioni"},
+                                       {"n": 2, "data": "2027-02-03", "evento": "Assemblea straordinaria degli azionisti"}]})
+    letto = notiziario.leggi_risposta(risposta, notizie_finte(5), oggi)
+    assert [e["data"] for e in letto["eventi"]] == ["2026-12-10", "2027-02-03"], letto["eventi"]
+    assert letto["eventi"][0]["link"] == "https://esempio.it/0" and letto["eventi"][0]["fonte"] == "Giornale"
+    assert '"eventi"' in notiziario.ISTRUZIONI
+    # Un evento resta anche quando le notizie della settimana cambiano; sparisce quando la data è passata
+    titoli = {"N": {"nome": "Nvidia", "tipo": "Azione"}}
+    stato = notiziario.lavora({}, titoli, {"N": notizie_finte(3)}, "2026-12-05T12:00:00Z", chiedi=lambda m: risposta, pausa=0)
+    assert len(stato["titoli"]["N"]["eventi"]) == 2
+    senza = _json.dumps({"riassunto": "Nuovi chip presentati dall'azienda alla fiera di Las Vegas."})
+    stato = notiziario.lavora(stato, titoli, {"N": notizie_finte(3, 40)}, "2026-12-08T12:00:00Z", chiedi=lambda m: senza, pausa=0)
+    assert [e["data"] for e in stato["titoli"]["N"]["eventi"]] == ["2026-12-10", "2027-02-03"]
+    stato = notiziario.lavora(stato, titoli, {"N": notizie_finte(3, 40)}, "2026-12-11T12:00:00Z", chiedi=lambda m: senza, pausa=0)
+    assert [e["data"] for e in stato["titoli"]["N"]["eventi"]] == ["2027-02-03"]
 
 
 
@@ -905,6 +965,173 @@ def prova_biografo_wikipedia():
         aggiorna_analisi.scarica_testo, aggiorna_analisi.time.sleep = originali
 
 
+# ---------- Il confronto tra settori (pagina Strumenti) ----------
+
+def prova_settori():
+    from datetime import datetime, timezone
+    # Un anno e qualche giorno di Borsa, un giorno ogni 1,45 giorni di calendario (circa 260 sedute in 375 giorni)
+    inizio = datetime(2025, 11, 20, tzinfo=timezone.utc).timestamp()
+    tempi = [int(inizio + i * 1.45 * 86400) for i in range(260)]
+    salita = [100.0 + i for i in range(260)]                      # sale sempre di 1 al giorno
+    serie = {"XDWT.DE": {"tempi": tempi, "chiusure": salita},
+             "XDWH.DE": {"tempi": tempi[-30:], "chiusure": salita[-30:]},     # solo 30 giorni: niente 3 mesi né anno
+             "XDWF.DE": {"tempi": [], "chiusure": []}}                         # nessun prezzo: si salta
+    elenco = mercato.settori(serie)
+    assert [e["sigla"] for e in elenco] == ["XDWT.DE", "XDWH.DE"] and not elenco[0]["riferimento"]
+    serie["VWCE.DE"] = {"tempi": tempi, "chiusure": salita}
+    assert mercato.settori(serie)[-1]["riferimento"] is True and mercato.settori(serie)[-1]["settore"] == "Tutto il mondo"
+    t = elenco[0]
+    assert t["settore"] == "Tecnologia" and t["prezzo"] == 359.0
+    assert uguale(t["oggi"], 359 / 358 - 1, 1e-5) and uguale(t["treMesi"], 359 / (359 - 63) - 1, 1e-5)
+    assert uguale(t["unAnno"], 359 / 100 - 1, 1e-5) and t["anno"] is not None
+    assert elenco[1]["treMesi"] is None and elenco[1]["unAnno"] is None and elenco[1]["mese"] is not None
+    # Gli 11 settori sono quelli della mappa, scritti uguali
+    assert {s for _, s, _ in mercato.SETTORI_ETF} == set(mercato.SETTORI.values())
+
+
+# ---------- Il simulatore delle crisi (pagina Strumenti) ----------
+
+def prova_crisi():
+    from datetime import date, timedelta
+    giorni = [(date(2007, 10, 1) + timedelta(days=i)).isoformat() for i in range(0, 5500)]
+    giorni = [g for g in giorni if g <= "2022-10-31"]
+    # Indice in dollari: 100, poi 50 durante il 2008 (−50%); il cambio euro/dollaro passa da 1,5 a 1,25
+    # → in euro l'indice va da 66,67 a 40: −40%
+    def indice(g):
+        return 50.0 if "2008-01-01" <= g <= "2009-03-09" else 80.0 if "2020-03-01" <= g <= "2020-03-23" else 100.0
+    def cambio(g):
+        return 1.25 if g >= "2008-01-01" else 1.5
+    elenco = scenari.cadute_indice(giorni, [indice(g) for g in giorni], giorni, [cambio(g) for g in giorni])
+    per_chiave = {c["chiave"]: c for c in elenco}
+    assert uguale(per_chiave["2008"]["indice"], -0.4) and uguale(per_chiave["2020"]["indice"], -0.2)
+    assert per_chiave["2022"]["indice"] == 0 and per_chiave["2008"]["da"] == "2007-10-31"
+    # Un titolo quotato solo dal 2015: il 2008 manca (None), il 2020 è reale (−30%)
+    recenti = [g for g in giorni if g >= "2015-06-01"]
+    prezzi = [70.0 if "2020-03-01" <= g <= "2020-03-23" else 100.0 for g in recenti]
+    reali = scenari.crisi_titolo(recenti, prezzi)
+    assert reali["2008"] is None and uguale(reali["2020"], -0.3) and reali["2022"] == 0
+    voci = scenari.voci_titolo(reali, 1.5, elenco)
+    assert voci["2020"] == {"variazione": -0.3, "come": "reale"}
+    assert voci["2008"]["come"] == "stima" and uguale(voci["2008"]["variazione"], -0.6) and voci["2008"]["beta"] == 1.5
+    # Senza beta il titolo si muove come l'indice, e lo si dice; una stima non scende mai sotto −95%
+    assert scenari.voci_titolo({}, None, elenco)["2008"]["senzaBeta"] is True
+    assert scenari.voci_titolo({}, 5.0, elenco)["2008"]["variazione"] == -0.95
+    # Una festività all'inizio della crisi: vale l'ultimo prezzo prima (entro una settimana)
+    assert uguale(scenari.variazione(["2020-02-17", "2020-03-23"], [100.0, 60.0], "2020-02-19", "2020-03-23"), -0.4)
+    assert scenari.variazione(["2020-01-02", "2020-03-23"], [100.0, 60.0], "2020-02-19", "2020-03-23") is None
+    # L'indice di Yahoo: la data si legge senza fuso orario (mezzanotte UTC = quel giorno)
+    grafico = {"timestamp": [1584921600], "indicators": {"quote": [{"close": [1602.1]}]}, "meta": {"gmtoffset": -14400}}
+    assert scenari.chiusure_indice(grafico) == (["2020-03-23"], [1602.1])
+
+
+def prova_crisi_direttore():
+    import aggiorna_analisi
+
+    class YahooFinto:
+        def __init__(self):
+            self.chiesti = []
+
+        def tra_date(self, ticker, da, a):
+            self.chiesti.append(ticker)
+            if ticker == "NUOVO.DE":
+                raise ValueError("nessun dato")
+            # 1° ottobre 2007 e 9 marzo 2009, mezzanotte UTC: prezzo da 100 a 50
+            return {"timestamp": [1191196800, 1193788800, 1236556800], "meta": {"gmtoffset": 0},
+                    "indicators": {"quote": [{"close": [1.0, 100.0, 50.0]}]}}
+
+    yahoo = YahooFinto()
+    schede = {"VECCHIO.DE": {"gruppo": "portafoglio", "volatilita": {"beta": 1.2}},
+              "NUOVO.DE": {"gruppo": "portafoglio"}, "ALTRO.DE": {"gruppo": "watchlist", "crisi": {"x": 1}}}
+    errori = []
+    crisi = aggiorna_analisi.aggiorna_crisi(yahoo, None, schede, errori)
+    assert errori == [] and crisi["versione"] == scenari.VERSIONE and len(crisi["elenco"]) == 3
+    assert uguale(schede["VECCHIO.DE"]["crisi"]["voci"]["2008"]["variazione"], -0.5)
+    assert schede["NUOVO.DE"]["crisi"]["voci"]["2008"]["come"] == "stima"     # non quotato: stima con beta 1
+    assert "crisi" not in schede["ALTRO.DE"]                                  # solo i titoli del portafoglio
+    # Al giro dopo si richiede solo il titolo che non aveva risposto: il passato degli altri non cambia
+    yahoo.chiesti.clear()
+    aggiorna_analisi.aggiorna_crisi(yahoo, crisi, schede, errori)
+    assert yahoo.chiesti == ["NUOVO.DE"]
+
+
+# ---------- La prova del cacciatore sul passato (pagina Strumenti) ----------
+
+def giorni_di_borsa(quanti, inizio="2022-01-03"):
+    """Giorni dal lunedì al venerdì, uno dopo l'altro (come i giorni di Borsa, senza le feste)."""
+    from datetime import date, timedelta
+    giorno, elenco = date.fromisoformat(inizio), []
+    while len(elenco) < quanti:
+        if giorno.weekday() < 5:
+            elenco.append(giorno.isoformat())
+        giorno += timedelta(days=1)
+    return elenco
+
+
+def prova_backtest():
+    giorni = giorni_di_borsa(800)
+    # A: 100 per 300 giorni, poi crolla a 80 (−20%), poi dal giorno 400 sale a 120.
+    # B: sempre 100, non scende mai: nessun segnale, ma conta nella media della lista.
+    a = [100.0 if i < 300 else 80.0 if i < 400 else 120.0 for i in range(800)]
+    b = [100.0] * 800
+    mondo = [100.0 + i * 0.1 for i in range(800)]
+    risultato = backtest.prova({"A": (giorni, a), "B": (giorni, b)}, (giorni, mondo), {}, 0.15, "2025-01-31")
+    calo = risultato["gruppi"][0]
+    # Il primo segnale è l'ultimo giorno del mese in cui A è crollata; poi al massimo uno ogni 6 mesi
+    fine_mesi = backtest.fine_mese(giorni)
+    primo = next(i for i in fine_mesi if i >= 300)
+    segnali = [e for e in risultato["esempi"] if e["sigla"] == "A"]
+    assert segnali[-1]["giorno"] == giorni[primo] and uguale(segnali[-1]["calo"], -0.2)
+    date_segnali = sorted(giorni.index(e["giorno"]) for e in segnali)
+    assert all(dopo - prima >= backtest.PAUSA_SEGNALI for prima, dopo in zip(date_segnali, date_segnali[1:]))
+    assert all(e["sigla"] == "A" and e["seiMesi"] for e in risultato["esempi"])   # B non dà mai segnali
+    # Sei mesi dopo il primo segnale A vale 120: +50%; la lista in media (A +50%, B 0%) +25%
+    voce = segnali[-1]["seiMesi"]
+    assert uguale(voce["titolo"], 0.5) and uguale(voce["lista"], 0.25)
+    # 6 mesi esatti sul calendario: il FTSE All-World si misura fino all'ultima chiusura entro quel giorno
+    arrivo = backtest.piu_mesi(giorni[primo], 6)
+    fine = max(i for i, g in enumerate(giorni) if g <= arrivo)
+    assert uguale(voce["mondo"], mondo[fine] / mondo[primo] - 1, 1e-4)
+    # Mesi più corti: dal 31 agosto, 6 mesi dopo è l'ultimo giorno di febbraio
+    assert backtest.piu_mesi("2025-08-31", 6) == "2026-02-28" and backtest.piu_mesi("2023-08-31", 6) == "2024-02-29"
+    assert backtest.piu_mesi("2026-05-29", 6) == "2026-11-29" and backtest.piu_mesi("2026-12-15", 12) == "2027-12-15"
+    assert calo["seiMesi"]["segnali"] >= 1 and risultato["azioni"] == 2 and risultato["conConti"] == 0
+    # Senza la storia dei conti il secondo gruppo è vuoto (non si inventa niente)
+    assert risultato["gruppi"][1]["segnali"] == 0 and risultato["gruppi"][1]["seiMesi"] is None
+    # Senza abbastanza prezzi: nessun risultato
+    assert backtest.prova({"A": (giorni[:100], a[:100])}, None, {}, 0.15, "2025-01-31") is None
+
+
+def prova_backtest_conti():
+    # Gli utili degli ultimi 4 trimestri noti contro i 4 prima; un trimestre è noto 60 giorni dopo la sua fine
+    trimestri = ["2023-03-31", "2023-06-30", "2023-09-30", "2023-12-31", "2024-03-31", "2024-06-30", "2024-09-30", "2024-12-31", "2025-03-31"]
+    storia = {"eps": [[t, 1.0 if t < "2024" else 1.5] for t in trimestri],
+              "margine": [[t, 0.1] for t in trimestri[:-1]] + [[trimestri[-1], -0.05]]}
+    assert backtest.conti_al(storia, "2025-03-15") == (True, True)       # noti fino a dicembre 2024: utili saliti, in utile
+    assert backtest.conti_al(storia, "2025-06-15") == (True, False)      # ora è noto marzo 2025: margine negativo
+    assert backtest.conti_al(storia, "2024-06-15") == (None, True)       # meno di 8 trimestri noti: utili "non si sa"
+    assert backtest.conti_al(None, "2025-06-15") == (None, None)
+    # Utili in calo: 4 trimestri a 1,5 poi 4 a 1,0
+    giu = {"eps": [[t, 1.5 if t < "2024" else 1.0] for t in trimestri[:8]], "margine": []}
+    assert backtest.conti_al(giu, "2025-03-15") == (False, None)
+
+    # Dalla risposta di Finnhub ("series") alla storia corta: solo gli ultimi 6 anni, dal più vecchio
+    serie = {"quarterly": {"eps": [{"period": "2025-06-30", "v": 2.0}, {"period": "2018-03-31", "v": 1.0},
+                                   {"period": "2025-03-31", "v": "x"}],
+                           "netMargin": [{"period": "2025-06-30", "v": 0.25}]}}
+    assert fondamentale.storia_conti(serie, "2026-12-02") == {"eps": [["2025-06-30", 2.0]], "margine": [["2025-06-30", 0.25]]}
+    assert fondamentale.storia_conti({}, "2026-12-02") is None and fondamentale.storia_conti(None, "2026-12-02") is None
+
+    # Con la storia dei conti il secondo gruppo conta solo i segnali con utili e conti buoni
+    giorni = giorni_di_borsa(800)
+    a = [100.0 if i < 300 else 80.0 if i < 400 else 120.0 for i in range(800)]
+    buona = {"eps": [[f"{anno}-{mese}", 1.0 + anno - 2020] for anno in range(2020, 2026) for mese in ("03-31", "06-30", "09-30", "12-31")],
+             "margine": [["2020-03-31", 0.1]]}
+    risultato = backtest.prova({"A": (giorni, a), "C": (giorni, a)}, None, {"A": buona}, 0.15, "2025-01-31")
+    calo, conti = risultato["gruppi"]
+    assert conti["segnali"] == calo["segnali"] // 2 and risultato["conConti"] == conti["segnali"]
+    assert calo["seiMesi"]["mondo"] is None          # senza il FTSE All-World il confronto resta vuoto
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -913,7 +1140,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_elenchi, prova_mercato_nasdaq, prova_mercato_variazioni, prova_mercato_riquadri,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
-         prova_cronista, prova_groq, prova_biografo_wikipedia]
+         prova_cronista, prova_groq, prova_biografo_wikipedia,
+         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti]
 
 
 # ---------- Prova dal vivo (con internet) ----------
@@ -936,6 +1164,7 @@ def prova_dal_vivo():
                 ("7203.T", "TM"), ("005930.KS", "SSNLF"), ("AZN.L", "AZN"), ("NOVO-B.CO", "NVO")]
     americane = {"AAPL", "JPM"}
     prezzi_ok = conti_ok = 0
+    storie = []      # la storia trimestrale dei conti (prova del cacciatore sul passato): quanti trimestri arrivano
     for ticker, usa in campione:
         f, t = {}, None
         try:
@@ -949,6 +1178,8 @@ def prova_dal_vivo():
                 raise RuntimeError("manca il segreto FINNHUB_API_KEY")
             f = fondamentale.analizza(finnhub.grezzi(usa, oggi), oggi, quotazione_estera=usa not in americane)
             stato_f = "ok" if fondamentale.ha_dati(f) else "vuoti"
+            storia = f.get("storiaConti") or {}
+            storie.append(f"{usa} {len(storia.get('eps') or [])} utili/{len(storia.get('margine') or [])} margini")
         except Exception as errore:
             stato_f = f"ERRORE {type(errore).__name__}: {errore}"
         prezzi_ok += stato_t == "ok"
@@ -974,6 +1205,20 @@ def prova_dal_vivo():
             if not errori_nasdaq else f"ERRORE {errori_nasdaq[0]}"
     except Exception as errore:
         stato_nasdaq = f"ERRORE {type(errore).__name__}: {errore}"
+    # Le fonti della pagina Strumenti (solo informativo: se una non risponde resta il dato di prima)
+    try:
+        import json as _json
+        import aggiorna_mercato
+        from agenti.yahoo import Yahoo as _Yahoo
+        indice = mercato.leggi_indice_prezzi(_json.loads(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_EUROSTAT_INDICE)))
+        bce = mercato.leggi_riunioni_bce(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_RIUNIONI_BCE))
+        fed = mercato.leggi_riunioni_fed(aggiorna_mercato.scarica_testo(aggiorna_mercato.INDIRIZZO_RIUNIONI_FED))
+        settori = mercato.settori(_Yahoo().gruppo([e[0] for e in mercato.SETTORI_ETF], "1y"))
+        stato_strumenti = (f"indice dei prezzi Eurostat fino a {(indice or {}).get('ultimo')}, "
+                           f"{len((bce or {}).get('date') or [])} riunioni BCE, {len((fed or {}).get('date') or [])} riunioni Fed, "
+                           f"{len(settori)} ETF settoriali su {len(mercato.SETTORI_ETF)}")
+    except Exception as errore:
+        stato_strumenti = f"ERRORE {type(errore).__name__}: {errore}"
     # L'AI gratuita di Groq (riassunti delle notizie): risponde? Solo informativo, non fa fallire la prova
     chiave_ai = (os.environ.get("GROQ_API_KEY") or "").strip()
     if chiave_ai:
@@ -995,6 +1240,8 @@ def prova_dal_vivo():
               f"AI gratuita di Groq (riassunti delle notizie): {stato_ai}.",
               f"Capitalizzazioni dal Nasdaq (mappa del mercato): {stato_nasdaq}.",
               f"Fondamentali e analisti: {conti_ok} titoli su {len(campione)}.",
+              f"Storia trimestrale dei conti (prova del cacciatore sul passato): {', '.join(storie) or 'non provata'}.",
+              f"Fonti della pagina Strumenti: {stato_strumenti}.",
               f"Grafico a 5 anni (SAP.DE): {stato_storia}."]
     testo = "\n".join(righe)
     print(testo)

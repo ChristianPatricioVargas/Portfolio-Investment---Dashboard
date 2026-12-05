@@ -1632,3 +1632,148 @@ a.link { text-decoration: none; font-size: 12px; }
 .interruttore input:checked::after { transform: translateX(16px); background: #fff; }
 .interruttore input:focus-visible { outline: 2px solid var(--accento); outline-offset: 2px; }
 .interruttore input:checked + span { color: var(--testo); }
+
+/* ---------- Il menu con sei voci sul telefono stretto: scritte un po' più piccole ---------- */
+@media (max-width: 420px) {
+  .navigazione { padding-left: 4px; padding-right: 4px; }
+  .navigazione a { font-size: 10px; padding: 6px 1px; letter-spacing: -0.01em; }
+}
+
+/* ---------- La pagina Strumenti (agenti/strumenti.js e gli altri strumenti) ---------- */
+/* I pulsanti per scegliere lo strumento: vanno a capo sul telefono */
+.pillole-strumenti { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 4px; }
+.pillole-strumenti button {
+  font: inherit; font-size: 13px; font-weight: 500; padding: 7px 12px; min-height: 36px;
+  border: 1px solid var(--bordo); border-radius: 999px; background: var(--carta); color: var(--testo-tenue); cursor: pointer;
+}
+.pillole-strumenti button.attivo { background: var(--accento-forte); border-color: var(--accento-forte); color: #fff; }
+.strumento > .riquadro:first-child { margin-top: 12px; }
+.strumento .griglia-oggi { margin-top: 12px; }
+.strumento .griglia-oggi + .riquadro { margin-top: 12px; }
+
+/* Il campo dell'importo, con il simbolo dell'euro accanto */
+.campo-importo { align-items: center; max-width: 260px; }
+.campo-importo input { font-family: var(--carattere-numeri); font-size: 1.1rem; }
+.unita-campo { color: var(--testo-tenue); font-size: 1.1rem; }
+
+/* La barra a due colori: ETF (blu) e azioni (ambra) */
+.barra-due { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--carta-2); margin: 4px 0 6px; }
+.barra-due .parte-etf { background: var(--accento); }
+.barra-due .parte-azioni { background: var(--ambra); }
+.barra-due span + span { border-left: 2px solid var(--carta); }
+.nota-barra { margin: 4px 0 10px; font-size: 12px; color: var(--testo-tenue); }
+
+/* Gli acquisti in programma */
+.riga-programma { align-items: center; }
+.riga-programma small { font-size: 12px; }
+.modulo-programma { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; padding: 0; }
+.modulo-programma .pulsante { justify-self: start; }
+@media (min-width: 560px) {
+  .modulo-programma { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); align-items: end; }
+  .modulo-programma .pulsante { grid-column: 1 / -1; }
+}
+
+/* Le tre ripartizioni: una sotto l'altra sul telefono, affiancate su iPad e computer */
+.ripartizioni { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 1250px) { .ripartizioni { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ripartizione { border: 1px solid var(--bordo); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+.ripartizione h3 { margin: 0 0 4px; font-size: 14px; letter-spacing: 0; text-transform: none; color: var(--testo); }
+.ripartizione > p.tenue { margin: 0 0 8px; font-size: 12px; }
+.tabella-ripartizione .nome-cella { min-width: 90px; }
+.tabella-ripartizione small { font-size: 11px; }
+.campo-importo-riga {
+  width: 76px; padding: 5px 6px; border-radius: 6px; text-align: right;
+  font-family: var(--carattere-numeri); font-size: 16px;   /* 16px: niente zoom automatico di Safari */
+}
+
+/* Il simulatore "E se…" (agenti/simulazioni.js) */
+.selettore-ipotesi { flex-wrap: wrap; margin-bottom: 10px; }
+.campi-ipotesi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; max-width: 560px; }
+.campi-ipotesi .campo-con-pulsante { align-items: center; }
+@media (min-width: 560px) { .campi-ipotesi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: end; } }
+.risultato-ipotesi { margin-top: 12px; }
+.numeri-ipotesi { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; }
+.numero-ipotesi { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 6px; background: var(--carta-2); min-width: 0; }
+.numero-ipotesi .etichetta { color: var(--testo-tenue); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.numero-ipotesi b { font-family: var(--carattere-numeri); font-size: clamp(0.85rem, 3.4vw, 1.1rem); font-weight: 600; overflow-wrap: anywhere; }
+.numero-ipotesi small { font-size: 11px; }
+.righe-crisi p { margin: 0 0 6px; font-size: 13px; }
+.tabella-crisi td small { display: block; font-size: 11px; opacity: 0.85; }
+.tabella-crisi td:first-child { white-space: normal; }
+.tabella-crisi td, .tabella-crisi th { padding-left: 4px; padding-right: 4px; }
+.scelta-occasione { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 13px; color: var(--testo-tenue); }
+.scelta-occasione select { flex: 1; min-width: 0; }
+.tabella .riga-totale td { font-weight: 600; border-top: 2px solid var(--bordo); }
+
+/* Il piano di accumulo e i grafici semplici degli strumenti */
+.campi-accumulo, .campi-scenari { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.campi-scenari { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 10px; font-size: 12px; }
+.campi-scenari label { font-size: 12px; }
+@media (min-width: 900px) { .campi-accumulo { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; } }
+.campi-accumulo input[type="range"] { padding: 0; height: 40px; background: none; accent-color: var(--accento); }
+.campi-accumulo label b { color: var(--testo); }
+.pallino-scenario { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.numeri-accumulo { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 12px; }
+@media (min-width: 700px) { .numeri-accumulo { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.area-grafico-strumento { margin: 6px 0 8px; }
+.grafico-strumento { display: block; width: 100%; height: auto; overflow: visible; }
+.grafico-strumento .griglia { stroke: var(--carta-2); stroke-width: 1; }
+.grafico-strumento .asse { fill: var(--testo-tenue); font-size: 11px; font-family: var(--carattere-numeri); }
+.linea-strumento { fill: none; stroke-width: 2; stroke-linejoin: round; }
+.linea-strumento.tratteggiata { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.legenda-strumento { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--testo-tenue); }
+.legenda-strumento span { display: inline-flex; align-items: center; gap: 6px; }
+.segno-linea { display: inline-block; width: 16px; height: 0; border-top: 2px solid currentColor; }
+.segno-linea.tratteggiata { border-top-style: dashed; }
+/* I colori delle linee: uno per significato */
+.linea-strumento.pessimistico { stroke: var(--rosso); }   .segno-linea.pessimistico, .pallino-scenario.pessimistico { color: var(--rosso); background-color: currentColor; }
+.linea-strumento.medio { stroke: var(--accento); }        .segno-linea.medio, .pallino-scenario.medio { color: var(--accento); background-color: currentColor; }
+.linea-strumento.ottimistico { stroke: var(--verde); }    .segno-linea.ottimistico, .pallino-scenario.ottimistico { color: var(--verde); background-color: currentColor; }
+.linea-strumento.versato { stroke: var(--linea-investito); } .segno-linea.versato { color: var(--linea-investito); }
+.segno-linea { background-color: transparent !important; }
+.linea-strumento.confronto { stroke: var(--ambra); } .segno-linea.confronto { color: var(--ambra); }
+.tabella td small { display: block; font-size: 11px; opacity: 0.85; }
+
+/* Il confronto tra settori: una riga per settore, barre che partono dal centro (a destra sale, a sinistra scende) */
+.barre-settori { display: grid; gap: 2px; margin-top: 12px; }
+.riga-settore { display: grid; grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 5.6rem; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--bordo); }
+.riga-settore.riferimento { background: var(--carta-2); border-radius: 6px; padding: 5px 6px; border-top: none; margin: 4px 0; }
+.nome-settore { font-size: 13px; font-weight: 500; min-width: 0; }
+.nome-settore small { display: block; color: var(--testo-tenue); font-size: 11px; font-weight: 400; }
+.barra-settore { position: relative; height: 12px; background: linear-gradient(var(--bordo), var(--bordo)) center / 1px 100% no-repeat; }
+.barra-settore span { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; }
+.barra-settore .sale { background: var(--verde); }
+.barra-settore .scende { background: var(--rosso); }
+.valore-settore { text-align: right; font-size: 13px; white-space: nowrap; }
+
+/* Il calendario degli eventi (agenti/calendario.js) */
+.mese-calendario { margin: 14px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--testo-tenue); }
+.evento-calendario {
+  display: grid; grid-template-columns: 2.6rem minmax(0, 1fr); gap: 10px; align-items: start; width: 100%;
+  padding: 8px 0; border: none; border-top: 1px solid var(--bordo); background: none; color: var(--testo); font: inherit; text-align: left;
+}
+button.evento-calendario { cursor: pointer; }
+button.evento-calendario:hover { background: var(--carta-2); }
+.giorno-evento { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.giorno-evento b { font-family: var(--carattere-numeri); font-size: 1.15rem; }
+.giorno-evento small { color: var(--testo-tenue); font-size: 11px; }
+.testo-evento { font-size: 13px; min-width: 0; }
+.testo-evento small { display: block; color: var(--testo-tenue); font-size: 12px; margin-top: 2px; }
+.tag-evento {
+  display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 10px; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; vertical-align: 1px; background: var(--carta-2); color: var(--testo-tenue);
+}
+.tipo-trimestrale .tag-evento { background: var(--ambra-sfondo); color: var(--ambra); }
+.tipo-dividendo .tag-evento { background: var(--verde-sfondo); color: var(--verde); }
+.tipo-bce .tag-evento, .tipo-fed .tag-evento { color: var(--accento); }
+.tipo-inflazione .giorno-evento b { color: var(--testo-tenue); }
+.tipo-evento .tag-evento { background: var(--rosso-sfondo); color: var(--rosso); }
+.link-evento { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--accento); text-decoration: none; }
+.link-evento:hover { text-decoration: underline; }
+
+/* La prova del cacciatore sul passato (agenti/backtest.js) */
+.titoletto { margin: 18px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--testo-tenue); }
+.tabella-backtest td:first-child { font-size: 13px; }
+.tabella-backtest td:first-child { white-space: normal; min-width: 8rem; }
+.tabella-backtest th { white-space: normal; }
+.dettaglio-backtest { display: block; margin-top: 6px; font-size: 13px; color: var(--testo-tenue); }
