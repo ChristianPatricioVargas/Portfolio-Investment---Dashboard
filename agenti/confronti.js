@@ -117,7 +117,7 @@ async function disegnaConfrontoMercato() {
   frase.textContent = "Sto caricando i prezzi…";
   const indice = await caricaGrafico(SIGLA_INDICE_MONDO);
   const storie = {};
-  for (const p of posizioni) storie[p.ticker] = await caricaGrafico(p.ticker);
+  for (const p of azioni) storie[p.ticker] = await caricaGrafico(p.ticker);
   if (strumenti.scelto !== "mercato") return;     // nel frattempo hai cambiato strumento
   grafico.innerHTML = area.innerHTML = "";
   if (!indice) {
@@ -125,15 +125,15 @@ async function disegnaConfrontoMercato() {
     return;
   }
 
-  // La tabella: un titolo per riga, poi il totale delle azioni e quello di tutto il portafoglio
-  const righe = posizioni.map((p) => ({ p, azione: infoTitolo(p.ticker).tipo !== "ETF", g: gemello(p, indice) })).filter((r) => r.g);
+  // La tabella: un'azione per riga, poi il totale. Gli ETF non ci sono: il gemello del FTSE All-World sarebbe
+  // lo stesso ETF, e il confronto misurerebbe solo commissioni e prezzo d'acquisto, non una tua scelta
+  const righe = azioni.map((p) => ({ p, g: gemello(p, indice) })).filter((r) => r.g);
   const somma = (lista) => lista.reduce((t, r) => ({
     investito: t.investito + r.g.investito,
     mio: t.mio === null || r.g.mio === null ? null : t.mio + r.g.mio,
     suo: t.suo + r.g.suo,
   }), { investito: 0, mio: 0, suo: 0 });
-  const totAzioni = somma(righe.filter((r) => r.azione));
-  const totTutto = somma(righe);
+  const totAzioni = somma(righe);
 
   if (totAzioni.mio === null) frase.textContent = "Manca il prezzo di qualche azione: riprova dopo il prossimo aggiornamento dei prezzi.";
   else {
@@ -169,15 +169,14 @@ async function disegnaConfrontoMercato() {
     cellaNome.appendChild(crea("small", "tenue", (dal ? "dal " + dataBreve(dal) + " · " : "") + euro(t.investito) + " investiti"));
     riga.append(cellaNome, cellaEuro(t.mio), cellaEuro(t.suo), cellaEuro(differenza));
   };
-  for (const r of righe.filter((x) => x.azione)) aggiungi(nomeCorto(r.p.ticker), r.g.primo, r.g);
+  for (const r of righe) aggiungi(nomeCorto(r.p.ticker), r.g.primo, r.g);
   aggiungi("Tutte le azioni", "", totAzioni, "riga-totale");
-  for (const r of righe.filter((x) => !x.azione)) aggiungi(nomeCorto(r.p.ticker), r.g.primo, r.g);
-  aggiungi("Tutto il portafoglio", "", totTutto, "riga-totale");
   const scorri = crea("div", "scorri");
   scorri.appendChild(tabella);
   area.appendChild(scorri);
   area.appendChild(crea("p", "avvertenza",
-    "Io = il risultato dei tuoi titoli; Mercato = quello del gemello nel FTSE All-World. " +
+    "Io = il risultato delle tue azioni; Mercato = quello del gemello nel FTSE All-World. Gli ETF non ci sono: " +
+    "il confronto serve a capire se le azioni scelte da te fanno meglio della scelta semplice. " +
     "Risultato = valore di oggi + incassato dalle vendite − investito, in euro e in % dell'investito. Prezzi di chiusura di Xetra (Yahoo). " +
     "I dividendi incassati dalle azioni non sono contati, mentre l'ETF li reinveste nel prezzo: il confronto è un po' severo con le azioni. " +
     "Su pochi mesi il risultato dice poco: conta il confronto su anni. I titoli venduti del tutto non ci sono."));

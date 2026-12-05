@@ -16,8 +16,9 @@ const CHIAVE_STRUMENTI = "strumenti-v1";
 //   importo: 550,                       quanto vuoi investire (strumento "Ho dei soldi da investire")
 //   programma: [{ id, nome, tipo, ticker, importo }],   gli acquisti che hai in programma
 //   ripartizioni: { prudente: { "VWCE.DE": 300, ... } } gli importi che hai cambiato a mano
+//   occasione: "NOVO-B.CO"              l'occasione scelta nella ripartizione "Equilibrata + un'occasione"
 // }
-let strumenti = { scelto: "investire", importo: 0, programma: [], ripartizioni: {} };
+let strumenti = { scelto: "investire", importo: 0, programma: [], ripartizioni: {}, occasione: "" };
 
 const numeroPositivo = (n) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : 0);
 
@@ -35,7 +36,7 @@ function pulisciStrumenti(dati) {
       importo: numeroPositivo(Number(v.importo)),
     }));
   const ripartizioni = {};
-  for (const chiave of ["prudente", "equilibrata", "azioni"]) {
+  for (const chiave of ["prudente", "equilibrata", "azioni", "occasione"]) {
     const importi = d.ripartizioni && d.ripartizioni[chiave];
     if (!importi || typeof importi !== "object") continue;
     const puliti = {};
@@ -54,6 +55,7 @@ function pulisciStrumenti(dati) {
     importo: numeroPositivo(Number(d.importo)),
     programma,
     ripartizioni,
+    occasione: typeof d.occasione === "string" ? d.occasione.slice(0, 40) : "",
     ...altri,
   };
 }
@@ -215,18 +217,38 @@ function euroCompatto(numero) {
 // Le ripartizioni NON usano percentuali fisse: partono dalla tua composizione di oggi.
 //   - Più prudente: tutto negli ETF (che hai o che hai in programma)
 //   - Equilibrata: ETF e azioni nella stessa proporzione di oggi, così la composizione non cambia
-//   - Più sulle azioni: tutto nelle azioni (che hai o che hai in programma)
+//   - Più sulle azioni: 30% negli ETF e 70% nelle azioni (questa sì, con percentuali fisse)
+//   - Equilibrata + un'occasione: il 20% a un'occasione del cacciatore (la scegli tu), il resto come l'equilibrata
 // Dentro ogni gruppo: prima gli importi che hai scritto negli acquisti in programma, poi il resto
 // in proporzione al peso di oggi (un titolo che non hai ancora conta come la media del suo gruppo).
 // Ogni importo si può cambiare a mano.
 
 const COMMISSIONE_ORDINE = 1;   // Trade Republic: 1 € per ordine (0 € con un piano di accumulo)
 
+const QUOTA_ETF_PIU_AZIONI = 0.3;   // "Più sulle azioni": 30% dei soldi nuovi negli ETF, 70% nelle azioni
+const QUOTA_OCCASIONE = 0.2;       // "Equilibrata + un'occasione": all'occasione va il 20% (si cambia a mano)
+
 const RIPARTIZIONI = [
   ["prudente", "Più prudente", "Tutto negli ETF: cresce la parte più diversificata del portafoglio."],
   ["equilibrata", "Equilibrata", "ETF e azioni nella stessa proporzione di oggi: la composizione resta com'è."],
-  ["azioni", "Più sulle azioni", "Tutto nelle azioni: più concentrato, di solito si muove di più (in su e in giù)."],
+  ["azioni", "Più sulle azioni", "30% negli ETF e 70% nelle azioni: le azioni crescono, ma una parte continua ad andare negli ETF."],
+  ["occasione", "Equilibrata + un'occasione", "Il 20% a un'azienda tra le occasioni del cacciatore, il resto come l'equilibrata. " +
+    "Puoi scegliere un'altra occasione e cambiare gli importi: è una selezione da studiare, non un consiglio."],
 ];
+
+// Le occasioni tra cui scegliere (le prime 5 del cacciatore) e quella scelta: la tua, se è ancora nell'elenco, o la prima
+const elencoOccasioniInvestire = () => occasioni(3).slice(0, 5);
+function occasioneScelta() {
+  const elenco = elencoOccasioniInvestire();
+  return elenco.includes(strumenti.occasione) ? strumenti.occasione : elenco[0] || null;
+}
+
+// Le destinazioni di una ripartizione: per "Equilibrata + un'occasione" c'è anche l'occasione scelta
+function destinazioniRipartizione(chiave, destinazioni) {
+  const ticker = chiave === "occasione" ? occasioneScelta() : null;
+  if (!ticker || destinazioni.some((d) => d.chiave === ticker)) return destinazioni;
+  return [...destinazioni, { chiave: ticker, nome: nomeCorto(ticker), tipo: "Azione", valore: 0, previsto: 0, inProgramma: false, occasione: true }];
+}
 
 // I posti dove possono andare i soldi: i titoli che hai e gli acquisti in programma
 function destinazioniInvestire() {
@@ -282,7 +304,23 @@ function importiDiEsempio(chiave, importo, destinazioni) {
   const etf = destinazioni.filter((d) => d.tipo === "ETF");
   const azioni = destinazioni.filter((d) => d.tipo !== "ETF");
   if (chiave === "prudente") return etf.length ? dividiImporto(importo, etf) : null;
-  if (chiave === "azioni") return azioni.length ? dividiImporto(importo, azioni) : null;
+  if (chiave === "azioni") {
+    if (!azioni.length) return null;
+    if (!etf.length) return dividiImporto(importo, azioni);
+    const parteEtf = Math.round(importo * QUOTA_ETF_PIU_AZIONI);
+    return { ...dividiImporto(parteEtf, etf), ...dividiImporto(importo - parteEtf, azioni) };
+  }
+  if (chiave === "occasione") {
+    const ticker = occasioneScelta();
+    if (!ticker) return null;
+    // All'occasione il 20%; il resto come l'equilibrata, tra i titoli che hai e quelli in programma
+    const parte = Math.round(importo * QUOTA_OCCASIONE);
+    const resto = destinazioni.filter((d) => d.chiave !== ticker);
+    const base = resto.length ? importiDiEsempio("equilibrata", importo - parte, resto) : {};
+    const importi = { ...base };
+    importi[ticker] = (importi[ticker] || 0) + (resto.length ? parte : importo);
+    return importi;
+  }
   // Equilibrata: la proporzione di oggi (se il portafoglio è vuoto, metà e metà tra ciò che hai in programma)
   if (!etf.length || !azioni.length) return dividiImporto(importo, etf.length ? etf : azioni);
   const quota = quotaEtf(destinazioni) ?? 0.5;
@@ -458,19 +496,44 @@ function disegnaRipartizioni() {
     return;
   }
   for (const [chiave, nome, spiegazione] of RIPARTIZIONI) {
-    contenitore.appendChild(schedaRipartizione(chiave, nome, spiegazione, importo, destinazioni));
+    contenitore.appendChild(schedaRipartizione(chiave, nome, spiegazione, importo, destinazioniRipartizione(chiave, destinazioni)));
   }
+}
+
+// Il menu per scegliere l'occasione (ripartizione "Equilibrata + un'occasione")
+function menuOccasione() {
+  const etichetta = crea("label", "scelta-occasione", "Occasione ");
+  const menu = document.createElement("select");
+  for (const ticker of elencoOccasioniInvestire()) {
+    const s = analisi.titoli[ticker];
+    const opzione = document.createElement("option");
+    opzione.value = ticker;
+    opzione.textContent = `${nomeCorto(ticker)} · ${s.cacciatore.rispettati}/4 segnali`;
+    menu.appendChild(opzione);
+  }
+  menu.value = occasioneScelta();
+  menu.onchange = () => {
+    strumenti.occasione = menu.value;
+    delete strumenti.ripartizioni.occasione;   // altra azienda: si riparte dall'esempio
+    salvaStrumenti();
+    disegnaRipartizioni();
+  };
+  etichetta.appendChild(menu);
+  return etichetta;
 }
 
 function schedaRipartizione(chiave, nome, spiegazione, importo, destinazioni) {
   const scheda = crea("div", "ripartizione");
   scheda.appendChild(crea("h3", "", nome));
   scheda.appendChild(crea("p", "tenue", spiegazione));
+  if (chiave === "occasione" && occasioneScelta()) scheda.appendChild(menuOccasione());
   const { importi, aMano } = importiRipartizione(chiave, importo, destinazioni);
   if (!importi) {
     scheda.appendChild(crea("p", "vuoto", chiave === "prudente"
       ? "Non hai ETF né ETF in programma: aggiungine uno agli acquisti in programma per vedere questa ripartizione."
-      : "Non hai azioni né azioni in programma: aggiungine una agli acquisti in programma per vedere questa ripartizione."));
+      : chiave === "occasione"
+        ? (analisi.aggiornato ? "Oggi il cacciatore non ha occasioni con almeno 3 segnali su 4." : "Le occasioni arriveranno con il prossimo giro degli agenti.")
+        : "Non hai azioni né azioni in programma: aggiungine una agli acquisti in programma per vedere questa ripartizione."));
     return scheda;
   }
   const c = composizioneDopo(destinazioni, importi);
@@ -480,6 +543,7 @@ function schedaRipartizione(chiave, nome, spiegazione, importo, destinazioni) {
     const riga = corpo.insertRow();
     const nomeCella = crea("td", "nome-cella", r.nome);
     if (r.inProgramma) nomeCella.appendChild(crea("small", "tenue", r.valore > 0 ? " · in programma" : " · nuovo"));
+    else if (r.occasione) nomeCella.appendChild(crea("small", "tenue", " · occasione"));
     const cellaImporto = crea("td", "destra");
     const campo = document.createElement("input");
     campo.type = "text";
@@ -570,22 +634,23 @@ function testoInvestire() {
     righe.push(`- ${s.nome} (${ticker}, ${s.area || "?"}): ${s.cacciatore.rispettati} segnali su 4, ${s.cacciatore.punteggio} punti. ${s.cacciatore.motivo}`);
   }
 
-  titolo("Tre ripartizioni possibili (esempi calcolati dalla composizione di oggi)");
+  titolo("Quattro ripartizioni possibili (esempi calcolati dalla composizione di oggi)");
   const destinazioni = destinazioniInvestire();
   if (!importo || destinazioni.length === 0) righe.push("Nessuna: manca l'importo o non ci sono titoli e acquisti in programma.");
   else {
     for (const [chiave, nome, spiegazione] of RIPARTIZIONI) {
-      const { importi, aMano } = importiRipartizione(chiave, importo, destinazioni);
+      const dove = destinazioniRipartizione(chiave, destinazioni);
+      const { importi, aMano } = importiRipartizione(chiave, importo, dove);
       righe.push("", `--- ${nome}${aMano ? " (importi cambiati da me)" : ""} ---`, spiegazione);
-      if (!importi) { righe.push("Non disponibile (mancano titoli di questo tipo)."); continue; }
-      const c = composizioneDopo(destinazioni, importi);
+      if (!importi) { righe.push("Non disponibile (mancano titoli di questo tipo o occasioni)."); continue; }
+      const c = composizioneDopo(dove, importi);
       for (const r of c.righe.filter((x) => x.aggiunta > 0)) righe.push(`- ${r.nome}: ${euro(r.aggiunta)} (peso ${percUno(r.pesoPrima)} → ${percUno(r.pesoDopo)})`);
       if (c.quotaDopo !== null) righe.push(`Dopo: ${testoEtfAzioni(c.quotaDopo)}${c.quotaPrima !== null ? ` (oggi ${testoEtfAzioni(c.quotaPrima)})` : ""}. ${c.ordini} ordini.`);
     }
   }
 
   titolo("Note");
-  righe.push("Le ripartizioni sono esempi meccanici, non consigli: partono dalla mia composizione di oggi, senza percentuali fisse.");
+  righe.push("Le ripartizioni sono esempi meccanici, non consigli: partono dalla mia composizione di oggi (tranne \"Più sulle azioni\", 30% ETF e 70% azioni, e la quota del 20% all'occasione).");
   righe.push("Prezzi: Xetra (Yahoo Finance). Occasioni: regole meccaniche del cacciatore su dati pubblici (Finnhub, Yahoo).");
   return righe.join("\n");
 }

@@ -833,6 +833,37 @@ def prova_cronista():
         if gettone is not None:
             os.environ["GROQ_API_KEY"] = gettone
     assert spento["attiva"] is False and spento["titoli"] == {"A.DE": vecchio}
+    prova_eventi_cronista()
+
+
+def prova_eventi_cronista():
+    """Gli eventi futuri trovati nelle notizie (Calendario): date vere e future, notizie che esistono,
+    niente consigli; restano anche quando le notizie cambiano, finché la data non passa."""
+    import json as _json
+    from datetime import date
+    oggi = date(2026, 12, 5)
+    risposta = _json.dumps({"riassunto": "Il capo dell'azienda sarà ascoltato dal Senato americano sui chip.",
+                            "eventi": [{"n": 1, "data": "2026-12-10", "evento": "Il CEO testimonia al Senato USA"},
+                                       {"n": 1, "data": "2026-12-10", "evento": "Il CEO testimonia al Senato USA"},   # doppione
+                                       {"n": 2, "data": "2026-11-20", "evento": "Assemblea degli azionisti"},         # già passato
+                                       {"n": 9, "data": "2026-12-20", "evento": "Evento di una notizia che non c'è"},
+                                       {"n": 3, "data": "2026-13-45", "evento": "Data impossibile da leggere"},
+                                       {"n": 3, "data": "2029-01-01", "evento": "Troppo lontano per essere vero"},
+                                       {"n": 4, "data": "2027-01-15", "evento": "Momento giusto per comprare le azioni"},
+                                       {"n": 2, "data": "2027-02-03", "evento": "Assemblea straordinaria degli azionisti"}]})
+    letto = notiziario.leggi_risposta(risposta, notizie_finte(5), oggi)
+    assert [e["data"] for e in letto["eventi"]] == ["2026-12-10", "2027-02-03"], letto["eventi"]
+    assert letto["eventi"][0]["link"] == "https://esempio.it/0" and letto["eventi"][0]["fonte"] == "Giornale"
+    assert '"eventi"' in notiziario.ISTRUZIONI
+    # Un evento resta anche quando le notizie della settimana cambiano; sparisce quando la data è passata
+    titoli = {"N": {"nome": "Nvidia", "tipo": "Azione"}}
+    stato = notiziario.lavora({}, titoli, {"N": notizie_finte(3)}, "2026-12-05T12:00:00Z", chiedi=lambda m: risposta, pausa=0)
+    assert len(stato["titoli"]["N"]["eventi"]) == 2
+    senza = _json.dumps({"riassunto": "Nuovi chip presentati dall'azienda alla fiera di Las Vegas."})
+    stato = notiziario.lavora(stato, titoli, {"N": notizie_finte(3, 40)}, "2026-12-08T12:00:00Z", chiedi=lambda m: senza, pausa=0)
+    assert [e["data"] for e in stato["titoli"]["N"]["eventi"]] == ["2026-12-10", "2027-02-03"]
+    stato = notiziario.lavora(stato, titoli, {"N": notizie_finte(3, 40)}, "2026-12-11T12:00:00Z", chiedi=lambda m: senza, pausa=0)
+    assert [e["data"] for e in stato["titoli"]["N"]["eventi"]] == ["2027-02-03"]
 
 
 
@@ -1056,7 +1087,13 @@ def prova_backtest():
     # Sei mesi dopo il primo segnale A vale 120: +50%; la lista in media (A +50%, B 0%) +25%
     voce = segnali[-1]["seiMesi"]
     assert uguale(voce["titolo"], 0.5) and uguale(voce["lista"], 0.25)
-    assert uguale(voce["mondo"], mondo[primo + 126] / mondo[primo] - 1, 1e-4)
+    # 6 mesi esatti sul calendario: il FTSE All-World si misura fino all'ultima chiusura entro quel giorno
+    arrivo = backtest.piu_mesi(giorni[primo], 6)
+    fine = max(i for i, g in enumerate(giorni) if g <= arrivo)
+    assert uguale(voce["mondo"], mondo[fine] / mondo[primo] - 1, 1e-4)
+    # Mesi più corti: dal 31 agosto, 6 mesi dopo è l'ultimo giorno di febbraio
+    assert backtest.piu_mesi("2025-08-31", 6) == "2026-02-28" and backtest.piu_mesi("2023-08-31", 6) == "2024-02-29"
+    assert backtest.piu_mesi("2026-05-29", 6) == "2026-11-29" and backtest.piu_mesi("2026-12-15", 12) == "2027-12-15"
     assert calo["seiMesi"]["segnali"] >= 1 and risultato["azioni"] == 2 and risultato["conConti"] == 0
     # Senza la storia dei conti il secondo gruppo è vuoto (non si inventa niente)
     assert risultato["gruppi"][1]["segnali"] == 0 and risultato["gruppi"][1]["seiMesi"] is None

@@ -355,16 +355,17 @@ Scrivo un importo (es. 550 €) e la pagina mette insieme:
 - gli **acquisti in programma** (es. MSCI World Small Cap): nome, tipo (ETF o azione) e, se voglio, l'importo previsto.
   Scrivendo il nome di un titolo del portafoglio o della watchlist, tipo e sigla si riempiono da soli;
 - le **occasioni del momento** (le prime 5 del cacciatore, con il motivo);
-- **tre modi di dividere l'importo**, con la composizione che ne verrebbe (peso di ogni titolo prima → dopo,
+- **quattro modi di dividere l'importo**, con la composizione che ne verrebbe (peso di ogni titolo prima → dopo,
   quota di ETF e azioni, numero di ordini e commissioni a 1 € l'uno).
 
-Le ripartizioni **non usano percentuali fisse**: partono dalla composizione di oggi.
+Le ripartizioni partono dalla composizione di oggi; solo "Più sulle azioni" e la quota dell'occasione usano percentuali fisse.
 
 | Ripartizione | Come divide l'importo |
 |---|---|
 | Più prudente | tutto negli ETF (che ho o che ho in programma) |
 | Equilibrata | ETF e azioni nella stessa proporzione di oggi, così la composizione non cambia |
-| Più sulle azioni | tutto nelle azioni (che ho o che ho in programma) |
+| Più sulle azioni | 30% negli ETF e 70% nelle azioni (non tutto nelle azioni: una scelta che non farei) |
+| Equilibrata + un'occasione | il 20% a un'occasione del cacciatore (la prima, oppure una delle prime 5 scelta dal menu), il resto come l'equilibrata |
 
 Dentro ogni gruppo vanno prima gli importi previsti negli acquisti in programma, poi il resto in proporzione al peso
 di oggi (un titolo che non ho ancora conta come la media del suo gruppo); gli importi sono arrotondati all'euro.
@@ -376,10 +377,12 @@ cambiando l'importo totale o gli acquisti in programma si riparte dagli esempi.
 
 Un'ipotesi alla volta sul portafoglio di oggi, con le quote salvate nel browser (i conti si fanno nella pagina):
 
-- **Un titolo cambia** (es. "se Airbus scende del 20%"): valore prima e dopo, differenza in euro e in % del portafoglio,
-  nuovo peso del titolo e guadagno totale prima e dopo.
+- **Un titolo cambia** (es. "se Airbus scende del 20%"): in grande il valore del titolo prima e dopo e la differenza;
+  in piccolo sotto, il portafoglio intero prima e dopo e la differenza in % del portafoglio. Poi il nuovo peso del titolo
+  e il guadagno totale prima e dopo.
 - **Aggiungo dei soldi** (es. "se aggiungo 100 € di small cap"), a un titolo che ho, a uno di `data/titoli.json`
-  o a un acquisto in programma: peso di ogni titolo prima e dopo, quota di ETF e azioni.
+  o a un acquisto in programma: peso di ogni titolo prima e dopo, quota di ETF e azioni (niente "prima e dopo" in euro:
+  aggiungendo 100 € il portafoglio cresce di 100 €, non è un'informazione).
 - **Tutto il mercato** (es. "se le Borse mondiali scendono del 10%"): ogni titolo si muove come il suo **beta**
   (lo statistico: 2 anni di variazioni settimanali rispetto al FTSE All-World); senza beta si muove come il mercato.
 
@@ -424,7 +427,8 @@ delle quote, lui vende metà delle sue). Così il confronto è giusto anche con 
 - in % = risultato ÷ investito
 
 La pagina mostra una frase di riepilogo per tutte le azioni, un grafico del valore delle mie azioni e del gemello giorno
-per giorno (con l'investito tratteggiato) e una tabella per titolo, con il totale delle azioni e di tutto il portafoglio.
+per giorno (con l'investito tratteggiato) e una tabella per azione, con il loro totale. **Gli ETF non ci sono**: il gemello
+del FTSE All-World sarebbe lo stesso ETF, e il confronto misurerebbe solo commissione e prezzo d'acquisto, non una scelta.
 Prezzi: i file dei grafici (5 anni di chiusure Xetra). I dividendi incassati dalle azioni non sono contati, mentre l'ETF
 li reinveste nel prezzo (il confronto è un po' severo con le azioni); i titoli venduti del tutto non ci sono.
 
@@ -478,12 +482,20 @@ azioni di quel settore. È una fotografia del passato: non dice cosa succederà.
 | Riunioni sui tassi della BCE | pagina ufficiale del calendario BCE (`leggi_riunioni_bce`): i giorni della decisione con conferenza stampa |
 | Riunioni sui tassi della Fed | pagina ufficiale FOMC di federalreserve.gov (`leggi_riunioni_fed`): l'ultimo giorno di ogni riunione |
 | Dati sull'inflazione | **indicativi** (segnati con la ~): area euro l'ultimo giorno lavorativo del mese, USA verso il 12 del mese |
+| Eventi "Dalle notizie" dei miei titoli | il cronista (`notiziario.py`, AI gratuita di Groq) li cerca nei titoli delle notizie: audizioni, assemblee, lanci di prodotti, sentenze attese... con il link alla notizia |
 
 Le date delle riunioni le scarica `aggiorna_mercato.py` due volte al giorno (`lento.riunioniBce` e `lento.riunioniFed` in
 `data/mercato.json`; se una pagina non risponde restano quelle di prima). Per l'inflazione non esiste una fonte gratuita
 con le date in un formato leggibile da un programma (il calendario di Eurostat e quello dell'ufficio statistico americano
 non sono scaricabili da GitHub Actions), quindi la pagina mostra il periodo tipico e lo dice. Toccando una trimestrale o
 un dividendo si apre la pagina del titolo.
+
+Gli eventi **"Dalle notizie"** non hanno una fonte gratuita già pronta (un'audizione al Senato o un'assemblea non stanno in
+nessun calendario scaricabile): li trova il cronista nei titoli delle notizie dei miei titoli, nella stessa domanda a Groq
+del riassunto (nessuna richiesta in più). Si tengono solo eventi con una notizia vera, una data vera tra oggi e circa un
+anno e una descrizione senza parole da consiglio; restano anche quando le notizie della settimana cambiano, finché la
+data non è passata (al massimo 8 per titolo). Ogni evento ha il link alla notizia: l'AI può sbagliare la data, e un
+evento che nessuna notizia annuncia non compare.
 
 ### La prova del cacciatore: avrebbe funzionato?
 
@@ -493,7 +505,9 @@ sapere il futuro:
 
 - **segnale** = chiusura almeno il 15% sotto il massimo delle 252 sedute prima (`caloMinimo` dei criteri del cacciatore);
   al massimo un segnale per azione ogni 6 mesi (126 sedute), se no un lungo calo conterebbe più volte lo stesso acquisto;
-- per ogni segnale: variazione del prezzo dopo 126 sedute (6 mesi) e dopo 252 (un anno);
+- per ogni segnale: variazione del prezzo dopo 6 mesi e dopo un anno **esatti sul calendario** (dal 29 maggio al
+  29 novembre; se quel giorno la Borsa è chiusa vale l'ultima chiusura prima). Non in giorni di Borsa: ogni Borsa ha
+  le sue feste, e i segnali dello stesso giorno finirebbero in giorni diversi, con numeri diversi per il FTSE All-World;
 - due metri di paragone sugli stessi giorni: il **FTSE All-World** (VWCE) e la **media di tutte le azioni della lista**
   ("e se avessi scelto a caso?");
 - due gruppi: *solo il calo* (prezzi precisi) e *calo + utili + conti* (approssimati): utili degli ultimi 4 trimestri
@@ -502,9 +516,12 @@ sapere il futuro:
   trimestri finiti da almeno 60 giorni. Il debito non si prova (la storia gratuita non è affidabile), i giudizi degli
   analisti nemmeno (nessuna fonte gratuita del passato).
 
+In cima la pagina dice il risultato **in parole semplici** ("se avessi comprato ogni azione segnalata, un anno dopo
+avresti avuto in media X; con gli stessi soldi nel FTSE All-World Y; meglio N volte su 10"), e avvisa quando una media
+più alta del mercato arriva da pochi grandi successi (meglio del mercato meno di 5 volte su 10).
 Per ogni gruppo e orizzonte: segnali, risultato medio e mediano, quante volte in guadagno, le medie dei due metri di
 paragone e quante volte il segnale ha fatto meglio del FTSE All-World; sotto, gli ultimi 15 segnali di cui si sa già
-com'è andata a 6 mesi. Usa i file dei grafici (5 anni di prezzi, quindi circa 4 anni di controlli) e gira insieme agli
+com'è andata a 6 mesi, con in piccolo sotto quanto ha fatto il FTSE All-World negli stessi mesi. Usa i file dei grafici (5 anni di prezzi, quindi circa 4 anni di controlli) e gira insieme agli
 agenti, in `analisi.json` (`backtest`).
 
 **Limiti, scritti anche nella pagina:** la watchlist è fatta di aziende grandi *oggi* (quelle fallite o uscite non ci
@@ -892,6 +909,8 @@ americana che fa girare modelli open source; non è Grok di Elon Musk). Il fatto
   risposta strana) ci si ferma fino al giro dopo, e il registro di GitHub Actions dice perché.
 - **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
   Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Eventi futuri**: nella stessa risposta l'AI elenca gli eventi annunciati con una data (audizioni, assemblee, lanci,
+  sentenze attese); finiscono nel Calendario della pagina Strumenti (vedi lì le regole).
 - **Sicurezza della chiave**: sta solo nei Secrets di GitHub, non viene mai scritta nel registro e viaggia solo verso
   `api.groq.com` (il fattorino non segue rimandi verso altri siti).
 - **Prova dal vivo**: "Prova agenti" (a ogni pull request sui programmi, o a mano) chiede un riassunto di prova

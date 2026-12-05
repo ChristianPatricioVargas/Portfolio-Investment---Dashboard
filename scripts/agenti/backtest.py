@@ -7,8 +7,9 @@ Come funziona, in parole semplici:
   - si torna indietro nel tempo, all'ultimo giorno di Borsa di ogni mese degli ultimi anni ("i controlli");
   - a ogni controllo si guarda ogni azione della watchlist come l'avrebbe vista il cacciatore QUEL giorno,
     senza sapere niente del futuro: era scesa di almeno il 15% dal massimo dell'anno prima? (criterio CALO)
-  - se sì, è un "segnale"; si guarda poi cosa ha fatto il prezzo nei 6 e nei 12 mesi dopo
-    e lo si confronta con due metri di paragone sugli stessi mesi:
+  - se sì, è un "segnale"; si guarda poi cosa ha fatto il prezzo 6 e 12 mesi dopo, ESATTI SUL CALENDARIO
+    (dal 29 maggio al 29 novembre; se quel giorno la Borsa è chiusa vale l'ultima chiusura prima),
+    e lo si confronta con due metri di paragone sugli stessi giorni:
       * il FTSE All-World (l'ETF VWCE): "e se avessi comprato tutto il mondo?"
       * la media di tutte le azioni della watchlist, segnale o no: "e se avessi scelto a caso dalla lista?"
   - un'azione dà al massimo un segnale ogni 6 mesi (altrimenti un lungo calo conterebbe 6 volte lo stesso acquisto).
@@ -31,12 +32,13 @@ from bisect import bisect_right
 from datetime import date, timedelta
 from statistics import median
 
-VERSIONE = 1
+VERSIONE = 2                # 2 = orizzonti in mesi del calendario (prima in giorni di Borsa)
 SEDUTE_ANNO = 252          # giorni di Borsa in un anno: il "massimo dell'anno" guarda indietro di tanti giorni
-SEDUTE_SEI_MESI = 126
 PAUSA_SEGNALI = 126        # dopo un segnale, la stessa azione non ne dà un altro per circa 6 mesi
 GIORNI_PUBBLICAZIONE = 60  # un trimestre si considera "noto" 60 giorni dopo la sua fine
-ORIZZONTI = (("seiMesi", SEDUTE_SEI_MESI), ("unAnno", SEDUTE_ANNO))
+# I due orizzonti, in mesi del calendario (non in giorni di Borsa: ogni Borsa ha le sue feste, e così
+# i segnali dello stesso giorno finirebbero in giorni diversi, con numeri diversi per il FTSE All-World)
+ORIZZONTI = (("seiMesi", 6), ("unAnno", 12))
 ESEMPI = 15                # quanti segnali recenti mostrare nella pagina
 
 
@@ -75,12 +77,24 @@ def chiusura_a(giorni, chiusure, giorno):
     return chiusure[i] if i >= 0 else None
 
 
-def rendimento_dopo(giorni, chiusure, giorno, sedute):
-    """Da "giorno" a "sedute" giorni di Borsa dopo: (variazione, giorno di arrivo), o None se il futuro non c'è ancora."""
+def piu_mesi(giorno, mesi):
+    """"2026-05-29" + 6 mesi → "2026-11-29". Se il mese di arrivo è più corto (31 agosto + 6 mesi)
+    si prende il suo ultimo giorno (28 o 29 febbraio)."""
+    d = date.fromisoformat(giorno)
+    anno, mese = divmod(d.month - 1 + mesi, 12)
+    anno, mese = d.year + anno, mese + 1
+    ultimo = (date(anno + mese // 12, mese % 12 + 1, 1) - timedelta(days=1)).day
+    return date(anno, mese, min(d.day, ultimo)).isoformat()
+
+
+def rendimento_dopo(giorni, chiusure, giorno, mesi):
+    """Da "giorno" a "mesi" mesi dopo sul calendario (ultima chiusura fino a quel giorno compreso):
+    (variazione, giorno di arrivo), o None se il futuro non c'è ancora."""
     i = bisect_right(giorni, giorno) - 1
-    if i < 0 or giorni[i] != giorno or i + sedute >= len(giorni):
+    arrivo = piu_mesi(giorno, mesi)
+    if i < 0 or giorni[i] != giorno or arrivo > giorni[-1]:
         return None
-    return chiusure[i + sedute] / chiusure[i] - 1, giorni[i + sedute]
+    return chiusura_a(giorni, chiusure, arrivo) / chiusure[i] - 1, arrivo
 
 
 def pulisci(giorni, chiusure):
@@ -108,16 +122,17 @@ def segnali(prezzi, calo_minimo):
     return sorted(elenco, key=lambda s: (s["giorno"], s["sigla"]))
 
 
-def media_lista(prezzi, giorno, sedute):
-    """La media di quanto hanno fatto TUTTE le azioni della lista da "giorno" a "sedute" giorni di Borsa dopo
-    (il metro di paragone "scelta a caso")."""
+def media_lista(prezzi, giorno, mesi):
+    """La media di quanto hanno fatto TUTTE le azioni della lista da "giorno" a "mesi" mesi dopo
+    sul calendario (il metro di paragone "scelta a caso")."""
     valori = []
+    arrivo = piu_mesi(giorno, mesi)
     for giorni, chiusure in prezzi.values():
         if bisect_right(giorni, giorno) - 1 < SEDUTE_ANNO:      # azione che allora non aveva ancora un anno di prezzi
             continue
         i = bisect_right(giorni, giorno) - 1
-        if i + sedute < len(giorni) and giorni[i] >= (date.fromisoformat(giorno) - timedelta(days=7)).isoformat():
-            valori.append(chiusure[i + sedute] / chiusure[i] - 1)
+        if arrivo <= giorni[-1] and giorni[i] >= (date.fromisoformat(giorno) - timedelta(days=7)).isoformat():
+            valori.append(chiusura_a(giorni, chiusure, arrivo) / chiusure[i] - 1)
     return sum(valori) / len(valori) if valori else None
 
 
@@ -150,7 +165,8 @@ def prova(prezzi, mondo, storie, calo_minimo, oggi):
     storie = {sigla: storia dei conti (vedi conti_al)}; può mancare per qualche azione
     Restituisce il riassunto per la pagina, o None se i prezzi non bastano."""
     prezzi = {s: pulisci(*p) for s, p in prezzi.items()}
-    prezzi = {s: p for s, p in prezzi.items() if len(p[0]) > SEDUTE_ANNO + SEDUTE_SEI_MESI}
+    # Servono almeno un anno e mezzo di prezzi: un anno per il "massimo dell'anno" e sei mesi di futuro (circa 126 sedute)
+    prezzi = {s: p for s, p in prezzi.items() if len(p[0]) > SEDUTE_ANNO + PAUSA_SEGNALI}
     if not prezzi:
         return None
     mondo = pulisci(*mondo) if mondo else ([], [])
@@ -159,18 +175,20 @@ def prova(prezzi, mondo, storie, calo_minimo, oggi):
         giorni, chiusure = prezzi[s["sigla"]]
         utili, conti = conti_al(storie.get(s["sigla"]), s["giorno"])
         voce = dict(s, utili=utili, conti=conti)
-        for chiave, sedute in ORIZZONTI:
-            dopo = rendimento_dopo(giorni, chiusure, s["giorno"], sedute)
+        for chiave, mesi in ORIZZONTI:
+            dopo = rendimento_dopo(giorni, chiusure, s["giorno"], mesi)
             if not dopo:
                 continue
             variazione, arrivo = dopo
-            inizio_mondo, fine_mondo = chiusura_a(*mondo, s["giorno"]), chiusura_a(*mondo, arrivo)
-            if (s["giorno"], sedute) not in medie:
-                medie[(s["giorno"], sedute)] = media_lista(prezzi, s["giorno"], sedute)
+            # Il FTSE All-World sugli stessi giorni (se i suoi prezzi arrivano fino al giorno di arrivo)
+            inizio_mondo = chiusura_a(*mondo, s["giorno"])
+            fine_mondo = chiusura_a(*mondo, arrivo) if mondo[0] and mondo[0][-1] >= arrivo else None
+            if (s["giorno"], mesi) not in medie:
+                medie[(s["giorno"], mesi)] = media_lista(prezzi, s["giorno"], mesi)
             voce[chiave] = {
                 "titolo": round(variazione, 4),
                 "mondo": round(fine_mondo / inizio_mondo - 1, 4) if inizio_mondo and fine_mondo else None,
-                "lista": round(medie[(s["giorno"], sedute)], 4) if medie[(s["giorno"], sedute)] is not None else None,
+                "lista": round(medie[(s["giorno"], mesi)], 4) if medie[(s["giorno"], mesi)] is not None else None,
             }
         voci.append(voce)
 
