@@ -106,18 +106,20 @@ function disegnaRisultatoIpotesi() {
   else risultatoAggiungo(area, voci, $("ipotesi-titolo").value, numero);
 }
 
-// I tre numeri: valore oggi, valore dopo, differenza
+// Una casella con un numero grande e, se serve, una riga piccola sotto
+function cellaIpotesi(etichetta, valore, classe = "", nota = "", classeNota = classe) {
+  const c = crea("div", "numero-ipotesi");
+  c.append(crea("span", "etichetta", etichetta), crea("b", classe, valore));
+  if (nota) c.appendChild(crea("small", classeNota, nota));
+  return c;
+}
+
+// I tre numeri del portafoglio: valore oggi, valore dopo, differenza
 function numeriPrimaDopo(area, prima, dopo, etichettaDopo = "Dopo") {
   const riga = crea("div", "numeri-ipotesi");
-  const cella = (etichetta, valore, classe = "", nota = "") => {
-    const c = crea("div", "numero-ipotesi");
-    c.append(crea("span", "etichetta", etichetta), crea("b", classe, valore));
-    if (nota) c.appendChild(crea("small", classe, nota));
-    return c;
-  };
   const differenza = dopo - prima;
-  riga.append(cella("Oggi", euro(prima)), cella(etichettaDopo, euro(dopo)),
-    cella("Differenza", euro(differenza, true), classeColore(differenza), prima > 0 ? percUno(differenza / prima, true) + " del portafoglio" : ""));
+  riga.append(cellaIpotesi("Oggi", euro(prima)), cellaIpotesi(etichettaDopo, euro(dopo)),
+    cellaIpotesi("Differenza", euro(differenza, true), classeColore(differenza), prima > 0 ? percUno(differenza / prima, true) + " del portafoglio" : ""));
   area.appendChild(riga);
 }
 
@@ -130,10 +132,19 @@ function risultatoTitolo(area, voci, ticker, variazione) {
   }
   const prima = voci.reduce((s, v) => s + v.valore, 0);
   const dopo = prima + voce.valore * variazione;
-  numeriPrimaDopo(area, prima, dopo);
+  // In grande il titolo, in piccolo sotto il portafoglio intero
+  const titoloDopo = voce.valore * (1 + variazione);
+  const differenza = titoloDopo - voce.valore;
+  const riga = crea("div", "numeri-ipotesi");
+  riga.append(
+    cellaIpotesi(`${voce.nome} oggi`, euro(voce.valore), "", `portafoglio ${euro(prima)}`, "tenue"),
+    cellaIpotesi(`${voce.nome} dopo`, euro(titoloDopo), "", `portafoglio ${euro(dopo)}`, "tenue"),
+    cellaIpotesi("Differenza", euro(differenza, true), classeColore(differenza),
+      prima > 0 ? `portafoglio ${percUno(differenza / prima, true)}` : ""));
+  area.appendChild(riga);
   const investito = posizioni.reduce((s, p) => s + totali(p).investito, 0);
   area.appendChild(crea("p", "nota-barra",
-    `${voce.nome}: da ${euro(voce.valore)} a ${euro(voce.valore * (1 + variazione))}; il suo peso passerebbe da ` +
+    `Il peso di ${voce.nome} nel portafoglio passerebbe da ` +
     `${percUno(voce.valore / prima)} a ${percUno((voce.valore * (1 + variazione)) / dopo)}. ` +
     `Guadagno totale del portafoglio: da ${euro(prima - investito, true)} a ${euro(dopo - investito, true)}.`));
 }
@@ -173,8 +184,7 @@ function risultatoAggiungo(area, voci, dove, importo) {
     destinazioni.push({ chiave: dove, nome: nomeCorto(dove), tipo: info.tipo === "ETF" ? "ETF" : "Azione", valore: 0, previsto: 0, inProgramma: false });
   }
   const c = composizioneDopo(destinazioni, { [dove]: importo });
-  const prima = destinazioni.reduce((s, d) => s + d.valore, 0);
-  numeriPrimaDopo(area, prima, prima + importo, "Dopo l'acquisto");
+  // Niente "prima e dopo" in euro (aggiungendo 100 € il portafoglio cresce di 100 €): conta come cambiano i pesi
   const tabella = crea("table", "tabella");
   const corpo = intestaTabella(tabella, [["Titolo", ""], ["Peso oggi", "destra"], ["Peso dopo", "destra"]]);
   for (const r of c.righe.filter((x) => x.valore > 0 || x.aggiunta > 0)) {
@@ -193,6 +203,9 @@ function risultatoAggiungo(area, voci, dove, importo) {
 }
 
 // ---------- "E se…": le crisi del passato ----------
+
+// "-1.586 €" / "+12 €": senza centesimi, così le tre colonne delle crisi stanno anche sullo schermo del telefono
+const euroConSegnoTondo = (n) => (n > 0 ? "+" : n < 0 ? "-" : "") + euroTondo.format(Math.abs(n));
 
 function disegnaCrisi() {
   const area = $("crisi-portafoglio");
@@ -240,7 +253,7 @@ function disegnaCrisi() {
       if (x.come === "stima") stime = true;
       somme[i].euro += v.valore * x.variazione;
       const cella = crea("td", "numero destra " + classeColore(x.variazione), percUno(x.variazione, true) + (x.come === "stima" ? " *" : ""));
-      cella.appendChild(crea("small", "", euro(v.valore * x.variazione, true)));
+      cella.appendChild(crea("small", "", euroConSegnoTondo(v.valore * x.variazione)));
       riga.appendChild(cella);
     });
   }
@@ -249,7 +262,7 @@ function disegnaCrisi() {
   somma.appendChild(crea("td", "nome-cella", "Portafoglio"));
   somme.forEach((t) => {
     const cella = crea("td", "numero destra " + classeColore(t.euro), prima > 0 ? percUno(t.euro / prima, true) : "–");
-    cella.appendChild(crea("small", "", euro(t.euro, true)));
+    cella.appendChild(crea("small", "", euroConSegnoTondo(t.euro)));
     somma.appendChild(cella);
   });
   const scorri = crea("div", "scorri");

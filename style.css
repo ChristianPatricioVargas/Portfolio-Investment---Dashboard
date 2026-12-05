@@ -1699,6 +1699,10 @@ a.link { text-decoration: none; font-size: 12px; }
 .numero-ipotesi small { font-size: 11px; }
 .righe-crisi p { margin: 0 0 6px; font-size: 13px; }
 .tabella-crisi td small { display: block; font-size: 11px; opacity: 0.85; }
+.tabella-crisi td:first-child { white-space: normal; }
+.tabella-crisi td, .tabella-crisi th { padding-left: 4px; padding-right: 4px; }
+.scelta-occasione { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; font-size: 13px; color: var(--testo-tenue); }
+.scelta-occasione select { flex: 1; min-width: 0; }
 .tabella .riga-totale td { font-weight: 600; border-top: 2px solid var(--bordo); }
 
 /* Il piano di accumulo e i grafici semplici degli strumenti */
@@ -1763,9 +1767,13 @@ button.evento-calendario:hover { background: var(--carta-2); }
 .tipo-dividendo .tag-evento { background: var(--verde-sfondo); color: var(--verde); }
 .tipo-bce .tag-evento, .tipo-fed .tag-evento { color: var(--accento); }
 .tipo-inflazione .giorno-evento b { color: var(--testo-tenue); }
+.tipo-evento .tag-evento { background: var(--rosso-sfondo); color: var(--rosso); }
+.link-evento { display: inline-block; margin-top: 4px; font-size: 12px; color: var(--accento); text-decoration: none; }
+.link-evento:hover { text-decoration: underline; }
 
 /* La prova del cacciatore sul passato (agenti/backtest.js) */
 .titoletto { margin: 18px 0 4px; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--testo-tenue); }
 .tabella-backtest td:first-child { font-size: 13px; }
 .tabella-backtest td:first-child { white-space: normal; min-width: 8rem; }
 .tabella-backtest th { white-space: normal; }
+.dettaglio-backtest { display: block; margin-top: 6px; font-size: 13px; color: var(--testo-tenue); }

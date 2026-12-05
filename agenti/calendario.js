@@ -2,6 +2,8 @@
 //   - trimestrali dei tuoi titoli (la prossima data la dà Finnhub, nell'analisi degli agenti)
 //   - dividendi dei tuoi titoli (data e importo STIMATI dallo statistico, con il netto per le tue quote)
 //   - riunioni sui tassi della BCE e della Fed (date ufficiali, le scarica scripts/aggiorna_mercato.py)
+//   - eventi annunciati nelle notizie dei tuoi titoli (un'audizione al Senato, un'assemblea, un lancio...): li trova
+//     l'AI gratuita di Groq leggendo i titoli delle notizie (scripts/agenti/notiziario.py), con il link alla notizia
 //   - dati sull'inflazione (area euro e USA): nessuna fonte gratuita dà le date in un formato leggibile da un
 //     programma, quindi mettiamo il periodo di solito (fine mese per l'area euro, metà mese per gli USA) e lo diciamo
 // Il calendario segnala e spiega: non dice cosa fare.
@@ -10,6 +12,7 @@ const PERIODI_CALENDARIO = [[30, "1 mese"], [90, "3 mesi"], [180, "6 mesi"]];
 
 const TIPI_EVENTO = {
   trimestrale: "Trimestrale",
+  evento: "Dalle notizie",
   dividendo: "Dividendo",
   bce: "BCE",
   fed: "Fed",
@@ -70,6 +73,15 @@ function eventiCalendario(giorniAvanti) {
           (incasso ? `, per te circa ${prezzoIn(incasso.netto, incasso.valuta)} netti.` : ".") });
     }
   }
+  // Gli eventi trovati dall'AI nelle notizie dei tuoi titoli (data/riassunti.json)
+  for (const p of posizioni) {
+    for (const ev of ((riassunti.titoli || {})[p.ticker] || {}).eventi || []) {
+      if (!ev || typeof ev.data !== "string" || typeof ev.evento !== "string") continue;
+      eventi.push({ giorno: ev.data, tipo: "evento", ticker: p.ticker, titolo: `${nomeCorto(p.ticker)}: ${ev.evento}`,
+        testo: "Trovato dall'AI nei titoli delle notizie: controlla la notizia, la data può cambiare.",
+        link: typeof ev.link === "string" && ev.link.startsWith("https://") ? ev.link : "", fonte: ev.fonte || "" });
+    }
+  }
   const bce = lento.bce || {};
   for (const giorno of (lento.riunioniBce || {}).date || []) {
     eventi.push({ giorno, tipo: "bce", titolo: "La BCE decide i tassi dell'area euro",
@@ -116,8 +128,9 @@ function disegnaElencoCalendario(giorni) {
       area.appendChild(crea("h3", "mese-calendario", mese));
       meseCorrente = mese;
     }
-    const riga = crea(e.ticker ? "button" : "div", "evento-calendario tipo-" + e.tipo);
-    if (e.ticker) {
+    // Gli eventi dalle notizie hanno un link dentro: la riga non può essere un pulsante
+    const riga = crea(e.ticker && !e.link ? "button" : "div", "evento-calendario tipo-" + e.tipo);
+    if (e.ticker && !e.link) {
       riga.type = "button";
       riga.onclick = () => vaiAlTitolo(e.ticker);
     }
@@ -128,6 +141,13 @@ function disegnaElencoCalendario(giorni) {
     const testa = crea("div", "");
     testa.append(crea("span", "tag-evento", TIPI_EVENTO[e.tipo]), document.createTextNode(" " + e.titolo));
     testo.append(testa, crea("small", "", e.testo));
+    if (e.link) {
+      const notizia = crea("a", "link-evento", "Leggi la notizia" + (e.fonte ? ` (${e.fonte})` : "") + " ›");
+      notizia.href = e.link;
+      notizia.target = "_blank";
+      notizia.rel = "noopener noreferrer";
+      testo.appendChild(notizia);
+    }
     riga.append(quando, testo);
     area.appendChild(riga);
   }
@@ -138,7 +158,8 @@ function disegnaElencoCalendario(giorni) {
   $("nota-calendario").textContent =
     (mancano.length ? `Le date delle riunioni ${mancano.join(" e ")} arriveranno con il prossimo giro degli agenti. ` : "") +
     "Fonti: trimestrali da Finnhub; dividendi stimati dallo statistico (nessuna fonte gratuita dà la data annunciata); " +
-    "riunioni dalle pagine ufficiali di BCE e Federal Reserve. Le date dell'inflazione (con la ~) sono indicative: " +
+    "riunioni dalle pagine ufficiali di BCE e Federal Reserve; eventi \"Dalle notizie\" trovati dall'AI gratuita di Groq nei titoli " +
+    "delle notizie dei tuoi titoli (compaiono solo se una notizia li annuncia con una data). Le date dell'inflazione (con la ~) sono indicative: " +
     "Eurostat e l'ufficio statistico americano non le danno in un formato gratuito leggibile da un programma. " +
     "Le date possono cambiare: per una decisione importante controlla la fonte.";
 }

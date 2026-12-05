@@ -580,8 +580,8 @@
         <section class="riquadro">
           <h2>Ho dei soldi da investire</h2>
           <p class="suggerimento">Scrivi quanto vuoi investire: la pagina mette insieme la situazione (composizione, acquisti
-            in programma, occasioni) e ti mostra tre modi di dividere l'importo, con la composizione che ne verrebbe.
-            Le tre ripartizioni sono <strong>esempi calcolati dalla tua composizione di oggi</strong>, non percentuali fisse:
+            in programma, occasioni) e ti mostra quattro modi di dividere l'importo, con la composizione che ne verrebbe.
+            Le ripartizioni sono <strong>esempi calcolati dalla tua composizione di oggi</strong>:
             puoi cambiare ogni importo, e la scelta resta tua.</p>
           <div class="campo-con-pulsante campo-importo">
             <input id="importo-investire" type="text" inputmode="decimal" placeholder="es. 550" aria-label="Importo da investire, in euro">
@@ -626,7 +626,7 @@
             </section>
             <section class="riquadro">
               <h2>Fatti aiutare a ragionare</h2>
-              <p class="suggerimento">Copia la situazione e le tre ripartizioni e incollale in una chat con Claude.</p>
+              <p class="suggerimento">Copia la situazione e le quattro ripartizioni e incollale in una chat con Claude.</p>
               <button type="button" class="pulsante" id="copia-investire">Copia per l'analisi</button>
               <p class="nota-riquadro" id="esito-copia-investire" hidden></p>
               <textarea id="testo-investire" rows="8" readonly hidden aria-label="Testo per l'analisi"></textarea>
@@ -636,7 +636,7 @@
         </div>
 
         <section class="riquadro">
-          <h2>Tre modi di dividerlo</h2>
+          <h2>Quattro modi di dividerlo</h2>
           <p class="suggerimento" id="spiega-ripartizioni"></p>
           <div class="ripartizioni" id="investire-ripartizioni"></div>
         </section>
@@ -709,9 +709,10 @@
       <div class="strumento" data-strumento="mercato" hidden>
         <section class="riquadro">
           <h2>Le mie azioni battono il FTSE All-World?</h2>
-          <p class="suggerimento">Per ogni acquisto la pagina immagina un "gemello": gli stessi euro, lo stesso giorno, nell'ETF
-            del FTSE All-World (VWCE); quando vendi, il gemello vende la stessa parte. Così il confronto è giusto anche
-            se hai comprato in giorni diversi.</p>
+          <p class="suggerimento">Scegliere azioni singole costa tempo e rischio: ha reso più della scelta semplice? Per ogni
+            acquisto di un'azione la pagina immagina un "gemello" che, lo stesso giorno, mette gli stessi euro nell'ETF del
+            FTSE All-World (VWCE); quando vendi, il gemello vende la stessa parte. Se le tue azioni fanno meglio del gemello,
+            le tue scelte hanno battuto il mercato. Su pochi mesi dice poco: conta su anni.</p>
           <p class="frase-agente" id="frase-confronto"></p>
           <div id="grafico-confronto" class="area-grafico-strumento"></div>
           <div id="tabella-confronto"></div>
@@ -747,7 +748,8 @@
       <div class="strumento" data-strumento="calendario" hidden>
         <section class="riquadro">
           <h2>Calendario dei prossimi mesi</h2>
-          <p class="suggerimento">Trimestrali e dividendi dei tuoi titoli, riunioni sui tassi della BCE e della Fed, dati
+          <p class="suggerimento">Trimestrali e dividendi dei tuoi titoli, eventi annunciati nelle loro notizie (per esempio
+            un'audizione al Senato o un'assemblea degli azionisti), riunioni sui tassi della BCE e della Fed, dati
             sull'inflazione. Sono i giorni in cui i prezzi possono muoversi di più: sapere che arrivano aiuta a non farsi sorprendere.</p>
           <div class="selettore selettore-ipotesi" id="periodo-calendario" role="group" aria-label="Quanto avanti guardare"></div>
           <div id="elenco-calendario"></div>
@@ -759,10 +761,12 @@
       <div class="strumento" data-strumento="passato" hidden>
         <section class="riquadro">
           <h2>Il cacciatore avrebbe funzionato?</h2>
-          <p class="suggerimento">Si torna indietro all'ultimo giorno di ogni mese degli ultimi anni e si guarda ogni azione della
-            watchlist come l'avrebbe vista il cacciatore quel giorno, senza sapere il futuro. Ogni volta che un'azione era scesa
-            abbastanza dal massimo dell'anno c'è un "segnale": poi si guarda cosa ha fatto nei 6 e 12 mesi dopo, contro il
-            FTSE All-World e contro la media di tutte le azioni della lista negli stessi mesi.</p>
+          <p class="suggerimento">La domanda è: <strong>se negli ultimi anni avessi comprato le azioni segnalate dal cacciatore,
+            sarebbe andata meglio che comprare il FTSE All-World?</strong> Il programma torna indietro alla fine di ogni mese
+            degli ultimi anni e guarda le azioni della watchlist come le avrebbe viste il cacciatore quel giorno, senza sapere
+            il futuro. Ogni volta che un'azione era scesa abbastanza dal massimo dell'anno conta un "segnale", come se
+            l'avessi comprata quel giorno. Poi guarda quanto valeva 6 mesi e un anno dopo, e lo confronta con il FTSE All-World
+            negli stessi mesi.</p>
           <div class="selettore selettore-ipotesi" id="orizzonte-backtest" role="group" aria-label="Dopo quanto tempo"></div>
           <p class="frase-agente" id="frase-backtest"></p>
           <div id="tabella-backtest"></div>
