@@ -17,7 +17,10 @@ Una volta al giorno (al primo giro dopo la mezzanotte UTC):
   - le candele giornaliere degli ultimi 5 anni: la strategia a PIÙ GIORNI guarda il giorno appena finito;
   - le "prove sul passato" delle due strategie (60 giorni per l'intraday, 2 anni per l'altra);
   - la correlazione tra Bitcoin e il Nasdaq 100 negli ultimi 90 giorni di Borsa;
-  - la classifica dei backtest: regole semplici provate sugli ultimi 2 anni di Bitcoin, contro "tenere Bitcoin".
+  - la classifica dei backtest: regole semplici provate sugli ultimi 2 anni di Bitcoin, contro "tenere Bitcoin";
+  - la SCHEDA di ogni criptovaluta della tabella (pagina Mercato): le candele giornaliere di 5 anni in euro
+    (data/grafici/<sigla>-EUR.json, come per le azioni), l'analisi tecnica fatta dallo stesso agente delle azioni,
+    e "Le informazioni" di CoinGecko con la descrizione di Wikipedia (due schede per giro, una volta a settimana).
 
 Cosa scrive: data/cripto.json (solo dati pubblici e soldi finti: niente di personale).
 Se una fonte non risponde restano i dati del giro prima.
@@ -26,9 +29,11 @@ Se una fonte non risponde restano i dati del giro prima.
 import json
 import os
 import sys
+import time
 import urllib.request
 from datetime import datetime, timezone
 
+from aggiorna_analisi import CARTELLA_GRAFICI, cerca_su_wikipedia, nome_file_grafico
 from aggiorna_prezzi import CARTELLA_DATI, leggi_json
 from agenti import cripto, tecnico
 from agenti.yahoo import Yahoo
@@ -40,6 +45,12 @@ MERCATI_COINGECKO = ("coins/markets?vs_currency=eur&order=market_cap_desc&per_pa
                      "&price_change_percentage=24h,7d,30d")
 PRESENTAZIONE = "PortafoglioDashboard/1.0 (progetto personale open source)"
 FORMATO_ORA = "%Y-%m-%dT%H:%M:%SZ"
+MONETA_COINGECKO = ("coins/{}?localization=false&tickers=false&market_data=true&community_data=false"
+                    "&developer_data=false&sparkline=false")
+INFO_PER_GIRO = 2               # quante schede ricevono "Le informazioni" a ogni giro (vedi completa_informazioni)
+PAUSA_COINGECKO = 6             # secondi tra una richiesta e l'altra: l'accesso gratuito ne vuole poche al minuto
+# Per Wikipedia: si cerca "<nome> criptovaluta" (o "cryptocurrency"), così non trova altro con lo stesso nome
+PAROLE_WIKI_CRIPTO = (("it", "criptovaluta", "Wikipedia"), ("en", "cryptocurrency", "Wikipedia in inglese"))
 GIORNI_PROVA_INTRADAY = 60      # Yahoo dà le candele di 15 minuti solo degli ultimi 60 giorni
 ANNI_PROVA_GIORNI = 2
 
@@ -53,6 +64,58 @@ def scarica_coingecko(percorso):
     richiesta = urllib.request.Request(INDIRIZZO_COINGECKO + percorso, headers=intestazioni)
     with urllib.request.urlopen(richiesta, timeout=30) as risposta:
         return json.load(risposta)
+
+
+def aggiorna_schede(mercati, vecchie, yahoo, errori):
+    """Le schede delle criptovalute della tabella, una volta al giorno: grafico e analisi tecnica da Yahoo.
+    Restituisce {"BTC-EUR": scheda}: solo le criptovalute della tabella di oggi (le altre si dimenticano).
+    Se Yahoo non risponde (o non ha quella moneta), per quella criptovaluta resta la parte di prima."""
+    schede = {}
+    for m in mercati:
+        sigla = cripto.sigla_yahoo(m["sigla"])
+        scheda = dict(vecchie.get(sigla) or {})
+        scheda.update({"id": m["id"], "nome": m["nome"], "sigla": m["sigla"]})
+        # 1. Grafico e analisi tecnica (le candele giornaliere in euro, 5 anni)
+        try:
+            grafico = yahoo.grafico(sigla, "5y", "1d")
+            storia = tecnico.storia(grafico)
+            giorni, valori = tecnico.ultimi_anni(*tecnico.chiusure(grafico))
+            nuova, _ = tecnico.analizza(giorni, valori, "EUR")
+            if not storia or nuova is None:
+                raise ValueError("storia dei prezzi troppo breve")
+            CARTELLA_GRAFICI.mkdir(exist_ok=True)
+            (CARTELLA_GRAFICI / nome_file_grafico(sigla)).write_text(
+                json.dumps(storia, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
+            scheda["tecnica"] = nuova
+        except Exception as errore:
+            errori.append(f"grafico {sigla}: {type(errore).__name__}: {errore}")
+        schede[sigla] = scheda
+        print(f"Scheda {sigla}: {'con' if scheda.get('tecnica') else 'SENZA'} grafico")
+    return schede
+
+
+def completa_informazioni(schede, oggi, errori, quante=INFO_PER_GIRO):
+    """"Le informazioni" di CoinGecko e la descrizione di Wikipedia, POCHE ALLA VOLTA: l'accesso gratuito di
+    CoinGecko dice "troppe richieste" già dopo tre o quattro richieste di fila. I giri sono ogni 15-30 minuti,
+    quindi in un'ora tutte le schede le hanno; poi si rinnovano una volta a settimana."""
+    stato_wiki, chieste = {}, 0
+    for sigla, scheda in schede.items():
+        if chieste >= quante or not cripto.info_da_rinnovare(scheda, oggi):
+            continue
+        time.sleep(PAUSA_COINGECKO)
+        chieste += 1
+        try:
+            info = cripto.leggi_info(scarica_coingecko(MONETA_COINGECKO.format(scheda["id"])))
+        except Exception as errore:
+            errori.append(f"CoinGecko {scheda['id']}: {type(errore).__name__}: {errore}")
+            break                         # CoinGecko ha detto no: si riprova al giro dopo
+        if not info:
+            continue
+        scheda.update({"info": info, "infoDel": oggi})
+        testo, fonte, link = cerca_su_wikipedia(scheda["nome"], stato_wiki, PAROLE_WIKI_CRIPTO)
+        if testo:
+            scheda.update({"descrizione": testo, "fonteDescrizione": fonte, "linkDescrizione": link})
+        print(f"Informazioni {sigla}: {'con' if testo else 'senza'} descrizione")
 
 
 def regole_testo():
@@ -172,6 +235,16 @@ def main():
         except Exception as errore:
             errori.append(f"lavoro del giorno: {type(errore).__name__}: {errore}")
 
+    # Le schede delle criptovalute della tabella (una volta al giorno, e quando la tabella cambia)
+    schede = vecchio.get("schede") or {}
+    nella_tabella = {cripto.sigla_yahoo(m["sigla"]) for m in mercati}
+    if mercati and (vecchio.get("schedeDel") != oggi or forza or nella_tabella != set(schede)):
+        schede = aggiorna_schede(mercati, schede, yahoo, errori)
+        schede_del = oggi
+    else:
+        schede_del = vecchio.get("schedeDel")
+    completa_informazioni(schede, oggi, errori)
+
     # La correlazione tra Bitcoin e il Nasdaq 100 (una volta al giorno): tutti e due in dollari, chiusure di Yahoo
     correlazione = vecchio.get("correlazione")
     if (correlazione or {}).get("giorno") != oggi or forza:
@@ -207,6 +280,8 @@ def main():
         "regole": regole_testo(),
         "strategie": strategie,
         "giornaliero": giornaliero,
+        "schede": schede,                     # la scheda di ogni criptovaluta della tabella: tecnica e informazioni
+        "schedeDel": schede_del,
     }
     # Il resto del file (es. dominanza e correlazione, aggiunti dagli altri punti) resta com'era se non lo tocchiamo
     for chiave, valore in vecchio.items():

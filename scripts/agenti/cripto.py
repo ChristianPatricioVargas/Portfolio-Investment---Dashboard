@@ -35,7 +35,8 @@ MAX_GIORNI_STORIA = 400       # quanti giorni tenere nelle storie (valore delle 
 # Le monete "stabili" (valgono sempre 1 dollaro o 1 euro) e quelle "impacchettate" (copie di altre):
 # non si muovono da sole, quindi non le mostriamo tra le criptovalute più grandi
 STABILI = {"usdt", "usdc", "usde", "dai", "fdusd", "usds", "pyusd", "tusd", "usd1", "usdd", "busd", "susde", "usdtb",
-           "bsc-usd", "rlusd", "eurc", "eurs", "usdg", "usdf", "bfusd"}
+           "bsc-usd", "rlusd", "eurc", "eurs", "usdg", "usdf", "bfusd",
+           "figr_heloc"}          # Figure Heloc: prestiti per la casa trasformati in "gettoni", non una criptovaluta vera
 IMPACCHETTATE = ("wrapped", "staked", "bridged", "liquid staked")
 
 # Le due criptovalute delle strategie (sigle di Yahoo, in euro) e il loro nome
@@ -92,6 +93,51 @@ def leggi_globale(dati):
             "ethereum": round(quote["eth"], 2) if isinstance(quote.get("eth"), (int, float)) else None,
             "capTotale": totale if isinstance(totale, (int, float)) else None,
             "capOggi": round(variazione / 100, 5) if isinstance(variazione, (int, float)) else None}
+
+
+# ---------- La scheda di ogni criptovaluta (pagina Mercato) ----------
+# Per le criptovalute della tabella: grafico e analisi tecnica (con le candele giornaliere di Yahoo, in euro)
+# e "Le informazioni" da CoinGecko. Le monete non hanno bilanci: al posto dei conti dell'azienda ci sono
+# nascita, monete in circolazione e massime possibili, massimo storico.
+
+GIORNI_INFO = 7               # le informazioni (e la descrizione di Wikipedia) si rinnovano una volta a settimana
+
+
+def sigla_yahoo(sigla):
+    """La sigla di Yahoo in euro di una criptovaluta: "btc" → "BTC-EUR". È anche la chiave della sua scheda."""
+    return f"{str(sigla).upper()}-EUR"
+
+
+def leggi_info(dati):
+    """Dalla risposta di CoinGecko /coins/{id}: le informazioni da mostrare. None se la risposta è strana.
+    - nascita: il giorno del primo blocco ("genesis"), se CoinGecko lo conosce;
+    - inCircolazione: quante monete esistono oggi; massime: quante ne potranno esistere al massimo (None = senza limite);
+    - massimo: il prezzo più alto di sempre in euro, con il giorno."""
+    if not isinstance(dati, dict) or not dati.get("id"):
+        return None
+    m = dati.get("market_data") or {}
+    numero = lambda v: v if isinstance(v, (int, float)) and v > 0 else None
+    sito = [l for l in ((dati.get("links") or {}).get("homepage") or []) if isinstance(l, str) and l.startswith("https://")]
+    return {
+        "nascita": str(dati.get("genesis_date") or "")[:10] or None,
+        "rango": dati.get("market_cap_rank") if isinstance(dati.get("market_cap_rank"), int) else None,
+        "inCircolazione": numero(m.get("circulating_supply")),
+        "massime": numero(m.get("max_supply")),
+        "totali": numero(m.get("total_supply")),
+        "massimo": numero((m.get("ath") or {}).get("eur")),
+        "dataMassimo": str((m.get("ath_date") or {}).get("eur") or "")[:10] or None,
+        "algoritmo": str(dati.get("hashing_algorithm") or "") or None,
+        "sito": sito[0] if sito else None,
+    }
+
+
+def info_da_rinnovare(scheda, oggi, giorni=GIORNI_INFO):
+    """Vero se la scheda non ha le informazioni o le ha da più di "giorni" giorni."""
+    del_giorno = (scheda or {}).get("infoDel")
+    if not del_giorno:
+        return True
+    limite = (datetime.strptime(oggi, "%Y-%m-%d") - timedelta(days=giorni)).strftime("%Y-%m-%d")
+    return del_giorno <= limite
 
 
 def aggiorna_storia(storia, giorno, valore, massimo=MAX_GIORNI_STORIA):

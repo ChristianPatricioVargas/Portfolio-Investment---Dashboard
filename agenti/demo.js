@@ -295,15 +295,16 @@ function disegnaSchedeDemo(v) {
       sigla = (trovata ? trovata[1] : r.nome).slice(0, 6);
       colori = COLORI_SIGLA[[...sigla].reduce((somma, c) => somma + c.charCodeAt(0), 0) % COLORI_SIGLA.length];
     }
-    let riga2 = r.tipo + (r.prezzo ? " · ora " + euro(r.prezzo) : " · prezzo di oggi mancante");
-    if (!ticker) riga2 += " · la sua pagina arriverà con le cripto in Mercato";
+    // La pagina da aprire: quella del titolo, o la scheda della criptovaluta ("cripto:bitcoin" → "BTC-EUR")
+    const pagina = ticker || (r.chiave.startsWith("cripto:") ? siglaDaIdCripto(r.chiave.slice(7)) : null);
+    const riga2 = r.tipo + (r.prezzo ? " · ora " + euro(r.prezzo) : " · prezzo di oggi mancante");
     area.appendChild(creaScheda({
       sigla, colori, nome: r.nome.replace(/ \([^)]+\)$/, ""), tipo: r.tipo,
       riga1: `${quantitaDemo(r.quantita)} ${r.tipo === "Cripto" ? "" : "quote "}· prezzo medio ${euro(r.costo / r.quantita)}`,
       riga2, valore: euro(r.valore), chip: r.costo > 0 ? percentuale(r.risultato / r.costo) : "",
       classeChip: classeColore(r.risultato),
-      // Un titolo apre la sua pagina in versione demo; le cripto per ora non hanno una pagina
-      tocco: ticker ? () => { arrivatoDaDentro = true; location.hash = "demo-titolo=" + encodeURIComponent(ticker); } : null,
+      // Si apre la pagina del titolo (o la scheda della criptovaluta) in versione demo
+      tocco: pagina ? () => { arrivatoDaDentro = true; location.hash = "demo-titolo=" + encodeURIComponent(pagina); } : null,
     }));
   }
 }
@@ -662,29 +663,38 @@ function disegnaContiPassati() {
 
 let ordineInSospesoDemo = null;   // lo strumento da mettere nel modulo quando torni alla Demo
 
-// Si può aprire la pagina demo di un titolo se è (o è stato) nel conto demo
+// La chiave del conto demo di una pagina: "SAP.DE" → "titolo:SAP.DE"; la criptovaluta "BTC-EUR" → "cripto:bitcoin"
+function chiaveDemoDi(ticker) {
+  const voce = analisi.titoli[ticker];
+  return voce && voce.gruppo === "cripto" && voce.cripto ? "cripto:" + voce.cripto.id : "titolo:" + ticker;
+}
+
+// Si può aprire la pagina demo di un titolo (o di una criptovaluta) se è (o è stato) nel conto demo
 function titoloNelContoDemo(ticker) {
   const conto = demo.conto;
-  const chiave = "titolo:" + ticker;
+  const chiave = chiaveDemoDi(ticker);
   return Boolean(conto) && (Boolean(conto.posizioni[chiave]) || conto.operazioni.some((o) => o.chiave === chiave));
 }
 
 // Le operazioni demo di un titolo, per i pallini del grafico (agenti/grafico.js)
 function operazioniDemoDelTitolo(ticker) {
   const conto = demo.conto;
-  const lista = conto ? conto.operazioni.filter((o) => o.chiave === "titolo:" + ticker) : [];
+  const chiave = chiaveDemoDi(ticker);
+  const lista = conto ? conto.operazioni.filter((o) => o.chiave === chiave) : [];
   const voce = (o) => ({ data: giornoLocale(o.quando), quote: o.quantita, importo: o.quantita * o.prezzo });
   return { acquisti: lista.filter((o) => o.verso === "compra").map(voce), vendite: lista.filter((o) => o.verso === "vendi").map(voce) };
 }
 
 function disegnaPosizioneDemoTitolo() {
-  const chiave = "titolo:" + tickerAperto;
+  const chiave = chiaveDemoDi(tickerAperto);
   const p = demo.conto && demo.conto.posizioni[chiave];
   const strumento = trovaStrumentoDemo(chiave);
   $("sezione-demo-titolo").hidden = false;
   // La riga sotto il prezzo non deve dire "non hai questo titolo in portafoglio": qui conta il conto demo
   const fonte = $("fonte-prezzi-titolo");
-  fonte.textContent = fonte.textContent.replace(" · non hai questo titolo in portafoglio", "") + " · versione demo";
+  if (!fonte.textContent.includes("versione demo")) {
+    fonte.textContent = fonte.textContent.replace(" · non hai questo titolo in portafoglio", "") + " · versione demo";
+  }
   const griglia = $("numeri-demo-titolo");
   griglia.innerHTML = "";
   if (p) {
@@ -692,13 +702,13 @@ function disegnaPosizioneDemoTitolo() {
     const valore = prezzo ? p.quantita * prezzo : p.costo;
     const risultato = valore - p.costo;
     aggiungiDato(griglia, "Quote", quantitaDemo(p.quantita));
-    aggiungiDato(griglia, "Prezzo medio", euro(p.costo / p.quantita));
+    aggiungiDato(griglia, "Prezzo medio", prezzoIn(p.costo / p.quantita, "EUR"));
     aggiungiDato(griglia, "Valore", euro(valore));
     aggiungiDato(griglia, "Risultato", `${euro(risultato, true)} (${percUno(risultato / p.costo, true)})`, classeColore(risultato));
   }
   $("nota-demo-titolo").textContent = (p ? "" : "Non hai più questo titolo nel conto demo. ") +
     "Sul grafico vedi solo le tue operazioni finte: blu gli acquisti, rossi le vendite. Le linee che disegni qui restano separate da quelle della pagina vera." +
-    (strumento && strumento.nota ? ` Prezzo ${strumento.nota}.` : "");
+    (strumento && strumento.nota ? ` Prezzo: ${strumento.nota.replace(/^prezzo /i, "")}.` : "");
   $("demo-titolo-compra").disabled = !(strumento && strumento.prezzo > 0);
   $("demo-titolo-vendi").hidden = !p;
 }
@@ -708,7 +718,7 @@ function apriOrdineDemo(verso) {
   demo.scelto = "conto";
   salvaDemo();
   versoOrdineDemo = verso;
-  ordineInSospesoDemo = "titolo:" + tickerAperto;
+  ordineInSospesoDemo = chiaveDemoDi(tickerAperto);
   location.hash = "demo";
 }
 

@@ -535,6 +535,7 @@ function disegnaParti() {
   disegnaAvvocato();
   disegnaTesi();
   disegnaDallaMappa();
+  disegnaSchedaCripto();       // agenti/cripto.js: per una criptovaluta, "Le informazioni" al posto delle parti delle aziende
 }
 
 // La parte della pagina del titolo che riguarda la TUA posizione
@@ -1558,6 +1559,9 @@ async function avvia() {
       const datiRiassunti = await rispostaRiassunti.json().catch(() => null);
       if (datiRiassunti && datiRiassunti.titoli) riassunti = datiRiassunti;
     }
+    // Le criptovalute con la loro scheda entrano nell'analisi (agenti/cripto.js): così si apre la loro pagina
+    await caricaCripto();
+    unisciSchedeCripto();
   } catch (errore) {
     /* niente grafici, pazienza */
   }

@@ -435,23 +435,36 @@
       </section>
 
       <div class="griglia-mercato">
-        <!-- 2. Paura e avidità: l'umore del mercato delle azioni (calcolato da noi) e delle criptovalute -->
+        <!-- 2. Paura e avidità: l'umore del mercato delle azioni (calcolato da noi). Quello delle criptovalute
+             è nel blocco "Criptovalute" qui sotto -->
         <section class="riquadro" id="sezione-paura" hidden>
           <h2>Paura e avidità</h2>
           <p class="suggerimento">L'umore del mercato, da 0 (paura estrema: si vende) a 100 (avidità estrema: si compra).
             Descrive il presente: non dice dove andranno i prezzi.</p>
-          <div class="indicatori-paura">
+          <div class="indicatori-paura una-sola">
             <div class="indicatore-paura" id="paura-azioni"></div>
-            <div class="indicatore-paura" id="paura-cripto"></div>
           </div>
           <details class="glossario" id="spiega-paura">
             <summary>Come è calcolato quello delle azioni?</summary>
             <p>È la media di quattro pezzi, ognuno da 0 a 100, calcolati ogni 30 minuti con i prezzi gratuiti di Yahoo
               (l'indice "Fear &amp; Greed" della CNN funziona in modo simile, ma non è gratuito da scaricare):</p>
             <ul class="pezzi-paura" id="pezzi-paura"></ul>
-            <p>Quello delle criptovalute è l'indice di alternative.me: guarda volatilità, volumi e umore sui social del Bitcoin.</p>
           </details>
           <p class="fonte-notizie" id="fonte-paura"></p>
+        </section>
+
+        <!-- 2b. Le criptovalute (agenti/cripto.js): su tutta la larghezza; sugli schermi larghi
+             "I numeri dell'economia" va accanto a paura e avidità (grid-auto-flow: dense) -->
+        <section class="riquadro riquadro-largo" id="sezione-cripto" hidden>
+          <h2>Criptovalute</h2>
+          <p class="suggerimento">Le dieci criptovalute più grandi (senza le monete "stabili", che valgono sempre un dollaro).
+            Si muovono molto più delle azioni: in un giorno possono salire o scendere del 10% e più. Tocca una riga per aprirne la scheda.</p>
+          <div class="testa-cripto">
+            <div class="indicatore-paura" id="paura-cripto"></div>
+            <div id="numeri-cripto"></div>
+          </div>
+          <div id="elenco-cripto"></div>
+          <p class="fonte-notizie" id="fonte-cripto"></p>
         </section>
 
         <!-- 3. I numeri dell'economia: tassi, inflazione, cambio, petrolio, oro -->
@@ -904,20 +917,6 @@
         </section>
       </div>
 
-      <!-- 2. Le criptovalute più grandi, con i prezzi di CoinGecko (agenti/cripto.js) -->
-      <div class="parte-demo" data-parte="cripto" hidden>
-        <section class="riquadro">
-          <h2>Criptovalute</h2>
-          <p class="suggerimento">Le dieci criptovalute più grandi (senza le monete "stabili", che valgono sempre un dollaro).
-            Si muovono molto più delle azioni: in un giorno possono salire o scendere del 10% e più.
-            "Prova" le mette nel modulo d'acquisto del conto demo, con soldi finti.</p>
-          <div id="numeri-cripto"></div>
-          <div id="elenco-cripto"></div>
-          <p class="nota-barra" id="paura-cripto-demo"></p>
-          <p class="fonte-notizie" id="fonte-cripto"></p>
-        </section>
-      </div>
-
       <!-- 3. Le due strategie automatiche con soldi finti (agenti/cripto.js) -->
       <div class="parte-demo" data-parte="strategie" hidden>
         <section class="riquadro">
@@ -1032,6 +1031,16 @@
           </section>
 
           <!-- Il biografo: chi è l'azienda (lo riempie agenti/profilo.js) -->
+          <!-- Solo per le criptovalute: cos'è e i suoi numeri, al posto del profilo dell'azienda (agenti/cripto.js) -->
+          <section class="riquadro" id="sezione-info-cripto" hidden>
+            <h2>Le informazioni <span class="ruolo">cos'è questa criptovaluta</span></h2>
+            <p id="descrizione-cripto"></p>
+            <dl class="numeri-agente" id="numeri-info-cripto"></dl>
+            <p class="suggerimento">Una criptovaluta non è un'azienda: non ha conti, utili o dividendi. Il suo prezzo dipende solo
+              da quanto le persone sono disposte a pagarla. Per questo qui non ci sono le analisi dei conti.</p>
+            <p class="fonte-notizie" id="fonte-info-cripto"></p>
+          </section>
+
           <section class="riquadro" id="sezione-profilo" hidden>
             <h2>Profilo <span class="ruolo">chi è l'azienda</span></h2>
             <p class="frase-agente" id="profilo-descrizione"></p>

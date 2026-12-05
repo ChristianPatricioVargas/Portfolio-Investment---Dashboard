@@ -569,8 +569,8 @@ spariscono acquisti, rendimento, tesi, "Se vendo" e dividendi incassati. Al loro
 (quote, prezzo medio, valore, risultato) con **Compra ancora** e **Vendi**, che riportano al modulo della Demo già
 compilato. Sul grafico ci sono **solo i pallini delle operazioni demo** (blu acquisti, rossi vendite) e le linee
 disegnate lì sono **separate** da quelle della pagina vera (stanno in `demo.disegni`, quindi nel backup del conto
-demo). Nella pagina vera del titolo, viceversa, non compare mai niente del demo. Le criptovalute avranno la loro
-pagina con le cripto nella pagina Mercato.
+demo). Nella pagina vera del titolo, viceversa, non compare mai niente del demo. Lo stesso vale per le criptovalute:
+toccando Bitcoin finto si apre la sua scheda (vedi "Le criptovalute nella pagina Mercato") in versione demo.
 
 **E se avessi comprato VWCE?** L'unico metro di paragone: gli stessi soldi, negli stessi giorni, nell'indice mondiale.
 Ogni operazione demo ha un **gemello** in VWCE: a ogni acquisto il gemello compra la stessa cifra di VWCE lo stesso
@@ -581,41 +581,61 @@ quella del giorno prima), per oggi il prezzo di adesso. La pagina scrive di quan
 meglio o peggio. Se le operazioni sono più di 500 le più vecchie si dimenticano e il confronto non si può più rifare
 (la pagina lo dice).
 
-### Cripto
+### Le criptovalute nella pagina Mercato
 
-Le **dieci criptovalute più grandi** con i prezzi in euro di **CoinGecko** (gratuito): prezzo, variazione in 24 ore,
-7 e 30 giorni, distanza dal massimo storico, capitalizzazione. Non ci sono le monete "stabili" (USDT, USDC…, valgono
-sempre un dollaro), le copie "impacchettate" (Wrapped…, Staked…) e le monete quasi ferme (meno dell'1% in un giorno,
-del 2% in una settimana e del 3% in un mese). "Prova nel conto demo" apre il modulo d'acquisto del conto demo con
-quella criptovaluta già scelta. Sotto, "paura e avidità" delle cripto (lo stesso indice della pagina Mercato).
+Le cripto **non stanno più nella Demo**: sono un mercato come le Borse, quindi hanno un blocco **"Criptovalute"** nella
+pagina **Mercato**, subito dopo paura e avidità delle azioni. Nella Demo restano solo comprabili con soldi finti (dal
+modulo d'acquisto della Demo: in nessun'altra pagina ci sono bottoni per comprare nel demo).
 
-**Più spesso delle azioni, nei limiti gratuiti:** le criptovalute si scambiano sempre, quindi oltre ai giri dei prezzi
-c'è un giro leggero ai minuti 22 e 52 di ogni ora, **tutti i giorni** (anche di notte e nel fine settimana), che
-aggiorna solo `data/cripto.json` e ripubblica il sito (circa un minuto; il repository è pubblico, quindi i minuti di
-GitHub Actions sono gratuiti). Nei giorni di Borsa le cripto si aggiornano così ogni 15 minuti circa. Ogni giro fa
-una richiesta a CoinGecko e due a Yahoo (al mese circa 3.000 richieste a CoinGecko: il piano gratuito ne permette
-10.000). CoinGecko funziona anche senza chiave; se un giorno rifiutasse le richieste dai server di GitHub, si può
-creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se CoinGecko non
-risponde, restano i prezzi del giro prima e il conto demo usa Bitcoin ed Ethereum di Yahoo.
+Nel blocco:
+- **Paura e avidità delle criptovalute**, con lo stesso quadrante grande di quella delle azioni (vedi "Paura e avidità").
+- **Dominanza di Bitcoin ed Ethereum** e **valore di tutte le cripto** (con la variazione in 24 ore), in riquadri.
+- **Correlazione Bitcoin–Nasdaq** in un riquadro, con una frase che la spiega a parole (es. "in questo periodo bilancia
+  poco un portafoglio di azioni").
+- La **tabella delle dieci più grandi**, numerata e **in ordine di valore totale** (capitalizzazione, la più grande in
+  cima): prezzo in euro, variazione in 24 ore, 7 e 30 giorni, distanza dal massimo storico. Non ci sono le monete
+  "stabili" (USDT, USDC…, valgono sempre un dollaro), le copie "impacchettate" (Wrapped…, Staked…), i "gettoni" di
+  prestiti come Figure Heloc e le monete quasi ferme (meno dell'1% in un giorno, del 2% in una settimana e del 3% in un
+  mese). **Toccando una riga si apre la scheda** della criptovaluta.
 
-### La dominanza di Bitcoin
+**La scheda di una criptovaluta** (`#titolo=BTC-EUR`) è la pagina del titolo, con le parti che per una moneta hanno senso:
+- in alto il **prezzo di adesso** di CoinGecko con la variazione in 24 ore, posto in classifica, valore totale e scambi
+  in 24 ore;
+- **"Le informazioni"**: cos'è (descrizione di Wikipedia in italiano, o in inglese se manca), quando è nata, monete in
+  circolazione e **monete massime possibili** (se non c'è un limite, la pagina spiega che ogni moneta vale una parte
+  sempre più piccola del totale), massimo di sempre, algoritmo. Da CoinGecko (`/coins/{id}`);
+- **grafico e analisi tecnica** come per le azioni (candele giornaliere di 5 anni da Yahoo, `BTC-EUR`, calcolate dallo
+  stesso agente tecnico; per i prezzi sotto 1 € si tengono 4 cifre significative, es. 0,04147 €);
+- **notizie** cercate con il nome ("Solana" criptovaluta), con il **riassunto dell'AI** di Groq: le cripto sono in fondo
+  alla coda, quindi se il limite gratuito del giorno finisce restano senza riassunto loro, non i tuoi titoli;
+- non ci sono conti, concorrenti, dividendi, cacciatore e avvocato: una criptovaluta non è un'azienda.
 
-In cima alla sezione Cripto: la **dominanza di Bitcoin**, cioè quanta parte del valore di tutte le criptovalute è
-Bitcoin (da CoinGecko, `/global`, nello stesso giro dei prezzi), con quella di Ethereum, il valore di tutte le cripto
-e una barra a tre colori (Bitcoin, Ethereum, tutte le altre). Se la dominanza sale, i soldi vanno verso Bitcoin
-(spesso nei periodi di paura); se scende, verso le altre. Descrive dove sono i soldi oggi, non dove andranno i prezzi.
-CoinGecko gratuito **non dà la dominanza del passato**: la raccogliamo noi, un valore al giorno (ultimi 400 giorni,
-in `dominanza.storia` di `data/cripto.json`); dopo una settimana compare il confronto ("una settimana fa", poi
-"un mese fa", in punti percentuali) e dopo due settimane il grafico.
+Se Yahoo non ha una moneta (succede con quelle nuove, es. Hyperliquid), la scheda ha informazioni e notizie ma niente
+grafico, e la pagina lo dice.
 
-### La correlazione tra Bitcoin e il Nasdaq
+**Come si aggiornano.** Le criptovalute si scambiano sempre, quindi oltre ai giri dei prezzi c'è un giro leggero ai
+minuti 22 e 52 di ogni ora, **tutti i giorni** (anche di notte e nel fine settimana), che aggiorna solo
+`data/cripto.json` e ripubblica il sito (circa un minuto; il repository è pubblico, quindi i minuti di GitHub Actions
+sono gratuiti). Ogni giro fa una richiesta a CoinGecko per i prezzi e due a Yahoo. **Una volta al giorno** (e quando
+cambia la tabella) si rifanno grafico e analisi tecnica delle dieci schede (`data/grafici/<SIGLA>-EUR.json`, che il
+giro degli agenti non cancella). **"Le informazioni"** si chiedono a CoinGecko **due schede per giro** (l'accesso
+gratuito dice "troppe richieste" già dopo tre o quattro di fila): in un'ora le hanno tutte, poi si rinnovano una volta a
+settimana. CoinGecko funziona anche senza chiave; se un giorno rifiutasse le richieste dai server di GitHub, si può
+creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se una fonte non
+risponde, resta il dato del giro prima.
 
-Sotto la dominanza, **una riga piccola**: "Correlazione Bitcoin–Nasdaq: **media** (0,43, ultimi 90 giorni di Borsa)".
-Dice quanto Bitcoin e il Nasdaq 100 (le grandi aziende tecnologiche americane) si muovono insieme, da −1 (al contrario)
-a +1 (sempre insieme): correlazione di Pearson delle variazioni giornaliere di BTC-USD e `^NDX` (Yahoo, tutti e due in
-dollari), solo nei giorni in cui sono aperti tutti e due (la variazione del lunedì del Bitcoin comprende il fine
-settimana), negli ultimi 90. Parole: **alta** da 0,6, **media** da 0,3, **bassa** sopra −0,3, **opposta** sotto.
-Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
+**Dominanza.** Quanta parte del valore di tutte le criptovalute è Bitcoin (o Ethereum), da CoinGecko `/global`. Se
+quella di Bitcoin sale, i soldi vanno verso Bitcoin (spesso nei periodi di paura); se scende, verso le altre.
+Descrive dove sono i soldi oggi, non dove andranno i prezzi. CoinGecko gratuito **non dà la dominanza del passato**:
+la raccogliamo noi, un valore al giorno (ultimi 400 giorni, in `dominanza.storia` di `data/cripto.json`); dopo una
+settimana compare il confronto ("una settimana fa", poi "un mese fa", in punti) e dopo due settimane il grafico.
+
+**Correlazione Bitcoin–Nasdaq.** Quanto Bitcoin e il Nasdaq 100 si muovono insieme, da −1 (al contrario) a +1 (sempre
+insieme): correlazione di Pearson delle variazioni giornaliere di BTC-USD e `^NDX` (Yahoo, tutti e due in dollari),
+solo nei giorni in cui sono aperti tutti e due, negli ultimi 90. Parole: **alta** da 0,6, **media** da 0,3, **bassa**
+sopra −0,3, **opposta** sotto. Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
+
+I calcoli sono in `scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
 
 ### Due strategie automatiche
 
@@ -720,7 +740,7 @@ Da dove arrivano i dati:
 
 ### Paura e avidità
 
-Due indicatori a semicerchio, da 0 (**paura estrema**: si vende) a 100 (**avidità estrema**: si compra), con il valore
+Due indicatori a semicerchio (quello delle azioni nel suo riquadro, quello delle cripto nel blocco "Criptovalute"), da 0 (**paura estrema**: si vende) a 100 (**avidità estrema**: si compra), con il valore
 di una settimana e di un mese prima. Descrivono l'umore di adesso: non dicono dove andranno i prezzi.
 Fasce: sotto 25 paura estrema, 25-46 paura, 47-54 neutrale, 55-75 avidità, da 76 avidità estrema.
 
@@ -784,7 +804,7 @@ direttamente al riquadro nella pagina Mercato.
 | Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
 | Cambi delle valute (pagina Demo) | Yahoo Finance (euro/dollaro, euro/yen, euro/sterlina e altre 10) | Senza chiave, a ogni giro |
-| Criptovalute (pagina Demo) | CoinGecko (prezzi in euro delle più grandi), Yahoo Finance (candele di BTC-EUR ed ETH-EUR) | Senza chiave; chiave gratuita "Demo" facoltativa (`COINGECKO_API_KEY`). Ogni 15-30 minuti, tutti i giorni |
+| Criptovalute (pagina Mercato e Demo) | CoinGecko (prezzi in euro delle più grandi, informazioni delle schede), Yahoo Finance (candele giornaliere delle dieci schede), Wikipedia (descrizioni) | Senza chiave; chiave gratuita "Demo" facoltativa (`COINGECKO_API_KEY`). Ogni 15-30 minuti, tutti i giorni |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
 **Come ci si è arrivati** (prove dal vivo del 14-15 novembre 2026, fatte dai server di GitHub):
@@ -831,7 +851,7 @@ con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più 
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), con `agenti/cripto.js` (criptovalute e strategie automatiche) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta e, per ora, le strategie automatiche della Demo) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -839,7 +859,7 @@ con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più 
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
-| `scripts/aggiorna_cripto.py` | Il direttore della sezione cripto della pagina Demo: prezzi di CoinGecko e le due strategie con soldi finti (a ogni giro, anche nel fine settimana) |
+| `scripts/aggiorna_cripto.py` | Il direttore delle criptovalute: prezzi di CoinGecko e le due strategie con soldi finti a ogni giro (anche nel fine settimana); una volta al giorno grafici e analisi tecnica delle dieci schede, e "Le informazioni" due schede per giro |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |

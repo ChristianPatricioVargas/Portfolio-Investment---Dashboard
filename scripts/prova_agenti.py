@@ -1333,6 +1333,50 @@ def prova_classifica_regole():
     assert cripto.classifica_regole(lista[:800]) is None
 
 
+def prova_tecnico_prezzi_piccoli():
+    """I prezzi sotto 1 € (qualche criptovaluta) tengono 4 cifre significative; da 1 € in su 2 decimali, come sempre."""
+    assert tecnico.tondo(191.064) == 191.06 and tecnico.tondo(9.357) == 9.36 and tecnico.tondo(None) is None
+    assert tecnico.tondo(0.152349) == 0.1523 and tecnico.tondo(0.00012345) == 0.0001234
+    # L'analisi di una moneta da 15 centesimi non diventa "0,15" dappertutto
+    giorni = [f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(250)]
+    valori = [0.15 + 0.0001 * (i % 9) for i in range(250)]
+    scheda, _ = tecnico.analizza(giorni, valori, "EUR")
+    assert scheda["prezzo"] == tecnico.tondo(valori[-1]) and scheda["prezzo"] != 0.15
+
+
+def prova_cripto_schede():
+    """La scheda di una criptovaluta: sigla di Yahoo, informazioni di CoinGecko, rinnovo settimanale,
+    e i loro grafici non vengono cancellati dal giro degli agenti."""
+    assert cripto.sigla_yahoo("sol") == "SOL-EUR"
+    risposta = {"id": "bitcoin", "genesis_date": "2009-01-03", "market_cap_rank": 1, "hashing_algorithm": "SHA-256",
+                "links": {"homepage": ["http://vecchio.org", "https://bitcoin.org", ""]},
+                "market_data": {"circulating_supply": 19900000, "max_supply": 21000000, "total_supply": 19900000,
+                                "ath": {"eur": 99000}, "ath_date": {"eur": "2025-10-06T18:00:00Z"}}}
+    info = cripto.leggi_info(risposta)
+    assert info["nascita"] == "2009-01-03" and info["massime"] == 21000000 and info["dataMassimo"] == "2025-10-06"
+    assert info["sito"] == "https://bitcoin.org" and info["rango"] == 1
+    # Senza limite di monete (es. Ethereum): "massime" vuoto
+    senza = cripto.leggi_info({"id": "ethereum", "market_data": {"max_supply": None, "circulating_supply": 120000000}})
+    assert senza["massime"] is None and senza["inCircolazione"] == 120000000 and senza["nascita"] is None
+    assert cripto.leggi_info({}) is None and cripto.leggi_info([]) is None
+    assert cripto.info_da_rinnovare({}, "2026-12-05")
+    assert not cripto.info_da_rinnovare({"infoDel": "2026-12-01"}, "2026-12-05")
+    assert cripto.info_da_rinnovare({"infoDel": "2026-11-28"}, "2026-12-05")
+    # Il giro degli agenti tiene i grafici delle criptovalute che hanno una scheda
+    import aggiorna_analisi
+    originale = aggiorna_analisi.leggi_json
+    aggiorna_analisi.leggi_json = lambda percorso, vuoto: {"schede": {"BTC-EUR": {"nome": "Bitcoin"}, "SOL-EUR": {}}}
+    try:
+        assert aggiorna_analisi.sigle_cripto() == ["BTC-EUR", "SOL-EUR"]
+        assert aggiorna_analisi.nomi_cripto() == {"BTC-EUR": "Bitcoin", "SOL-EUR": "SOL-EUR"}
+        assert aggiorna_analisi.nome_file_grafico("BTC-EUR") == "BTC-EUR.json"
+    finally:
+        aggiorna_analisi.leggi_json = originale
+    # La domanda del cronista parla di "criptovaluta", non di "azienda"
+    domanda = notiziario.messaggi("Solana", "Criptovaluta", [{"titolo": "Solana sale"}])[1]["content"]
+    assert "la criptovaluta Solana" in domanda
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1344,7 +1388,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
          prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni,
-         prova_dominanza, prova_correlazione, prova_classifica_regole]
+         prova_dominanza, prova_correlazione, prova_classifica_regole,
+         prova_tecnico_prezzi_piccoli, prova_cripto_schede]
 
 
 # ---------- Prova dal vivo (con internet) ----------

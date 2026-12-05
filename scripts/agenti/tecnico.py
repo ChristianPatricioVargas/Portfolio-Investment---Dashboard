@@ -21,6 +21,15 @@ FINESTRA_PIVOT = 5        # un "picco" è il prezzo più alto dei 5 giorni prima
 TOLLERANZA_LIVELLO = 0.015   # due livelli più vicini dell'1,5% sono lo stesso livello
 
 
+def tondo(valore):
+    """Arrotonda un prezzo: 2 decimali da 1 in su (come sempre per azioni ed ETF); sotto 1 (succede con
+    qualche criptovaluta, es. 0,1523 €) 4 cifre significative, altrimenti 0,15 e 0,1549 sembrerebbero uguali."""
+    if valore is None:
+        return None
+    valore = float(valore)
+    return round(valore, 2) if abs(valore) >= 1 else float(f"{valore:.4g}")
+
+
 def chiusure(grafico):
     """Dai dati grezzi di Yahoo a due liste: i giorni ("2026-11-13") e i prezzi di chiusura."""
     fuso = timedelta(seconds=grafico["meta"].get("gmtoffset", 0))
@@ -49,7 +58,7 @@ def candele(grafico, giorni):
             continue
         volume = (dati.get("volume") or [None] * (i + 1))[i]
         giorno = (datetime.fromtimestamp(istante, timezone.utc) + fuso).strftime("%Y-%m-%d")
-        per_giorno[giorno] = [round(float(v), 2) for v in valori] + [int(volume or 0)]
+        per_giorno[giorno] = [tondo(v) for v in valori] + [int(volume or 0)]
     ultimi = giorni[-GIORNI_CANDELE:]
     if not ultimi or any(g not in per_giorno for g in ultimi):
         return None
@@ -69,7 +78,7 @@ def storia(grafico):
     dati = grafico["indicators"]["quote"][0]
     colonna = lambda campo, i: (dati.get(campo) or [])[i] if i < len(dati.get(campo) or []) else None
     # I prezzi bassi (sotto 10) con 4 decimali, gli altri con 2: il file resta leggero
-    tondo = lambda v: None if v is None else round(float(v), 4 if abs(v) < 10 else 2)
+    arrotonda = lambda v: None if v is None else round(float(v), 4) if 1 <= abs(v) < 10 else tondo(v)
     per_giorno = {}
     for i, istante in enumerate(grafico.get("timestamp") or []):
         chiusura = colonna("close", i)
@@ -79,7 +88,7 @@ def storia(grafico):
         candela = [colonna(campo, i) for campo in ("open", "high", "low")]
         if any(v is None for v in candela):
             candela = [None, None, None]
-        per_giorno[giorno] = [tondo(v) for v in candela] + [tondo(chiusura), int(colonna("volume", i) or 0)]
+        per_giorno[giorno] = [arrotonda(v) for v in candela] + [arrotonda(chiusura), int(colonna("volume", i) or 0)]
     if not per_giorno:
         return None
     giorni = sorted(per_giorno)
@@ -144,7 +153,7 @@ def livelli(valori, prezzo):
             gruppi[-1][1] += 1
         else:
             gruppi.append([p, 1])
-    trovati = [{"prezzo": round(somma / tocchi, 2), "tocchi": tocchi} for somma, tocchi in gruppi]
+    trovati = [{"prezzo": tondo(somma / tocchi), "tocchi": tocchi} for somma, tocchi in gruppi]
     # Teniamo i due più vicini al prezzo, da ogni lato (a più dello 0,5% di distanza)
     supporti = [l for l in trovati if l["prezzo"] < prezzo * 0.995][-2:][::-1]
     resistenze = [l for l in trovati if l["prezzo"] > prezzo * 1.005][:2]
@@ -231,16 +240,16 @@ def analizza(giorni, valori, valuta=""):
     supporti, resistenze = livelli(anno, prezzo)
     scheda = {
         "valuta": valuta,
-        "prezzo": round(prezzo, 2),
+        "prezzo": tondo(prezzo),
         "data": giorni[-1],                      # il giorno dell'ultima chiusura usata
-        "mm50": round(mm50[-1], 2),
-        "mm200": round(mm200[-1], 2) if mm200[-1] is not None else None,
+        "mm50": tondo(mm50[-1]),
+        "mm200": tondo(mm200[-1]) if mm200[-1] is not None else None,
         "sopraMm50": prezzo >= mm50[-1],
         "sopraMm200": prezzo >= mm200[-1] if mm200[-1] is not None else None,
         "incrocio": incrocio,
         "rsi": round(rsi(valori), 1) if rsi(valori) is not None else None,
-        "massimo52": round(massimo, 2),
-        "minimo52": round(minimo, 2),
+        "massimo52": tondo(massimo),
+        "minimo52": tondo(minimo),
         "dalMassimo": round(prezzo / massimo - 1, 4),   # es. -0.18 = 18% sotto il massimo
         "dalMinimo": round(prezzo / minimo - 1, 4),     # es. 0.05 = 5% sopra il minimo
         "supporti": supporti,
@@ -249,6 +258,6 @@ def analizza(giorni, valori, valuta=""):
     scheda["frase"] = frase(scheda)
 
     ultimi = slice(-GIORNI_GRAFICO, None)
-    arrotonda = lambda lista: [None if v is None else round(v, 2) for v in lista[ultimi]]
+    arrotonda = lambda lista: [tondo(v) for v in lista[ultimi]]
     serie = {"giorni": giorni[ultimi], "prezzo": arrotonda(valori), "mm50": arrotonda(mm50), "mm200": arrotonda(mm200)}
     return scheda, serie

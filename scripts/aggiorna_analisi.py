@@ -89,6 +89,16 @@ def ancora_fresca(analisi):
     return datetime.now(timezone.utc) - fatta < timedelta(hours=ORE_VALIDITA)
 
 
+def nomi_cripto():
+    """{sigla: nome} delle criptovalute che hanno una scheda (data/cripto.json), per notizie e riassunti."""
+    return {sigla: s.get("nome") or sigla for sigla, s in (leggi_json(CARTELLA_DATI / "cripto.json", {}).get("schede") or {}).items()}
+
+
+def sigle_cripto():
+    """Le sigle delle criptovalute che hanno una scheda (data/cripto.json): "BTC-EUR", "ETH-EUR"..."""
+    return list((leggi_json(CARTELLA_DATI / "cripto.json", {}).get("schede") or {}).keys())
+
+
 def nome_file_grafico(ticker):
     """La sigla diventa il nome del file: "SAP.DE" → "SAP.DE.json". Caratteri strani → "_"
     (la pagina fa lo stesso calcolo in agenti/grafico.js)."""
@@ -127,13 +137,15 @@ def dati_recenti(scheda, oggi):
     return fatta >= limite
 
 
-def notizie_occasioni(elenco, da_seguire):
-    """Scarica le notizie dei titoli in classifica e le aggiunge a data/notizie.json.
-    Toglie quelle dei titoli che non sono più né in portafoglio né in classifica."""
+def notizie_occasioni(elenco, da_seguire, cripto=None):
+    """Scarica le notizie dei titoli in classifica (e delle criptovalute della tabella: cripto = {sigla: nome})
+    e le aggiunge a data/notizie.json. Toglie quelle dei titoli che non sono più in portafoglio, in classifica
+    o tra le criptovalute."""
+    cripto = cripto or {}
     dati = leggi_json(FILE_NOTIZIE, {})
     notizie, servizi = dict(dati.get("notizie", {})), dict(dati.get("servizi", {}))
     voci = {v["ticker"]: v for v in elenco}
-    restano = {t for t, v in voci.items() if v["gruppo"] == "portafoglio"} | set(da_seguire)
+    restano = {t for t, v in voci.items() if v["gruppo"] == "portafoglio"} | set(da_seguire) | set(cripto)
     for ticker in list(notizie):
         if ticker not in restano:
             notizie.pop(ticker)
@@ -147,6 +159,13 @@ def notizie_occasioni(elenco, da_seguire):
         if nome:
             notizie[ticker], servizi[ticker] = trovate, nome
         print(f"NOTIZIE {ticker}: {len(trovate)} da {nome or 'nessun servizio'}")
+    # Le criptovalute: "Solana criptovaluta", così Google non trova altro con lo stesso nome
+    for sigla, nome_cripto in cripto.items():
+        ricerca = {"nome": nome_cripto, "notizie": f'"{nome_cripto}" criptovaluta', "notizie_en": f"{nome_cripto} crypto"}
+        nome, trovate = notizie_di(ricerca)
+        if nome:
+            notizie[sigla], servizi[sigla] = trovate, nome
+        print(f"NOTIZIE {sigla}: {len(trovate)} da {nome or 'nessun servizio'}")
     dati.update({"notizie": notizie, "servizi": servizi})
     dati.setdefault("aggiornato", datetime.now(timezone.utc).strftime(FORMATO_ORA))
     scrivi_json(FILE_NOTIZIE, dati)
@@ -167,13 +186,17 @@ def chiedi_a_wikipedia(indirizzo):
             time.sleep(attesa)
 
 
-def cerca_su_wikipedia(nome, stato):
+PAROLE_WIKI_AZIENDE = (("it", "azienda", "Wikipedia"), ("en", "company", "Wikipedia in inglese"))
+
+
+def cerca_su_wikipedia(nome, stato, parole=PAROLE_WIKI_AZIENDE):
     """Due o tre frasi su cosa fa l'azienda: prima da Wikipedia in italiano, poi da quella in inglese.
-    Aggiungiamo "azienda" (o "company") alla ricerca, così Wikipedia non propone altro con lo stesso nome.
+    Aggiungiamo "azienda" (o "company") alla ricerca, così Wikipedia non propone altro con lo stesso nome
+    (per le criptovalute aggiorna_cripto.py passa altre parole: "criptovaluta", "cryptocurrency").
     Restituisce (testo, fonte, link) e segna in "stato" se qualcosa è andato storto. Wikipedia chiede
     di non fare richieste troppo ravvicinate: aspettiamo un po' tra l'una e l'altra; se dice "troppe
     richieste" aspettiamo e riproviamo, e solo se insiste non la disturbiamo più per questo giro."""
-    for lingua, parola, fonte in (("it", "azienda", "Wikipedia"), ("en", "company", "Wikipedia in inglese")):
+    for lingua, parola, fonte in parole:
         if stato.get("wiki_chiusa"):
             stato["errore"] = True
             break
@@ -556,7 +579,7 @@ def main():
         errori.append(f"prova del cacciatore sul passato: {errore}")
         print(f"ERRORE backtest: {errore}")
     try:
-        notizie_occasioni(elenco, (in_classifica + quasi)[:NOTIZIE_PER_OCCASIONI])
+        notizie_occasioni(elenco, (in_classifica + quasi)[:NOTIZIE_PER_OCCASIONI], nomi_cripto())
     except Exception as errore:
         errori.append(f"notizie delle occasioni: {errore}")
         print(f"ERRORE notizie delle occasioni: {errore}")
@@ -581,6 +604,10 @@ def main():
         # Prima i titoli del portafoglio, poi le occasioni: se il limite gratuito finisce, restano fuori le ultime
         con_notizie = sorted((t for t in notizie if t in schede), key=lambda t: schede[t]["gruppo"] != "portafoglio")
         da_riassumere = {t: {"nome": schede[t]["nome"], "tipo": schede[t]["tipo"]} for t in con_notizie}
+        # Le criptovalute per ultime: se il limite gratuito di Groq finisce, restano senza riassunto loro, non i tuoi titoli
+        for sigla, nome_cripto in nomi_cripto().items():
+            if sigla in notizie:
+                da_riassumere[sigla] = {"nome": nome_cripto, "tipo": "Criptovaluta"}
         scrivi_json(FILE_RIASSUNTI, notiziario.lavora(leggi_json(FILE_RIASSUNTI, {}), da_riassumere, notizie,
                                                        adesso.strftime(FORMATO_ORA)))
     except Exception as errore:
@@ -605,7 +632,8 @@ def main():
     FILE_ANALISI.write_text(compatto(risultato), encoding="utf-8")
     FILE_SERIE.write_text(compatto(serie), encoding="utf-8")
     # I file dei grafici di titoli tolti da watchlist e portafoglio non servono più
-    da_tenere = {nome_file_grafico(v["ticker"]) for v in elenco}
+    # (quelli delle criptovalute della tabella li prepara aggiorna_cripto.py: restano)
+    da_tenere = {nome_file_grafico(v["ticker"]) for v in elenco} | {nome_file_grafico(s) for s in sigle_cripto()}
     for file in CARTELLA_GRAFICI.glob("*.json"):
         if file.name not in da_tenere:
             file.unlink()

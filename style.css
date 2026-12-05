@@ -1437,7 +1437,8 @@ a.link { text-decoration: none; font-size: 12px; }
 /* ---------- La pagina Mercato: paura e avidità, numeri dell'economia ---------- */
 /* Su iPad e computer i due riquadri stanno affiancati */
 @media (min-width: 900px) {
-  .griglia-mercato { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+  .griglia-mercato { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; grid-auto-flow: row dense; }
+  .griglia-mercato .riquadro-largo { grid-column: 1 / -1; }
 }
 .indicatori-paura { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .indicatore-paura { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
@@ -1866,3 +1867,13 @@ body.in-demo main {
 .pulsanti-demo-titolo { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .confronto-demo { display: grid; gap: 6px; margin: 8px 0; }
 .confronto-demo > div { display: flex; justify-content: space-between; gap: 12px; }
+
+/* ---------- Le criptovalute nella pagina Mercato ---------- */
+.indicatori-paura.una-sola { grid-template-columns: 1fr; }
+.testa-cripto { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 16px; align-items: start; margin: 8px 0 12px; }
+@media (max-width: 640px) { .testa-cripto { grid-template-columns: 1fr; } }
+.numeri-cripto { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.frase-correlazione { margin: 6px 0 0; font-size: 13px; line-height: 1.45; }
+.tabella-cripto tbody tr.apribile { cursor: pointer; }
+.tabella-cripto tbody tr.apribile:hover td { background: var(--carta-2); }
+.tabella-cripto td.posto { color: var(--testo-tenue); width: 1.5em; }

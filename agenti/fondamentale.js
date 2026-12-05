@@ -24,7 +24,11 @@ function numeroIt(numero, decimali = 1) {
 }
 
 // Un prezzo nella valuta del titolo: (182.5, "USD") → "182,50 USD". Per gli euro usa "€".
+// Sotto 1 (qualche criptovaluta) servono più cifre: 0,06015 €, non 0,06 €.
 function prezzoIn(numero, valuta) {
+  if (typeof numero === "number" && Math.abs(numero) > 0 && Math.abs(numero) < 1) {
+    return numero.toLocaleString("it-IT", { maximumSignificantDigits: 4 }) + " " + (!valuta || valuta === "EUR" ? "€" : valuta);
+  }
   if (!valuta || valuta === "EUR") return euro(numero);
   return numeroIt(numero, numero >= 1000 ? 0 : 2) + " " + valuta;
 }
