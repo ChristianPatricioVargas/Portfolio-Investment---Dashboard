@@ -17,11 +17,16 @@ Due volte al giorno (con l'opzione --completo, insieme agli agenti) fa anche il 
     al massimo PROFILI_PER_GIRO per giro, una richiesta al secondo (il limite gratuito è 60 al minuto).
     Prima quelle che il Nasdaq non conosce (le europee quotate in America solo "fuori listino", es. LVMUY)
 
-E poi le altre parti della pagina:
+E poi le altre parti della pagina (e delle pagine Strumenti e Demo):
+  - gli 11 ETF settoriali (MSCI World, in euro su Xetra) per il confronto tra settori, a ogni giro
   - "paura e avidità" delle azioni, calcolato da noi con i prezzi già scaricati (S&P 500, VIX e le sue aziende),
     e quello delle criptovalute di alternative.me (gratuito, due volte al giorno)
   - i numeri dell'economia: euro/dollaro, petrolio e oro (Yahoo, ogni giro); tassi della BCE e della Fed,
-    inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno)
+    inflazione dell'area euro e americana (fonti ufficiali gratuite, due volte al giorno); l'indice dei prezzi
+    dell'area euro mese per mese dal 2015 (Eurostat), per il guadagno "reale" della pagina Strumenti;
+    le date delle riunioni sui tassi di BCE e Fed (pagine ufficiali), per il calendario della pagina Strumenti
+  - i cambi delle valute (euro/dollaro, euro/yen...), a ogni giro: la pagina Demo li usa per portare in euro
+    i prezzi delle aziende della watchlist quotate in un'altra valuta
   - le nuove quotazioni in Borsa (IPO) dal calendario gratuito di Finnhub, due volte al giorno:
     per le candidate chiede anche settore e numero di notizie (ognuna al massimo ogni 3 giorni),
     e per quelle scelte una riga su cosa fa l'azienda (da Wikipedia, gratuita)
@@ -68,7 +73,14 @@ INDIRIZZO_BCE = ("https://data-api.ecb.europa.eu/service/data/FM/B.U2.EUR.4F.KR.
 INDIRIZZO_FED = "https://markets.newyorkfed.org/api/rates/unsecured/effr/last/1.json"   # Fed di New York
 INDIRIZZO_EUROSTAT = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
                       "?geo=EA&coicop18=TOTAL&unit=RCH_A&lastTimePeriod=2")   # inflazione dell'area euro
+# L'indice dei prezzi al consumo dell'area euro mese per mese (2015 = 100), dal 2015: serve alla pagina Strumenti
+# per dire quanto valgono oggi i soldi investiti mesi fa (guadagno "reale", al netto dell'inflazione)
+INDIRIZZO_EUROSTAT_INDICE = ("https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr"
+                             "?geo=EA&coicop18=TOTAL&unit=I15&sinceTimePeriod=2015-01")
 INDIRIZZO_BLS = "https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0"   # prezzi al consumo USA
+# Le date delle riunioni sui tassi (calendario della pagina Strumenti): pagine ufficiali, gratuite
+INDIRIZZO_RIUNIONI_BCE = "https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html"
+INDIRIZZO_RIUNIONI_FED = "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm"
 INDIRIZZO_CRIPTO = "https://api.alternative.me/fng/?limit=31"     # paura e avidità delle criptovalute
 
 # Wikipedia (gratuita): una riga su cosa fa un'azienda appena quotata
@@ -269,8 +281,11 @@ def aggiorna_lento(vecchio, errori):
         "bce": (INDIRIZZO_BCE, lambda testo: mercato.leggi_bce(testo)),
         "fed": (INDIRIZZO_FED, lambda testo: mercato.leggi_fed(json.loads(testo))),
         "inflazioneEuro": (INDIRIZZO_EUROSTAT, lambda testo: mercato.leggi_eurostat(json.loads(testo))),
+        "prezziEuro": (INDIRIZZO_EUROSTAT_INDICE, lambda testo: mercato.leggi_indice_prezzi(json.loads(testo))),
         "inflazioneUsa": (INDIRIZZO_BLS, lambda testo: mercato.leggi_bls(json.loads(testo))),
         "cripto": (INDIRIZZO_CRIPTO, lambda testo: mercato.paura_cripto(json.loads(testo))),
+        "riunioniBce": (INDIRIZZO_RIUNIONI_BCE, mercato.leggi_riunioni_bce),
+        "riunioniFed": (INDIRIZZO_RIUNIONI_FED, mercato.leggi_riunioni_fed),
     }
     risultato = dict(vecchio)
     for chiave, (indirizzo, leggi) in fonti.items():
@@ -279,7 +294,7 @@ def aggiorna_lento(vecchio, errori):
             if not dato:
                 raise ValueError("risposta senza dati")
             risultato[chiave] = dato
-            print(f"OK   {chiave}: {dato.get('valore', dato.get('da'))}")
+            print(f"OK   {chiave}: {dato.get('valore', dato.get('da', dato.get('ultimo', len(dato.get('date') or []))))}")
         except Exception as errore:
             errori.append(f"{chiave}: {errore}")
             print(f"ERRORE {chiave}: {errore} (tengo il valore di prima, se c'è)")
@@ -403,7 +418,9 @@ def main():
         print("Manca il segreto FINNHUB_API_KEY: niente loghi e capitalizzazioni nuove.")
 
     # 3. I prezzi di tutte le aziende, più indici e mercati per le altre parti della pagina (ogni giro)
-    serie = scarica_prezzi(Yahoo(pausa=0.3), list(tutte) + [INDICE_SP500, SIGLA_VIX] + [m[0] for m in MERCATI], errori)
+    serie = scarica_prezzi(Yahoo(pausa=0.3), list(tutte) + [INDICE_SP500, SIGLA_VIX] + [m[0] for m in MERCATI]
+                           + [e[0] for e in mercato.SETTORI_ETF + [mercato.RIFERIMENTO_SETTORI]]
+                           + [mercato.sigla_cambio(v) for v in mercato.VALUTE_CAMBI], errori)
     vecchi_titoli = vecchia.get("titoli") or {}
     titoli = {}
     for ticker, voce in tutte.items():
@@ -444,12 +461,20 @@ def main():
         if scelte is not None:
             quotazioni = {"aggiornato": oggi, "elenco": scelte}
     mercati = calcola_mercati(serie) or vecchio_mercato.get("mercati") or []
+    # Il confronto tra settori (pagina Strumenti): gli 11 ETF settoriali. Se Yahoo non li dà, restano quelli di prima
+    elenco_settori = mercato.settori(serie)
+    settori = {"aggiornato": adesso.strftime(FORMATO_ORA), "elenco": elenco_settori} \
+        if len(elenco_settori) >= len(mercato.SETTORI_ETF) // 2 else vecchio_mercato.get("settori")
     scrivi_compatto(FILE_MERCATO, {
         "aggiornato": adesso.strftime(FORMATO_ORA),
         "pauraAzioni": paura,
         "mercati": mercati,
         "lento": lento,      # tassi, inflazione e paura delle cripto (aggiornati due volte al giorno)
         "quotazioni": quotazioni,
+        "settori": settori,  # gli ETF settoriali, per il confronto tra settori (a ogni giro)
+        # I cambi delle valute (quante unità vale 1 euro), per portare in euro i prezzi della pagina Demo.
+        # Se Yahoo oggi non li dà, restano quelli del giro prima
+        "cambi": mercato.cambi(serie) or vecchio_mercato.get("cambi") or {},
     })
     print(f"Paura e avidità delle azioni: {(paura or {}).get('valore')} ({(paura or {}).get('umore')}).")
     # L'archivio per i giri successivi: elenchi, profili Finnhub e quotazioni già controllate

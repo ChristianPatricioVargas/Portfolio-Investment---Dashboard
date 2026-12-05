@@ -66,12 +66,16 @@ class Finnhub:
     def grezzi(self, sigla, oggi, con_profilo=True):
         """Tutti i dati grezzi di un titolo, pronti per l'analista fondamentale.
         con_profilo=False salta la richiesta del settore (non cambia mai: basta chiederlo una volta)."""
-        numeri = (self._chiedi("/stock/metric", symbol=sigla, metric="all") or {}).get("metric") or {}
+        risposta = self._chiedi("/stock/metric", symbol=sigla, metric="all") or {}
+        numeri = risposta.get("metric") or {}
         if not numeri:
             raise TitoloNonCoperto(f"Finnhub non ha dati per {sigla}")
         tra_4_mesi = (datetime.strptime(oggi, "%Y-%m-%d") + timedelta(days=120)).strftime("%Y-%m-%d")
         return {
             "metric": numeri,
+            # La storia trimestrale (utile per azione, margini...): arriva nella stessa risposta, senza richieste in più.
+            # Serve alla prova del cacciatore sul passato (backtest.py)
+            "series": risposta.get("series") or {},
             "recommendation": self._chiedi("/stock/recommendation", symbol=sigla) or [],
             "earnings": self._chiedi("/stock/earnings", symbol=sigla) or [],
             "calendar": (self._chiedi("/calendar/earnings", symbol=sigla, **{"from": oggi, "to": tra_4_mesi}) or {}).get("earningsCalendar") or [],

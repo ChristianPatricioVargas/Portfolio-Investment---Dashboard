@@ -26,6 +26,8 @@ e un file JavaScript che li mostra nella pagina.
 | 📊 **Statistico** | *Come si è mosso* in passato | Volatilità rispetto al FTSE All-World e beta, stagionalità degli ultimi 10 anni, dividendi e split | `scripts/agenti/statistiche.py` | `agenti/statistiche.js` |
 | 📰 **Cronista** | *Cosa dicono* le notizie | Una riga sulle notizie della settimana di ogni titolo, scritta dall'AI gratuita di Groq | `scripts/agenti/notiziario.py` | `agenti/notiziario.js` |
 | 😈 **Avvocato del diavolo** | *Cosa può andare storto* | Campanelli d'allarme con regole semplici; in più, se accesa, un'analisi pro e contro scritta da un'AI | `scripts/agenti/avvocato.py`, `avvocato_ai.py` | `agenti/avvocato.js` |
+| 🧮 **Simulatore delle crisi** | *Cosa succederebbe* in una crisi | Di quanto sono scesi i titoli del portafoglio nelle crisi del 2008, 2020 e 2022 (per la pagina Strumenti) | `scripts/agenti/scenari.py` | `agenti/simulazioni.js` |
+| 🧪 **Prova del cacciatore** | *Avrebbe funzionato?* | Rifà i criteri del cacciatore mese per mese negli ultimi anni e confronta i segnali con il FTSE All-World (per la pagina Strumenti) | `scripts/agenti/backtest.py` | `agenti/backtest.js` |
 | 📋 **Riepilogo** | *Cosa devo sapere oggi* | La pagina "Oggi" e il testo di "Copia per l'analisi" | – | `agenti/oggi.js` |
 
 Attorno agli agenti:
@@ -50,7 +52,7 @@ Scelte di progetto:
 
 - **Dati personali solo in locale.** Gli agenti su GitHub lavorano solo su dati pubblici. Acquisti, tesi e
   titoli tolti dalla watchlist stanno nel browser (`localStorage`) e nel backup.
-- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`) stanno in GitHub Secrets.
+- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `COINGECKO_API_KEY`) stanno in GitHub Secrets.
 - **Pochi minuti di GitHub Actions.** I prezzi si aggiornano ogni 30 minuti; gli agenti lavorano due volte al giorno:
   alle 11:53 UTC (in Italia 12:53 d'inverno, 13:53 d'estate) e alle 21:23 UTC (dopo la chiusura di Wall Street).
   Ogni giro dura circa 8 minuti. Se un giro salta, lavorano al primo giro utile.
@@ -87,6 +89,10 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   e le nuove quotazioni (dettagli più sotto, in "La pagina Mercato"). La riga "Mercato oggi" della pagina Oggi porta qui.
 - **Disciplina**: punteggio di disciplina, cose da fare, revisione mensile guidata, diario delle operazioni,
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
+- **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
+  (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
+- **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
+  per provare un'operazione prima di farla davvero (dettagli più sotto, in "La pagina Demo"). È una simulazione.
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -333,6 +339,315 @@ L'anello va dal rosso (0) al verde (100); il voto e la frase dicono la stessa co
 Frasi: 85 e più "Stai seguendo bene le tue regole", 65-84 "Quasi", 40-64 "Alcune regole sono rimaste indietro",
 sotto 40 "Le regole sono poco seguite".
 
+## La pagina Strumenti
+
+Simulazioni e confronti sul mio portafoglio. In cima alla pagina un pulsante per strumento; se ne vede uno alla volta
+e la scelta resta salvata. Il codice è in `agenti/strumenti.js` (la pagina e il primo strumento) e negli altri file
+indicati sotto. **Gli importi che scrivo** (quanto investire, acquisti in programma, ripartizioni cambiate a mano,
+impostazioni delle simulazioni) **restano nel browser** (`localStorage`, chiave `strumenti-v1`) e sono nel backup.
+Nessuno strumento dice "compra" o "vendi": mostrano cosa succederebbe *se*.
+
+### Ho dei soldi da investire
+
+Scrivo un importo (es. 550 €) e la pagina mette insieme:
+
+- la **composizione di oggi** (ETF e azioni, valore e peso di ogni titolo);
+- gli **acquisti in programma** (es. MSCI World Small Cap): nome, tipo (ETF o azione) e, se voglio, l'importo previsto.
+  Scrivendo il nome di un titolo del portafoglio o della watchlist, tipo e sigla si riempiono da soli;
+- le **occasioni del momento** (le prime 5 del cacciatore, con il motivo);
+- **quattro modi di dividere l'importo**, con la composizione che ne verrebbe (peso di ogni titolo prima → dopo,
+  quota di ETF e azioni, numero di ordini e commissioni a 1 € l'uno).
+
+Le ripartizioni partono dalla composizione di oggi; solo "Più sulle azioni" e la quota dell'occasione usano percentuali fisse.
+
+| Ripartizione | Come divide l'importo |
+|---|---|
+| Più prudente | tutto negli ETF (che ho o che ho in programma) |
+| Equilibrata | ETF e azioni nella stessa proporzione di oggi, così la composizione non cambia |
+| Più sulle azioni | 30% negli ETF e 70% nelle azioni (non tutto nelle azioni: una scelta che non farei) |
+| Equilibrata + un'occasione | il 20% a un'occasione del cacciatore (la prima, oppure una delle prime 5 scelta dal menu), il resto come l'equilibrata |
+
+Dentro ogni gruppo vanno prima gli importi previsti negli acquisti in programma, poi il resto in proporzione al peso
+di oggi (un titolo che non ho ancora conta come la media del suo gruppo); gli importi sono arrotondati all'euro.
+**Ogni importo si può cambiare a mano** (il totale avvisa se mancano o avanzano soldi; "Torna all'esempio" annulla);
+cambiando l'importo totale o gli acquisti in programma si riparte dagli esempi.
+**Copia per l'analisi** mette situazione e ripartizioni in un testo da incollare in una chat con Claude.
+
+### E se…
+
+Un'ipotesi alla volta sul portafoglio di oggi, con le quote salvate nel browser (i conti si fanno nella pagina):
+
+- **Un titolo cambia** (es. "se Airbus scende del 20%"): in grande il valore del titolo prima e dopo e la differenza;
+  in piccolo sotto, il portafoglio intero prima e dopo e la differenza in % del portafoglio. Poi il nuovo peso del titolo
+  e il guadagno totale prima e dopo.
+- **Aggiungo dei soldi** (es. "se aggiungo 100 € di small cap"), a un titolo che ho, a uno di `data/titoli.json`
+  o a un acquisto in programma: peso di ogni titolo prima e dopo, quota di ETF e azioni (niente "prima e dopo" in euro:
+  aggiungendo 100 € il portafoglio cresce di 100 €, non è un'informazione).
+- **Tutto il mercato** (es. "se le Borse mondiali scendono del 10%"): ogni titolo si muove come il suo **beta**
+  (lo statistico: 2 anni di variazioni settimanali rispetto al FTSE All-World); senza beta si muove come il mercato.
+
+**Le crisi del passato sul portafoglio di oggi**: tre grandi cadute, dal giorno del massimo a quello del minimo
+dell'indice mondiale (MSCI World in euro), applicate alle quote di oggi.
+
+| Crisi | Dal | Al | Borse mondiali in euro |
+|---|---|---|---|
+| Crisi finanziaria | 31 ottobre 2007 | 9 marzo 2009 | circa −53% |
+| Covid | 19 febbraio 2020 | 23 marzo 2020 | circa −34% |
+| Inflazione e tassi | 3 gennaio 2022 | 12 ottobre 2022 | circa −14% |
+
+Per ogni titolo del portafoglio il simulatore (`scripts/agenti/scenari.py`) usa la **variazione vera** tra quelle due
+date (chiusure di Yahoo, dividendi esclusi). Se il titolo non era ancora quotato (es. VWCE è nato nel 2019, quindi non
+ha il 2008) usa una **stima** = caduta dell'indice mondiale × il beta di oggi del titolo, segnata con l'asterisco.
+L'indice è `^990100-USD-STRD` di Yahoo (MSCI World in dollari) diviso per il cambio euro/dollaro (`EURUSD=X`) di ogni giorno.
+Una richiesta a Yahoo per titolo (2007-2022) e due per l'indice, **una volta sola**: i prezzi del passato non cambiano.
+Le crisi non si ripetono uguali: è un modo per immaginare un brutto periodo, non una previsione.
+
+### Piano di accumulo virtuale
+
+Un versamento ogni mese in un ETF del portafoglio (es. 100 € in FTSE All-World), con un capitale di partenza facoltativo,
+per una durata da 5 a 30 anni (`agenti/simulazioni.js`). È **interesse composto**: anche i guadagni passati guadagnano.
+
+- rendimento del mese = (1 + rendimento annuo)^(1/12) − 1
+- valore a fine mese = (valore di prima + versamento) × (1 + rendimento del mese)
+
+Tre scenari di **rendimento medio annuo**, da cambiare a piacere: 2% pessimistico (circa l'inflazione), 5% medio,
+8% ottimistico (vicino alla media di lunghissimo periodo delle Borse mondiali, che però ha avuto anni a −40%).
+La pagina mostra versato e valore finale di ogni scenario, il **netto** se vendessi tutto alla fine (26% di tasse sul
+guadagno), un grafico, una tabella ogni 5 anni, quanto varrebbe lo scenario medio in euro di oggi con l'inflazione al 2%
+e, per confronto, quanto è cresciuto davvero l'ETF negli anni di prezzi che abbiamo. **Non è una previsione**: un
+rendimento medio non arriva mai in linea retta, e il conto non considera i costi dell'ETF.
+
+### Contro il mercato: le mie azioni battono il FTSE All-World?
+
+Per ogni acquisto la pagina immagina un **gemello** (`agenti/confronti.js`): gli stessi euro, lo stesso giorno, nell'ETF
+del FTSE All-World (VWCE, alla chiusura di quel giorno); quando vendo, il gemello vende la stessa **parte** (se vendo metà
+delle quote, lui vende metà delle sue). Così il confronto è giusto anche con acquisti in giorni diversi.
+
+- risultato = valore di oggi + incassato dalle vendite − investito negli acquisti (per me e per il gemello)
+- in % = risultato ÷ investito
+
+La pagina mostra una frase di riepilogo per tutte le azioni, un grafico del valore delle mie azioni e del gemello giorno
+per giorno (con l'investito tratteggiato) e una tabella per azione, con il loro totale. **Gli ETF non ci sono**: il gemello
+del FTSE All-World sarebbe lo stesso ETF, e il confronto misurerebbe solo commissione e prezzo d'acquisto, non una scelta.
+Prezzi: i file dei grafici (5 anni di chiusure Xetra). I dividendi incassati dalle azioni non sono contati, mentre l'ETF
+li reinveste nel prezzo (il confronto è un po' severo con le azioni); i titoli venduti del tutto non ci sono.
+
+### Il portafoglio contro l'inflazione
+
+100 € di due anni fa comprano meno di 100 € oggi. La pagina porta ogni acquisto e ogni vendita in **euro di oggi** con
+l'indice dei prezzi al consumo dell'area euro (Eurostat, `prc_hicp_minr` con `unit=I15`, cioè 2015 = 100, mese per mese
+dal 2015; lo scarica `aggiorna_mercato.py` due volte al giorno insieme agli altri numeri dell'economia, in `data/mercato.json`):
+
+- euro di oggi = euro di allora × indice dell'ultimo mese pubblicato ÷ indice del mese del movimento
+- guadagno nominale = valore di oggi + incassato − investito (vendite comprese)
+- guadagno **reale** = valore di oggi + incassato in euro di oggi − investito in euro di oggi; in % lo divide per l'investito in euro di oggi
+
+Mostra l'inflazione dal primo acquisto, i due guadagni (totale e per titolo) e quanto vale oggi ciò che ho investito.
+Eurostat pubblica l'indice di un mese dopo circa due settimane: i movimenti più recenti contano già come euro di oggi.
+È l'inflazione media dell'area euro; i titoli venduti del tutto non ci sono.
+
+### Quali settori salgono e quali scendono
+
+Un ETF per ognuno degli **11 grandi settori** (gli stessi della mappa del mercato), tutti sulle aziende grandi e medie dei
+paesi sviluppati, in euro su Xetra, più il **FTSE All-World** (VWCE) come metro di paragone:
+
+| Settore | ETF | Sigla |
+|---|---|---|
+| Tecnologia | Xtrackers MSCI World Information Technology | `XDWT.DE` |
+| Salute | Xtrackers MSCI World Health Care | `XDWH.DE` |
+| Finanza | Xtrackers MSCI World Financials | `XDWF.DE` |
+| Beni voluttuari | Xtrackers MSCI World Consumer Discretionary | `XDWC.DE` |
+| Beni di prima necessità | Xtrackers MSCI World Consumer Staples | `XDWS.DE` |
+| Comunicazione | Xtrackers MSCI World Communication Services | `XWTS.DE` |
+| Industria | Xtrackers MSCI World Industrials | `XDWI.DE` |
+| Energia | Xtrackers MSCI World Energy | `XDW0.DE` |
+| Servizi pubblici | Xtrackers MSCI World Utilities | `XDWU.DE` |
+| Immobiliare | iShares Developed Markets Property Yield (Xtrackers non ne ha uno su Xetra) | `IQQ6.DE` |
+| Materiali | Xtrackers MSCI World Materials | `XDWM.DE` |
+
+I prezzi arrivano da Yahoo a ogni giro (ogni 30 minuti, insieme alla mappa: una richiesta in più al massimo) e finiscono
+in `data/mercato.json` (`settori`); le sigle sono in `SETTORI_ETF` dentro `scripts/agenti/mercato.py`.
+La pagina mette i settori in fila dal migliore al peggiore per il periodo scelto (oggi, 1 settimana, 1 mese, 3 mesi,
+da gennaio, 1 anno), con una barra che parte dal centro (a destra sale, a sinistra scende) e, sotto il nome, le mie
+azioni di quel settore. È una fotografia del passato: non dice cosa succederà.
+
+### Calendario dei prossimi mesi
+
+`agenti/calendario.js` mette in fila, per 1, 3 o 6 mesi, gli eventi che possono muovere i prezzi:
+
+| Evento | Da dove arriva la data |
+|---|---|
+| Trimestrali dei miei titoli | Finnhub (`fondamentali.prossimaTrimestrale` nell'analisi degli agenti) |
+| Dividendi dei miei titoli | lo statistico (data e importo **stimati**), con il netto per le mie quote calcolato nel browser |
+| Riunioni sui tassi della BCE | pagina ufficiale del calendario BCE (`leggi_riunioni_bce`): i giorni della decisione con conferenza stampa |
+| Riunioni sui tassi della Fed | pagina ufficiale FOMC di federalreserve.gov (`leggi_riunioni_fed`): l'ultimo giorno di ogni riunione |
+| Dati sull'inflazione | **indicativi** (segnati con la ~): area euro l'ultimo giorno lavorativo del mese, USA verso il 12 del mese |
+| Eventi "Dalle notizie" dei miei titoli | il cronista (`notiziario.py`, AI gratuita di Groq) li cerca nei titoli delle notizie: audizioni, assemblee, lanci di prodotti, sentenze attese... con il link alla notizia |
+
+Le date delle riunioni le scarica `aggiorna_mercato.py` due volte al giorno (`lento.riunioniBce` e `lento.riunioniFed` in
+`data/mercato.json`; se una pagina non risponde restano quelle di prima). Per l'inflazione non esiste una fonte gratuita
+con le date in un formato leggibile da un programma (il calendario di Eurostat e quello dell'ufficio statistico americano
+non sono scaricabili da GitHub Actions), quindi la pagina mostra il periodo tipico e lo dice. Toccando una trimestrale o
+un dividendo si apre la pagina del titolo.
+
+Gli eventi **"Dalle notizie"** non hanno una fonte gratuita già pronta (un'audizione al Senato o un'assemblea non stanno in
+nessun calendario scaricabile): li trova il cronista nei titoli delle notizie dei miei titoli, nella stessa domanda a Groq
+del riassunto (nessuna richiesta in più). Si tengono solo eventi con una notizia vera, una data vera tra oggi e circa un
+anno e una descrizione senza parole da consiglio; restano anche quando le notizie della settimana cambiano, finché la
+data non è passata (al massimo 8 per titolo). Ogni evento ha il link alla notizia: l'AI può sbagliare la data, e un
+evento che nessuna notizia annuncia non compare.
+
+### La prova del cacciatore: avrebbe funzionato?
+
+Il **backtest** (`scripts/agenti/backtest.py`, mostrato da `agenti/backtest.js`) torna all'ultimo giorno di Borsa di
+ogni mese degli ultimi anni e guarda ogni azione della watchlist come l'avrebbe vista il cacciatore quel giorno, senza
+sapere il futuro:
+
+- **segnale** = chiusura almeno il 15% sotto il massimo delle 252 sedute prima (`caloMinimo` dei criteri del cacciatore);
+  al massimo un segnale per azione ogni 6 mesi (126 sedute), se no un lungo calo conterebbe più volte lo stesso acquisto;
+- per ogni segnale: variazione del prezzo dopo 6 mesi e dopo un anno **esatti sul calendario** (dal 29 maggio al
+  29 novembre; se quel giorno la Borsa è chiusa vale l'ultima chiusura prima). Non in giorni di Borsa: ogni Borsa ha
+  le sue feste, e i segnali dello stesso giorno finirebbero in giorni diversi, con numeri diversi per il FTSE All-World;
+- due metri di paragone sugli stessi giorni: il **FTSE All-World** (VWCE) e la **media di tutte le azioni della lista**
+  ("e se avessi scelto a caso?");
+- due gruppi: *solo il calo* (prezzi precisi) e *calo + utili + conti* (approssimati): utili degli ultimi 4 trimestri
+  più alti dei 4 prima e margine netto positivo, dalla storia trimestrale di Finnhub (la parte `series` della stessa
+  risposta `metric=all`, senza richieste in più; salvata corta in `fondamentali.storiaConti`), usando solo i
+  trimestri finiti da almeno 60 giorni. Il debito non si prova (la storia gratuita non è affidabile), i giudizi degli
+  analisti nemmeno (nessuna fonte gratuita del passato).
+
+In cima la pagina dice il risultato **in parole semplici** ("se avessi comprato ogni azione segnalata, un anno dopo
+avresti avuto in media X; con gli stessi soldi nel FTSE All-World Y; meglio N volte su 10"), e avvisa quando una media
+più alta del mercato arriva da pochi grandi successi (meglio del mercato meno di 5 volte su 10).
+Per ogni gruppo e orizzonte: segnali, risultato medio e mediano, quante volte in guadagno, le medie dei due metri di
+paragone e quante volte il segnale ha fatto meglio del FTSE All-World; sotto, gli ultimi 15 segnali di cui si sa già
+com'è andata a 6 mesi, con in piccolo sotto quanto ha fatto il FTSE All-World negli stessi mesi. Usa i file dei grafici (5 anni di prezzi, quindi circa 4 anni di controlli) e gira insieme agli
+agenti, in `analisi.json` (`backtest`).
+
+**Limiti, scritti anche nella pagina:** la watchlist è fatta di aziende grandi *oggi* (quelle fallite o uscite non ci
+sono: il passato sembra migliore di com'era); ogni azione è nella sua valuta e il FTSE All-World in euro (i cambi non
+sono contati); niente dividendi, commissioni e tasse. Il passato non garantisce il futuro.
+
+## La pagina Demo
+
+Un **conto con soldi finti e prezzi veri** ("paper trading"): compro e vendo azioni, ETF e criptovalute per provare
+un'operazione prima di usare soldi veri, e vedo nel tempo come sarebbe andata. In cima alla pagina c'è sempre l'avviso
+giallo: **è una simulazione, non consulenza finanziaria**. Il codice è in `agenti/demo.js`.
+
+Il conto demo è **separato dai dati veri** (non tocca acquisti, tesi, disciplina, totale del portafoglio) e resta nel
+browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7.
+
+**Le regole del conto**, uguali per tutto:
+
+- capitale di partenza 10.000 € finti (se ne può scegliere un altro, tra 100 € e 10 milioni);
+- **1 € di commissione** a ordine, come su Trade Republic (entra nel costo, come nel portafoglio vero);
+- il **prezzo** è l'ultimo che la dashboard conosce: Xetra per i titoli del mio elenco (ogni 30 minuti), la Borsa
+  principale per la watchlist (il più recente tra la mappa del mercato e l'analisi degli agenti), **portato in euro**
+  con il cambio del giorno (`cambi` in `data/mercato.json`, da Yahoo: euro/dollaro, euro/yen, euro/sterlina…;
+  i prezzi di Londra in pence sono divisi per 100). A Borsa chiusa vale l'ultima chiusura. Se manca il prezzo o il
+  cambio, lo strumento non si può comprare;
+- le **vendite** usano il costo medio, come nel portafoglio vero; non ci sono tasse né spread (scritto nella pagina).
+
+**Cosa mostra:** valore del conto, risultato e liquidità; le posizioni con il risultato (e, se ho lo stesso titolo
+anche nel portafoglio vero, il suo risultato vero accanto); il modulo **Compra / Vendi** con l'anteprima ("compreresti
+2,6 quote a 188,22 €…") e un campo facoltativo "Perché lo fai?"; il **valore nel tempo** (un punto per ogni giorno in
+cui apro la pagina); il diario delle **operazioni finte**; i **conti passati** ("Ricomincia" chiude il conto e ne
+tiene il risultato).
+
+**Confronto con la realtà**, sullo stesso periodo (dal giorno in cui ho aperto il conto demo a oggi):
+
+| Riga | Come si calcola |
+|---|---|
+| Conto demo | valore di oggi ÷ capitale di partenza − 1 |
+| Il mio portafoglio vero | come il grafico del Portafoglio: guadagno nel periodo ÷ (valore all'inizio + soldi aggiunti dopo) |
+| FTSE All-World | prezzo di VWCE oggi ÷ chiusura del giorno d'inizio − 1 |
+| Bitcoin | prezzo di oggi ÷ chiusura del giorno d'inizio − 1 (dalla sezione cripto) |
+
+### Cripto
+
+Le **dieci criptovalute più grandi** con i prezzi in euro di **CoinGecko** (gratuito): prezzo, variazione in 24 ore,
+7 e 30 giorni, distanza dal massimo storico, capitalizzazione. Non ci sono le monete "stabili" (USDT, USDC…, valgono
+sempre un dollaro), le copie "impacchettate" (Wrapped…, Staked…) e le monete quasi ferme (meno dell'1% in un giorno,
+del 2% in una settimana e del 3% in un mese). "Prova nel conto demo" apre il modulo d'acquisto del conto demo con
+quella criptovaluta già scelta. Sotto, "paura e avidità" delle cripto (lo stesso indice della pagina Mercato).
+
+**Più spesso delle azioni, nei limiti gratuiti:** le criptovalute si scambiano sempre, quindi oltre ai giri dei prezzi
+c'è un giro leggero ai minuti 22 e 52 di ogni ora, **tutti i giorni** (anche di notte e nel fine settimana), che
+aggiorna solo `data/cripto.json` e ripubblica il sito (circa un minuto; il repository è pubblico, quindi i minuti di
+GitHub Actions sono gratuiti). Nei giorni di Borsa le cripto si aggiornano così ogni 15 minuti circa. Ogni giro fa
+una richiesta a CoinGecko e due a Yahoo (al mese circa 3.000 richieste a CoinGecko: il piano gratuito ne permette
+10.000). CoinGecko funziona anche senza chiave; se un giorno rifiutasse le richieste dai server di GitHub, si può
+creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se CoinGecko non
+risponde, restano i prezzi del giro prima e il conto demo usa Bitcoin ed Ethereum di Yahoo.
+
+### La dominanza di Bitcoin
+
+In cima alla sezione Cripto: la **dominanza di Bitcoin**, cioè quanta parte del valore di tutte le criptovalute è
+Bitcoin (da CoinGecko, `/global`, nello stesso giro dei prezzi), con quella di Ethereum, il valore di tutte le cripto
+e una barra a tre colori (Bitcoin, Ethereum, tutte le altre). Se la dominanza sale, i soldi vanno verso Bitcoin
+(spesso nei periodi di paura); se scende, verso le altre. Descrive dove sono i soldi oggi, non dove andranno i prezzi.
+CoinGecko gratuito **non dà la dominanza del passato**: la raccogliamo noi, un valore al giorno (ultimi 400 giorni,
+in `dominanza.storia` di `data/cripto.json`); dopo una settimana compare il confronto ("una settimana fa", poi
+"un mese fa", in punti percentuali) e dopo due settimane il grafico.
+
+### La correlazione tra Bitcoin e il Nasdaq
+
+Sotto la dominanza, **una riga piccola**: "Correlazione Bitcoin–Nasdaq: **media** (0,43, ultimi 90 giorni di Borsa)".
+Dice quanto Bitcoin e il Nasdaq 100 (le grandi aziende tecnologiche americane) si muovono insieme, da −1 (al contrario)
+a +1 (sempre insieme): correlazione di Pearson delle variazioni giornaliere di BTC-USD e `^NDX` (Yahoo, tutti e due in
+dollari), solo nei giorni in cui sono aperti tutti e due (la variazione del lunedì del Bitcoin comprende il fine
+settimana), negli ultimi 90. Parole: **alta** da 0,6, **media** da 0,3, **bassa** sopra −0,3, **opposta** sotto.
+Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
+
+### Due strategie automatiche
+
+Due conti virtuali con **10.000 € finti ciascuno** e **regole fisse**, che comprano e vendono Bitcoin ed Ethereum da
+soli (metà capitale per ciascuno), giorno e notte, per vedere nel tempo se regole semplici fanno meglio o peggio di
+**tenere e basta** (gli stessi soldi comprati il primo giorno e mai toccati). I calcoli sono in
+`scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
+
+| | Intraday | Più giorni |
+|---|---|---|
+| Candele | 15 minuti (Yahoo, BTC-EUR ed ETH-EUR) | giornaliere |
+| Entra quando | chiude sopra il massimo delle 8 candele prima (2 ore) **e** sopra la media delle ultime 50 chiusure (12 ore e mezza); solo dalle 8 alle 22 ora italiana | chiude sopra il massimo dei 20 giorni prima **e** sopra la media a 50 giorni |
+| Esce quando | +2% (obiettivo), −1% (stop), o alle 23:45 ora italiana (niente notte) | chiude sotto il minimo dei 10 giorni prima, o −10% (stop) |
+
+Regole comuni: compra con tutta la sua metà e rivende tutto (una posizione alla volta per criptovaluta); ogni
+operazione costa lo **0,25%** (commissione e spread stimati); si guardano solo le candele **già chiuse** e il prezzo è
+la chiusura della candela del segnale (nella realtà ci sarebbe un piccolo ritardo, e uno stop può scattare peggio).
+Il conto ricorda l'ultima candela guardata: se un giro di GitHub salta, al giro dopo recupera le candele perse
+(Yahoo dà 5 giorni di candele di 15 minuti), quindi il risultato non dipende da quando gira il programma.
+La strategia intraday lavora a ogni giro; quella a più giorni una volta al giorno, sul giorno appena finito (UTC).
+
+La pagina mostra per ognuna: valore, risultato e confronto con "tenere", operazioni chiuse e quante in guadagno,
+se adesso è dentro o fuori, il grafico del valore contro "tenere" (un punto al giorno), le regole, le ultime operazioni
+con il motivo e la **prova sul passato** con le stesse regole (ultimi 60 giorni per l'intraday, perché le candele di 15
+minuti più vecchie non sono gratuite; ultimi 2 anni per l'altra). Sono soldi finti e dati pubblici: le strategie
+stanno in `data/cripto.json` (nel sito pubblicato, come gli altri dati) e non sono un consiglio.
+
+### Classifica delle regole (backtest)
+
+Alcune **regole semplici provate sugli ultimi 2 anni di Bitcoin** (chiusure giornaliere di BTC-EUR da Yahoo; le
+chiusure di prima servono solo a medie e RSI), come se le avessi seguite giorno per giorno senza sapere il futuro,
+messe in fila dal risultato migliore al peggiore e confrontate con **tenere Bitcoin**. Calcoli in
+`scripts/agenti/cripto.py` (`classifica_regole`), una volta al giorno, in `classifica` di `data/cripto.json`.
+
+| Regola | Come funziona |
+|---|---|
+| Tenere Bitcoin | compra il primo giorno e non vende mai (il metro di paragone) |
+| Sopra la media a 50 giorni | dentro quando chiude sopra la media a 50 giorni, fuori quando chiude sotto |
+| Sopra la media a 200 giorni | lo stesso, con la media a 200 giorni |
+| Incrocio delle medie 20 e 50 | dentro quando la media a 20 giorni è sopra quella a 50 |
+| RSI: compra sotto 30, vende sopra 70 | RSI a 14 giorni (lo stesso dell'analista tecnico) |
+| Rottura dei 20 giorni | le stesse regole della strategia automatica "più giorni" |
+| Acquisto a rate ogni settimana | 104 rate uguali, una ogni 7 giorni, senza vendere (la parte non investita resta in liquidità) |
+
+Tutto dentro o tutto fuori, alla chiusura del giorno del segnale; ogni acquisto e vendita costa lo 0,25%; niente tasse.
+Per ogni regola: **risultato** in 2 anni (costi compresi), **calo massimo** (la discesa peggiore dal punto più alto),
+**operazioni**, **tempo dentro** (quota di giorni in Bitcoin) e se ha fatto meglio che tenere.
+La pagina lo scrive chiaro: è il passato, simulato; in un periodo di discesa vince chi esce dal mercato, in uno di
+salita chi tiene, e cercare la regola "migliore" guardando il passato è l'errore più comune.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -408,6 +723,8 @@ Fasce: sotto 25 paura estrema, 25-46 paura, 47-54 neutrale, 55-75 avidità, da 7
 | Tasso BCE (sui depositi) | Portale dati della BCE (`FM.B.U2.EUR.4F.KR.DFR.LEV`) | due volte al giorno |
 | Tasso Fed (forchetta e tasso effettivo) | Fed di New York (`markets.newyorkfed.org`, EFFR) | due volte al giorno |
 | Inflazione area euro | Eurostat (`prc_hicp_minr`, variazione annua) | due volte al giorno |
+| Indice dei prezzi area euro, mese per mese dal 2015 (pagina Strumenti) | Eurostat (`prc_hicp_minr`, `unit=I15`) | due volte al giorno |
+| Date delle riunioni BCE e Fed (calendario della pagina Strumenti) | pagine ufficiali ecb.europa.eu e federalreserve.gov | due volte al giorno |
 | Inflazione USA | Ufficio statistico USA, BLS (indice `CUUR0000SA0`, variazione rispetto allo stesso mese dell'anno prima) | due volte al giorno |
 | Euro/dollaro, petrolio Brent, oro | Yahoo Finance (`EURUSD=X`, `BZ=F`, `GC=F`) | a ogni giro |
 
@@ -445,7 +762,11 @@ direttamente al riquadro nella pagina Mercato.
 | Riassunto delle notizie | Groq (AI gratuita, senza carta di credito) | Con la chiave gratuita `GROQ_API_KEY` nei Secrets |
 | Profilo dell'azienda, concorrenti | Wikipedia (cosa fa), Finnhub (settore, sede, sito, capitalizzazione, concorrenti e loro numeri) | Una volta a settimana per titolo |
 | Nuove quotazioni (IPO) | Finnhub (calendario, settore, notizie), Wikipedia (descrizione) | Con la chiave gratuita di Finnhub |
+| Crisi del passato (pagina Strumenti) | Yahoo Finance (prezzi dei titoli dal 2007, MSCI World e cambio euro/dollaro) | Senza chiave, una volta sola |
+| Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
+| Cambi delle valute (pagina Demo) | Yahoo Finance (euro/dollaro, euro/yen, euro/sterlina e altre 10) | Senza chiave, a ogni giro |
+| Criptovalute (pagina Demo) | CoinGecko (prezzi in euro delle più grandi), Yahoo Finance (candele di BTC-EUR ed ETH-EUR) | Senza chiave; chiave gratuita "Demo" facoltativa (`COINGECKO_API_KEY`). Ogni 15-30 minuti, tutti i giorni |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
 **Come ci si è arrivati** (prove dal vivo del 14-15 novembre 2026, fatte dai server di GitHub):
@@ -481,29 +802,31 @@ Il codice è pubblico, ma **quote, capitale investito, prezzi d'acquisto e tesi 
 ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`localStorage`).
 Chi apre il link vede una dashboard vuota e può usarla per sé.
 Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
-linee disegnate sui grafici, titoli venduti del tutto e i dati della pagina Disciplina (revisioni mensili, date delle
-trimestrali viste). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
+trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
+con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), con `agenti/cripto.js` (criptovalute e strategie automatiche) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
+| `scripts/aggiorna_cripto.py` | Il direttore della sezione cripto della pagina Demo: prezzi di CoinGecko e le due strategie con soldi finti (a ogni giro, anche nel fine settimana) |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
-| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti |
+| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
@@ -586,6 +909,8 @@ americana che fa girare modelli open source; non è Grok di Elon Musk). Il fatto
   risposta strana) ci si ferma fino al giro dopo, e il registro di GitHub Actions dice perché.
 - **Regole per l'AI**: italiano semplice, una frase, solo ciò che dicono i titoli, nessun consiglio e nessuna previsione.
   Un riassunto con parole da consiglio ("compra", "vendi", "conviene"...) viene scartato.
+- **Eventi futuri**: nella stessa risposta l'AI elenca gli eventi annunciati con una data (audizioni, assemblee, lanci,
+  sentenze attese); finiscono nel Calendario della pagina Strumenti (vedi lì le regole).
 - **Sicurezza della chiave**: sta solo nei Secrets di GitHub, non viene mai scritta nel registro e viaggia solo verso
   `api.groq.com` (il fattorino non segue rimandi verso altri siti).
 - **Prova dal vivo**: "Prova agenti" (a ogni pull request sui programmi, o a mano) chiede un riassunto di prova
@@ -659,3 +984,10 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
     pagina Disciplina (punteggio, revisione mensile, promemoria su trimestrali e tesi di 12 mesi), anello nella pagina Oggi
 18. ✅ Pagina Mercato: mappa del mercato (S&P 500, Euro Stoxx 50, watchlist), paura e avidità (azioni e cripto),
     numeri dell'economia, nuove quotazioni con l'avviso in Oggi; Occasioni con le prime 20 e i filtri per area e settore
+19. ✅ Pagina del titolo e notizie: profilo dell'azienda (Wikipedia e Finnhub), confronto con i concorrenti, volatilità
+    rispetto al FTSE All-World, stagionalità degli ultimi 10 anni, dividendi e split con l'avviso in Oggi, glossario con la "i"
+    in tutta la dashboard, riassunto delle notizie in una riga con l'AI gratuita di Groq e interruttore "Solo importanti"
+20. ⏳ Da dove guadagna un'azienda (ricavi per attività e per paese): oggi solo con fonti a pagamento, da rivedere
+    se ne compare una gratuita
+21. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
+22. ✅ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅, correlazione Bitcoin-Nasdaq ✅, classifica dei backtest ✅

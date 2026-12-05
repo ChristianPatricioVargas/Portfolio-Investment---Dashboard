@@ -174,6 +174,71 @@ def variazioni(tempi, chiusure):
     }
 
 
+# ---------- Il confronto tra settori (pagina Strumenti) ----------
+# Un ETF per ognuno degli 11 grandi settori: gli Xtrackers "MSCI World <settore>", quotati su Xetra in euro
+# (aziende grandi e medie dei paesi sviluppati). Per l'immobiliare Xtrackers non ha un ETF su Xetra:
+# usiamo l'iShares delle società immobiliari dei paesi sviluppati. Sigle controllate su Yahoo il 2 dicembre 2026.
+SETTORI_ETF = [
+    ("XDWT.DE", "Tecnologia", "Xtrackers MSCI World Information Technology"),
+    ("XDWH.DE", "Salute", "Xtrackers MSCI World Health Care"),
+    ("XDWF.DE", "Finanza", "Xtrackers MSCI World Financials"),
+    ("XDWC.DE", "Beni voluttuari", "Xtrackers MSCI World Consumer Discretionary"),
+    ("XDWS.DE", "Beni di prima necessità", "Xtrackers MSCI World Consumer Staples"),
+    ("XWTS.DE", "Comunicazione", "Xtrackers MSCI World Communication Services"),
+    ("XDWI.DE", "Industria", "Xtrackers MSCI World Industrials"),
+    ("XDW0.DE", "Energia", "Xtrackers MSCI World Energy"),
+    ("XDWU.DE", "Servizi pubblici", "Xtrackers MSCI World Utilities"),
+    ("IQQ6.DE", "Immobiliare", "iShares Developed Markets Property Yield"),
+    ("XDWM.DE", "Materiali", "Xtrackers MSCI World Materials"),
+]
+GIORNI_TRE_MESI = 63      # sedute in circa tre mesi
+# Il metro di paragone: tutte le Borse mondiali insieme (l'ETF del FTSE All-World, come per lo statistico)
+RIFERIMENTO_SETTORI = ("VWCE.DE", "Tutto il mondo", "Vanguard FTSE All-World")
+
+
+def settori(serie):
+    """Per ogni ETF settoriale: prezzo e variazioni (oggi, settimana, mese, tre mesi, da inizio anno, un anno).
+    "serie" sono le chiusure di un anno scaricate a gruppi (come per la mappa). Gli ETF senza prezzi si saltano."""
+    elenco = []
+    for sigla, settore, nome in SETTORI_ETF + [RIFERIMENTO_SETTORI]:
+        dati = serie.get(sigla) or {}
+        v = variazioni(dati.get("tempi"), dati.get("chiusure"))
+        if not v:
+            continue
+        chiusure = [c for t, c in zip(dati.get("tempi") or [], dati.get("chiusure") or []) if t and isinstance(c, (int, float)) and c > 0]
+        tempi = [t for t, c in zip(dati.get("tempi") or [], dati.get("chiusure") or []) if t and isinstance(c, (int, float)) and c > 0]
+        tre_mesi = round(chiusure[-1] / chiusure[-1 - GIORNI_TRE_MESI] - 1, 5) if len(chiusure) > GIORNI_TRE_MESI else None
+        # Un anno: solo se la serie copre davvero almeno 360 giorni
+        un_anno = round(chiusure[-1] / chiusure[0] - 1, 5) if tempi[-1] - tempi[0] >= 360 * 86400 else None
+        elenco.append({"sigla": sigla, "settore": settore, "nome": nome, "prezzo": v["prezzo"], "giorno": v["giorno"],
+                       "oggi": v["oggi"], "settimana": v["settimana"], "mese": v["mese"], "treMesi": tre_mesi,
+                       "anno": v["anno"], "unAnno": un_anno, "riferimento": sigla == RIFERIMENTO_SETTORI[0]})
+    return elenco
+
+
+# ---------- I cambi delle valute (pagina Demo) ----------
+# Il conto demo è in euro, ma molte aziende della watchlist hanno il prezzo in un'altra valuta
+# (dollari, yen, sterline...). Per portarle in euro servono i cambi: Yahoo li dà come "EURUSD=X"
+# = quanti dollari vale un euro. Ci sono anche valute che oggi non servono, per i titoli che aggiungerai.
+VALUTE_CAMBI = ("USD", "JPY", "GBP", "CHF", "SEK", "NOK", "DKK", "KRW", "TWD", "HKD", "CAD", "AUD", "CNY")
+
+
+def sigla_cambio(valuta):
+    return f"EUR{valuta}=X"
+
+
+def cambi(serie):
+    """{valuta: quante unità di quella valuta vale 1 euro}, dall'ultima chiusura che Yahoo conosce.
+    Le valute senza prezzo mancano (la pagina Demo non permette di comprare i titoli in quella valuta)."""
+    risultato = {}
+    for valuta in VALUTE_CAMBI:
+        dati = serie.get(sigla_cambio(valuta)) or {}
+        validi = [c for c in dati.get("chiusure") or [] if isinstance(c, (int, float)) and c > 0]
+        if validi:
+            risultato[valuta] = tondo(validi[-1], 6)
+    return risultato
+
+
 def scheda_mappa(voce, prezzo, profilo):
     """Un riquadro della mappa: chi è (nome, settore), quanto è grande (capitalizzazione in miliardi
     di dollari, da Finnhub), il logo e le variazioni di prezzo."""
@@ -369,6 +434,54 @@ def leggi_eurostat(risposta):
     if len(serie) > 1:
         dato["prima"] = valori[str(serie[-2][0])]
     return dato
+
+
+def leggi_indice_prezzi(risposta):
+    """L'indice dei prezzi al consumo dell'area euro (Eurostat, JSON-stat), mese per mese: {"2015-01": 98.24, ...}.
+    Serve per l'inflazione da un mese a un altro: prezzi saliti del 10% = indice da 100 a 110."""
+    valori = (risposta or {}).get("value") or {}
+    mesi = (((risposta or {}).get("dimension") or {}).get("time") or {}).get("category", {}).get("index") or {}
+    serie = {mese: float(valori[str(posto)]) for mese, posto in mesi.items() if str(posto) in valori}
+    if len(serie) < 12:
+        return None
+    return {"mesi": dict(sorted(serie.items())), "ultimo": max(serie), "base": "2015 = 100", "fonte": "Eurostat (prc_hicp_minr, area euro)"}
+
+
+# ---------- Le riunioni delle banche centrali (calendario della pagina Strumenti) ----------
+
+MESI_INGLESI = {m: i for i, m in enumerate(["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def leggi_riunioni_bce(html):
+    """Le riunioni sui tassi della BCE dalla pagina del suo calendario (www.ecb.europa.eu, gratuita).
+    La pagina elenca coppie data/descrizione; teniamo i giorni della decisione: le riunioni di politica monetaria
+    "seguite dalla conferenza stampa" (le riunioni di due giorni hanno la conferenza il secondo giorno)."""
+    date = set()
+    for giorno, testo in re.findall(r"<dt>\s*(\d{2}/\d{2}/\d{4})\s*</dt>\s*<dd>(.*?)</dd>", html or "", re.S):
+        testo = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", testo)).lower()
+        if "monetary policy meeting" in testo and "press conference" in testo and "non-monetary" not in testo:
+            g, m, a = giorno.split("/")
+            date.add(f"{a}-{m}-{g}")
+    return {"date": sorted(date), "fonte": "BCE (calendario delle riunioni)"} if len(date) >= 3 else None
+
+
+def leggi_riunioni_fed(html):
+    """Le riunioni sui tassi della Fed (FOMC) dalla pagina ufficiale federalreserve.gov (gratuita).
+    Per ogni anno la pagina elenca mese e giorni ("27-28", "17-18*", "Apr/May 30-1"): la decisione arriva
+    l'ultimo giorno. Le riunioni straordinarie ("unscheduled", "notation vote") si saltano."""
+    date = set()
+    pezzi = re.split(r"(\d{4}) FOMC Meetings", html or "")
+    for anno, sezione in zip(pezzi[1::2], pezzi[2::2]):
+        for mese, giorni in re.findall(r"fomc-meeting__month[^>]*>\s*<strong>([^<]+)</strong>.*?fomc-meeting__date[^>]*>([^<]+)<", sezione, re.S):
+            giorni = giorni.strip()
+            if not re.fullmatch(r"\d{1,2}(-\d{1,2})?\*?", giorni):
+                continue
+            ultimo_mese = mese.strip().split("/")[-1][:3].lower()
+            if ultimo_mese not in MESI_INGLESI:
+                continue
+            ultimo_giorno = int(giorni.rstrip("*").split("-")[-1])
+            date.add(f"{anno}-{MESI_INGLESI[ultimo_mese]:02d}-{ultimo_giorno:02d}")
+    return {"date": sorted(date), "fonte": "Federal Reserve (calendario FOMC)"} if len(date) >= 3 else None
 
 
 def leggi_bls(risposta):
