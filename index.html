@@ -918,6 +918,27 @@
           <div id="demo-schede"></div>
           <p class="vuoto" id="demo-vuoto" hidden>Nessuna posizione: il conto è tutto in liquidità. Tocca <strong>+ Compra</strong> per la prima.</p>
 
+          <!-- Le tue strategie (create in Strumenti) che comprano e vendono da sole con una parte dei soldi (agenti/strategie.js) -->
+          <section class="riquadro" id="sezione-lavori-demo">
+            <h2>Strategie al lavoro</h2>
+            <p class="suggerimento">Dai a una tua strategia una parte dei soldi del conto demo: comprerà e venderà da sola su
+              quello che scegli, seguendo la sua regola (guarda la chiusura di ogni giorno e opera all'apertura del giorno dopo).
+              La stessa strategia può lavorare su più cose insieme.</p>
+            <form class="campi-ipotesi campi-strategia" id="modulo-lavoro" hidden>
+              <label>Strategia <select id="lavoro-strategia"></select></label>
+              <label>Su cosa <select id="lavoro-titolo"></select></label>
+              <label>Quanti soldi
+                <span class="campo-con-pulsante">
+                  <input id="lavoro-importo" type="text" inputmode="decimal" placeholder="es. 2000">
+                  <span class="unita-campo">€</span>
+                </span>
+              </label>
+              <button type="submit" class="pulsante">Metti al lavoro</button>
+            </form>
+            <p class="problema-strategia" id="esito-lavoro" hidden role="alert"></p>
+            <div class="elenco-strategie" id="demo-lavori"></div>
+          </section>
+
           <div class="griglia-oggi">
             <div class="colonna-oggi">
               <section class="riquadro" id="demo-ordine">
@@ -962,7 +983,7 @@
       </div>
 
       <footer>
-        <p>Il conto demo usa soldi finti e prezzi veri, senza tasse né spread: <strong>è una simulazione, non consulenza finanziaria</strong>.
+        <p>Il conto demo usa soldi finti e prezzi veri, con 1 € a ordine (più l'1% di spread per le criptovalute) e senza tasse: <strong>è una simulazione, non consulenza finanziaria</strong>.
           Nessuno dice cosa comprare o vendere: la decisione resta tua.</p>
         <p>Il conto demo resta su questo dispositivo ed è nel backup (pagina Portafoglio), separato dal portafoglio vero.</p>
       </footer>

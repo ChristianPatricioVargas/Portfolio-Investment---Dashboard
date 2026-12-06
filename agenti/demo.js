@@ -29,6 +29,7 @@ const MAX_OPERAZIONI_DEMO = 500;   // oltre, le operazioni più vecchie si dimen
 //     posizioni: { "titolo:SAP.DE": { nome, tipo, quantita, costo } },     costo = quanto sono costate le quote che hai
 //     operazioni: [{ id, quando, chiave, nome, tipo, verso: "compra"|"vendi", quantita, prezzo, commissione, motivo, risultato }],
 //     storia: [["2026-12-03", 10000], ...]    il valore del conto, un punto per ogni giorno in cui apri la pagina
+//     lavori: [...]                            le tue strategie al lavoro con una parte dei soldi (agenti/strategie.js)
 //   },
 //   passati: [{ dal, al, capitale, finale }]  i conti demo che hai chiuso con "Ricomincia"
 //   disegni: { "SAP.DE": [...] }              le linee disegnate sui grafici della pagina DEMO dei titoli
@@ -65,11 +66,13 @@ function pulisciDemo(dati) {
         tipo: String(o.tipo || ""), verso: o.verso, quantita: o.quantita, prezzo: numeroDemo(o.prezzo),
         commissione: numeroDemo(o.commissione), motivo: String(o.motivo || "").slice(0, 200),
         risultato: typeof o.risultato === "number" && Number.isFinite(o.risultato) ? o.risultato : null,
+        ...(typeof o.lavoro === "string" && o.lavoro ? { lavoro: o.lavoro.slice(0, 20) } : {}),    // fatta da una strategia
       }));
     const storia = (Array.isArray(c.storia) ? c.storia : [])
       .filter((p) => Array.isArray(p) && giornoDemoValido(p[0]) && Number.isFinite(p[1]))
       .slice(-2000);
     pulito.conto = { inizio: c.inizio, capitale: c.capitale, cassa: numeroDemo(c.cassa), posizioni, operazioni, storia,
+                     lavori: pulisciLavori(c.lavori),          // le strategie al lavoro (agenti/strategie.js)
                      tagliate: c.tagliate === true || (Array.isArray(c.operazioni) && c.operazioni.length > MAX_OPERAZIONI_DEMO) };
   }
   return pulito;
@@ -152,8 +155,10 @@ function valutaContoDemo() {
     return { chiave, ...p, prezzo, valore, risultato: valore - p.costo, strumento: s };
   });
   righe.sort((a, b) => b.valore - a.valore);
-  const valore = conto.cassa + investito;
-  return { righe, investito, valore, senzaPrezzo, risultato: valore - conto.capitale, rendimento: valore / conto.capitale - 1 };
+  // I soldi dati alle strategie al lavoro (le loro quote e la loro liquidità) fanno parte del conto
+  const lavori = lavoriAttivi().reduce((somma, l) => somma + valoreLavoro(l), 0);
+  const valore = conto.cassa + investito + lavori;
+  return { righe, investito, lavori, valore, senzaPrezzo, risultato: valore - conto.capitale, rendimento: valore / conto.capitale - 1 };
 }
 
 // Annota il valore di oggi nella storia del conto (un punto al giorno: quello di oggi si aggiorna)
@@ -169,21 +174,26 @@ function annotaValoreDemo(valore) {
 }
 
 function apriContoDemo(capitale) {
-  demo.conto = { inizio: oggiISO(), capitale, cassa: capitale, posizioni: {}, operazioni: [], storia: [[oggiISO(), capitale]] };
+  demo.conto = { inizio: oggiISO(), capitale, cassa: capitale, posizioni: {}, operazioni: [], storia: [[oggiISO(), capitale]], lavori: [] };
   salvaDemo();
 }
+
+// Le criptovalute costano anche lo "spread" (la differenza tra prezzo d'acquisto e di vendita, circa l'1% su Trade
+// Republic): si conta come una spesa in più, nella commissione dell'operazione. Azioni ed ETF: solo 1 €.
+const spreadDemo = (strumento) => (strumento.tipo === "Cripto" ? SPREAD_CRIPTO : 0);
 
 // Compra: spendi "importo" euro (commissione esclusa) al prezzo di adesso
 function compraDemo(strumento, importo, motivo) {
   const conto = demo.conto;
-  const quantita = importo / strumento.prezzo;
+  const spread = importo * spreadDemo(strumento);
+  const quantita = (importo - spread) / strumento.prezzo;
   conto.cassa -= importo + COMMISSIONE_DEMO;
   const p = conto.posizioni[strumento.chiave] || { nome: strumento.nome, tipo: strumento.tipo, quantita: 0, costo: 0 };
   p.quantita += quantita;
   p.costo += importo + COMMISSIONE_DEMO;      // come nel portafoglio vero: la commissione entra nel costo
   p.nome = strumento.nome;
   conto.posizioni[strumento.chiave] = p;
-  registraOperazioneDemo(strumento, "compra", quantita, motivo, null);
+  registraOperazioneDemo(strumento, "compra", quantita, motivo, null, spread);
 }
 
 // Vendi "quantita" quote: incassi quantità × prezzo − commissione; il costo esce in proporzione (costo medio)
@@ -192,19 +202,20 @@ function vendiDemo(strumento, quantita, motivo) {
   const p = conto.posizioni[strumento.chiave];
   const parte = Math.min(quantita / p.quantita, 1);
   const costoVenduto = p.costo * parte;
-  const incassato = quantita * strumento.prezzo - COMMISSIONE_DEMO;
+  const spread = quantita * strumento.prezzo * spreadDemo(strumento);
+  const incassato = quantita * strumento.prezzo - spread - COMMISSIONE_DEMO;
   conto.cassa += incassato;
   p.quantita -= quantita;
   p.costo -= costoVenduto;
   if (parte >= 0.999999 || p.quantita <= 1e-9) delete conto.posizioni[strumento.chiave];
-  registraOperazioneDemo(strumento, "vendi", quantita, motivo, incassato - costoVenduto);
+  registraOperazioneDemo(strumento, "vendi", quantita, motivo, incassato - costoVenduto, spread);
 }
 
-function registraOperazioneDemo(strumento, verso, quantita, motivo, risultato) {
+function registraOperazioneDemo(strumento, verso, quantita, motivo, risultato, spread = 0) {
   const conto = demo.conto;
   conto.operazioni.push({
     id: Date.now().toString(36), quando: new Date().toISOString(), chiave: strumento.chiave, nome: strumento.nome,
-    tipo: strumento.tipo, verso, quantita, prezzo: strumento.prezzo, commissione: COMMISSIONE_DEMO,
+    tipo: strumento.tipo, verso, quantita, prezzo: strumento.prezzo, commissione: COMMISSIONE_DEMO + spread,
     motivo: (motivo || "").trim().slice(0, 200), risultato,
   });
   if (conto.operazioni.length > MAX_OPERAZIONI_DEMO) {
@@ -228,6 +239,7 @@ async function disegnaDemo() {
   const attese = [caricaDatiMercato(), caricaMappa()];
   if (typeof caricaCripto === "function") attese.push(caricaCripto());
   await Promise.all(attese);
+  if (demo.conto) await aggiornaLavori();       // le strategie al lavoro recuperano i giorni passati (agenti/strategie.js)
   if (vistaAperta !== "demo") return;
   if (!PARTI_DEMO.some(([chiave]) => chiave === demo.scelto)) demo.scelto = PARTI_DEMO[0][0];
   const pillole = $("pillole-demo");
@@ -259,11 +271,13 @@ function disegnaContoDemo() {
   const chip = $("demo-risultato");
   chip.textContent = (v.risultato >= 0 ? "▲ " : "▼ ") + euro(v.risultato, true) + " · " + percentuale(v.rendimento);
   chip.className = "chip " + classeColore(v.risultato);
-  $("demo-sotto").textContent = `Partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)} · liquidità ${euro(conto.cassa)}`;
+  $("demo-sotto").textContent = `Partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)} · liquidità ${euro(conto.cassa)}` +
+    (v.lavori ? ` · alle strategie ${euro(v.lavori)}` : "");
   $("demo-nota-prezzi").textContent = v.senzaPrezzo
     ? `Per ${v.senzaPrezzo === 1 ? "un titolo" : v.senzaPrezzo + " titoli"} oggi manca il prezzo: vale quanto è costato.` : "";
 
   disegnaSchedeDemo(v);
+  disegnaLavoriDemo();                             // agenti/strategie.js
   disegnaRendimentoDemo();
   disegnaConfrontoDemo(v);
   disegnaOperazioniDemo();
@@ -370,14 +384,14 @@ function leggiOrdineDemo() {
     if (importo + COMMISSIONE_DEMO > conto.cassa + 1e-9) {
       return { errore: `Non bastano i soldi finti: hai ${euro(conto.cassa)} di liquidità (1 € va alla commissione).` };
     }
-    return { strumento, importo, quantita: importo / strumento.prezzo };
+    return { strumento, importo, quantita: importo * (1 - spreadDemo(strumento)) / strumento.prezzo };
   }
   const posizione = conto.posizioni[strumento.chiave];
   if (!posizione) return { errore: "Non hai questo strumento nel conto demo." };
   const quantita = testo ? leggiNumero(testo) : posizione.quantita;
   if (!(quantita > 0)) return { errore: "Scrivi quante quote vendere, oppure lascia vuoto per venderle tutte." };
   if (quantita > posizione.quantita * 1.000001) return { errore: `Ne hai solo ${quantitaDemo(posizione.quantita)}.` };
-  const incasso = Math.min(quantita, posizione.quantita) * strumento.prezzo - COMMISSIONE_DEMO;
+  const incasso = Math.min(quantita, posizione.quantita) * strumento.prezzo * (1 - spreadDemo(strumento)) - COMMISSIONE_DEMO;
   if (incasso <= 0) return { errore: "La vendita non coprirebbe nemmeno la commissione di 1 €." };
   return { strumento, quantita: Math.min(quantita, posizione.quantita), posizione, incasso };
 }
@@ -402,12 +416,12 @@ function aggiornaAnteprimaDemo() {
   }
   if (versoOrdineDemo === "compra") {
     anteprima.textContent = `Compreresti ${quantitaDemo(o.quantita)} ${s.tipo === "Cripto" ? s.nome : "quote"} a ${euro(s.prezzo)}${quando}${nota}, ` +
-      `più 1 € di commissione. Resterebbero ${euro(demo.conto.cassa - o.importo - COMMISSIONE_DEMO)} di liquidità.`;
+      `più 1 € di commissione${spreadDemo(s) ? " (e l'1% di spread, già tolto dalle quote)" : ""}. Resterebbero ${euro(demo.conto.cassa - o.importo - COMMISSIONE_DEMO)} di liquidità.`;
   } else {
     const costo = o.posizione.costo * Math.min(o.quantita / o.posizione.quantita, 1);
     const risultato = o.incasso - costo;
     anteprima.textContent = `Venderesti ${quantitaDemo(o.quantita)} a ${euro(s.prezzo)}${quando}: incasseresti ${euro(o.incasso)} ` +
-      `(commissione di 1 € già tolta), con un risultato di ${euro(risultato, true)} su quelle quote.`;
+      `(commissione di 1 €${spreadDemo(s) ? " e 1% di spread" : ""} già tolti), con un risultato di ${euro(risultato, true)} su quelle quote.`;
   }
 }
 
@@ -538,7 +552,9 @@ function gemelloVwce() {
   let cassa = conto.capitale;
   const quoteGemello = {};      // per strumento: quante quote di VWCE ha comprato il gemello al suo posto
   const quoteDemo = {};         // per strumento: quante quote avevi nel conto demo (servono a sapere "che parte" vendi)
-  for (const o of conto.operazioni) {
+  for (const operazione of conto.operazioni) {
+    // Le operazioni di una strategia al lavoro hanno un gemello tutto loro (non si mescolano con le tue sullo stesso titolo)
+    const o = { ...operazione, chiave: operazione.lavoro ? "lavoro:" + operazione.lavoro : operazione.chiave };
     const prezzo = prezzoDel(giornoLocale(o.quando));
     if (!prezzo) return { problema: "per qualche giorno mancano i prezzi di VWCE." };
     if (o.verso === "compra") {
@@ -587,9 +603,9 @@ function disegnaConfrontoDemo(v) {
   area.appendChild(righe);
   const giorni = Math.round((Date.now() - new Date(conto.inizio + "T00:00:00").getTime()) / 86400000);
   area.appendChild(crea("p", "avvertenza", (giorni < 30 ? `Il conto è aperto da ${giorni} ${giorni === 1 ? "giorno" : "giorni"}: su così poco tempo il confronto dice poco. ` : "") +
-    "Ogni tuo acquisto ha un gemello che compra la stessa cifra di VWCE lo stesso giorno; quando vendi una parte, il gemello vende la stessa parte. " +
+    "Ogni acquisto (tuo o delle strategie al lavoro) ha un gemello che compra la stessa cifra di VWCE lo stesso giorno; quando vendi una parte, il gemello vende la stessa parte. " +
     (g.usatoGiornoPrima ? "Per le operazioni fatte a Borsa chiusa si usa la chiusura di VWCE del giorno prima. " : "") +
-    "Niente tasse né spread (la differenza tra prezzo di acquisto e di vendita): nella realtà il risultato sarebbe un po' più basso."));
+    "Niente tasse: nella realtà il risultato sarebbe un po' più basso."));
 }
 
 // ---------- Il diario delle operazioni finte ----------
@@ -610,7 +626,9 @@ function disegnaOperazioniDemo() {
                  crea("span", "tenue", new Date(o.quando).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })));
     riga.appendChild(testa);
     const importo = o.quantita * o.prezzo;
-    let dettaglio = `${quantitaDemo(o.quantita)} a ${euro(o.prezzo)} = ${euro(importo)} · commissione ${euro(o.commissione)}`;
+    // Per le criptovalute la spesa comprende anche lo spread (1%), non solo la commissione di 1 €
+    const costi = o.commissione > COMMISSIONE_DEMO + 0.005 ? `costi ${euro(o.commissione)} (commissione e spread)` : `commissione ${euro(o.commissione)}`;
+    let dettaglio = `${quantitaDemo(o.quantita)} a ${euro(o.prezzo)} = ${euro(importo)} · ${costi}`;
     if (o.risultato !== null) dettaglio += ` · risultato ${euro(o.risultato, true)}`;
     riga.appendChild(crea("small", o.risultato === null ? "tenue" : classeColore(o.risultato), dettaglio));
     if (o.motivo) riga.appendChild(crea("small", "motivo-operazione", "Perché: " + o.motivo));
@@ -637,7 +655,8 @@ function ricominciaDemo() {
   if (!conto) return;
   const v = valutaContoDemo();
   if (!confirm(`Chiudere il conto demo (valore di oggi ${euro(v.valore)}) e ricominciare da zero? ` +
-               "Il risultato resta nell'elenco dei conti passati; posizioni e operazioni si cancellano.")) return;
+               "Il risultato resta nell'elenco dei conti passati; posizioni, operazioni e strategie al lavoro si cancellano " +
+               "(le strategie restano in Strumenti).")) return;
   demo.passati.push({ dal: conto.inizio, al: oggiISO(), capitale: conto.capitale, finale: Math.round(v.valore * 100) / 100 });
   demo.conto = null;
   salvaDemo();
@@ -673,7 +692,8 @@ function chiaveDemoDi(ticker) {
 function titoloNelContoDemo(ticker) {
   const conto = demo.conto;
   const chiave = chiaveDemoDi(ticker);
-  return Boolean(conto) && (Boolean(conto.posizioni[chiave]) || conto.operazioni.some((o) => o.chiave === chiave));
+  return Boolean(conto) && (Boolean(conto.posizioni[chiave]) || conto.operazioni.some((o) => o.chiave === chiave) ||
+                            (conto.lavori || []).some((l) => l.chiave === chiave));
 }
 
 // Le operazioni demo di un titolo, per i pallini del grafico (agenti/grafico.js)
@@ -706,8 +726,12 @@ function disegnaPosizioneDemoTitolo() {
     aggiungiDato(griglia, "Valore", euro(valore));
     aggiungiDato(griglia, "Risultato", `${euro(risultato, true)} (${percUno(risultato / p.costo, true)})`, classeColore(risultato));
   }
-  $("nota-demo-titolo").textContent = (p ? "" : "Non hai più questo titolo nel conto demo. ") +
-    "Sul grafico vedi solo le tue operazioni finte: blu gli acquisti, rossi le vendite. Le linee che disegni qui restano separate da quelle della pagina vera." +
+  // Le strategie al lavoro su questo titolo: le loro operazioni sono sul grafico insieme alle tue
+  const lavori = lavoriAttivi().filter((l) => l.chiave === chiave);
+  const nomiStrategie = lavori.map((l) => "«" + ((trovaStrategia(l.strategia) || {}).nome || "?") + "»").join(", ");
+  $("nota-demo-titolo").textContent = (p ? "" : lavori.length ? "Non hai quote comprate da te. " : "Non hai più questo titolo nel conto demo. ") +
+    (lavori.length ? `Qui lavora ${lavori.length === 1 ? "la strategia" : "le strategie"} ${nomiStrategie}: le sue operazioni sono sul grafico. ` : "") +
+    "Sul grafico vedi solo le operazioni finte: blu gli acquisti, rossi le vendite. Le linee che disegni qui restano separate da quelle della pagina vera." +
     (strumento && strumento.nota ? ` Prezzo: ${strumento.nota.replace(/^prezzo /i, "")}.` : "");
   $("demo-titolo-compra").disabled = !(strumento && strumento.prezzo > 0);
   $("demo-titolo-vendi").hidden = !p;
@@ -723,6 +747,7 @@ function apriOrdineDemo(verso) {
 }
 
 function collegaDemo() {
+  collegaLavori();                                  // agenti/strategie.js
   $("demo-apri").onclick = iniziaContoDemo;
   $("demo-titolo-compra").onclick = () => apriOrdineDemo("compra");
   $("demo-titolo-vendi").onclick = () => apriOrdineDemo("vendi");

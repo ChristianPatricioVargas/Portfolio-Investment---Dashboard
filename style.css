@@ -1905,3 +1905,6 @@ body.in-demo main {
 .problema-strategia { color: var(--rosso); font-size: 13px; min-height: 1em; margin: 6px 0; }
 .titolo-strategia { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .chip.per-azioni, .chip.per-cripto, .chip.per-tutte { font-size: 11px; background: var(--carta-2); color: var(--testo-tenue); }
+#sezione-lavori-demo { margin: 12px 0; }
+#modulo-lavoro { align-items: end; margin-bottom: 10px; }
+.scheda-lavoro.fermato { opacity: .7; }

@@ -551,7 +551,8 @@ regola che vale per **qualsiasi** strumento: si crea una volta e si prova su que
 4. *Ecco la tua strategia*: la regola in una frase, da controllare.
 5. *Come la chiami?* e si salva.
 
-L'elenco mostra ogni strategia con la sua frase, il risultato dell'ultima prova e dove lavora, con **Prova · Modifica ·
+L'elenco mostra ogni strategia con la sua frase, il risultato dell'ultima prova e **dove lavora** (es. "Al lavoro nel conto
+demo su Bitcoin (+1,3%), Ethereum (−7,2%)"; vedi "Strategie al lavoro" nella pagina Demo), con **Prova · Modifica ·
 Copia · Elimina**. Al massimo 40 strategie. (Gli indicatori sono pochi di proposito, per partire: altri dopo il blocco 9.)
 
 **Prova sul passato**: si scelgono strategia, strumento (i tuoi titoli, la watchlist, VWCE, le criptovalute della
@@ -572,7 +573,8 @@ operazioni e quante in guadagno, tempo investito, calo peggiore, il grafico cont
 in un'altra valuta i soldi sono in quella valuta (i cambi non sono contati). Niente tasse e dividendi. Sempre visibile
 la **regola d'oro**: se cambi i numeri finché il passato viene bello, stai imbrogliando te stesso.
 
-Le strategie stanno in `localStorage` (`strategie-v1`) e nel **backup dalla versione 8**.
+Le strategie stanno in `localStorage` (`strategie-v1`) e nel **backup dalla versione 8**. Eliminando una strategia che
+lavora nel conto demo, la pagina avvisa: si ferma, vende al prezzo di adesso e i soldi tornano nella liquidità.
 
 ## La pagina Demo
 
@@ -625,6 +627,25 @@ giorno (con la stessa commissione di 1 €); quando vendo una parte di una posiz
 quella del giorno prima), per oggi il prezzo di adesso. La pagina scrive di quanti punti le mie scelte hanno fatto
 meglio o peggio. Se le operazioni sono più di 500 le più vecchie si dimenticano e il confronto non si può più rifare
 (la pagina lo dice).
+
+**Strategie al lavoro.** Sotto le posizioni c'è "Strategie al lavoro": scegli una tua strategia (creata in Strumenti →
+Strategie), **su cosa** (solo gli strumenti per cui è pensata: azioni ed ETF o criptovalute) e **quanti soldi** del conto
+demo darle (almeno 50 €, escono dalla liquidità). Da quel momento compra e vende da sola, con lo **stesso motore della
+prova sul passato** che va avanti un giorno alla volta: guarda la chiusura di ogni giorno già finito e opera
+all'apertura del giorno dopo, con 1 € a ordine e l'1% di spread per le cripto. **Non serve GitHub**: quando apri la
+pagina, ogni strategia recupera i giorni passati dall'ultima volta, quindi il risultato è lo stesso che tu la apra ogni
+giorno o una volta a settimana (per i titoli in un'altra valuta i prezzi si portano in euro con il cambio di oggi).
+La stessa strategia può lavorare su più strumenti insieme, ognuno con i suoi soldi; le regole sono quelle di oggi della
+strategia (se la modifichi, dal giorno dopo lavora con le nuove). Ogni lavoro mostra soldi dati, valore di oggi, se è
+dentro o fuori (o se comprerà/venderà all'apertura del prossimo giorno) e "tenere e basta" con gli stessi soldi dallo
+stesso giorno, con **Vedi grafico** (la pagina demo del titolo, dove le sue operazioni sono pallini come le tue) e
+**Ferma** (vende al prezzo di adesso, i soldi tornano nella liquidità). Le sue operazioni finiscono nel diario con
+"Strategia «nome»: motivo" e hanno un loro gemello VWCE. Il lavoro sta dentro il conto: chiudendo il conto
+("Ricomincia") sparisce con lui, le strategie restano in Strumenti.
+
+**Costi**: 1 € a ordine come su Trade Republic e, per le criptovalute, anche l'**1% di spread** (la differenza tra prezzo
+d'acquisto e di vendita), contato come spesa dell'operazione ("costi … (commissione e spread)"), sia per le tue
+operazioni sia per quelle delle strategie. Niente tasse.
 
 ### Le criptovalute nella pagina Mercato
 
@@ -1024,4 +1045,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 20. ⏳ Da dove guadagna un'azienda (ricavi per attività e per paese): oggi solo con fonti a pagamento, da rivedere
     se ne compare una gratuita
 21. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-22. ⏳ Paper trading e cripto: conto demo con la forma del Portafoglio e confronto con VWCE ✅, criptovalute nella pagina Mercato con la scheda di ogni moneta ✅, strategie create da te e provate sul passato (Strumenti) ✅, strategie al lavoro nel conto demo ⏳
+22. ✅ Paper trading e cripto: conto demo con la forma del Portafoglio e confronto con VWCE ✅, criptovalute nella pagina Mercato con la scheda di ogni moneta ✅, strategie create da te e provate sul passato (Strumenti) ✅, strategie al lavoro nel conto demo ✅

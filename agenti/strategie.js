@@ -234,101 +234,112 @@ function inizioProva(giorni, anni) {
 }
 
 // candele = il file del grafico ({ giorni, apertura, chiusura, ... }); restituisce il racconto della prova
-function provaStrategia(strategia, candele, { anni, capitale, cripto }) {
-  const giorni = candele.giorni, chiusure = candele.chiusura;
-  const aperture = candele.apertura.map((a, i) => (a > 0 ? a : chiusure[i]));    // se manca l'apertura, la chiusura
-  const inizio = inizioProva(giorni, anni);
-  const spread = cripto ? SPREAD_CRIPTO : 0;
-  const compra = (soldi, prezzo) => Math.max(soldi - COMMISSIONE_ORDINE, 0) * (1 - spread) / prezzo;
-  const vendi = (quote, prezzo) => Math.max(quote * prezzo * (1 - spread) - COMMISSIONE_ORDINE, 0);
-
-  // Medie, massimi e minimi si calcolano solo quando servono, e una volta sola
+// I dati di un grafico pronti per le regole: medie, RSI, massimi e minimi si calcolano solo quando servono.
+// fattore = per quanto moltiplicare i prezzi (1, oppure il cambio di oggi per portare in euro un titolo in dollari).
+function preparaDati(candele, fattore = 1) {
+  const chiusure = candele.chiusura.map((c) => c * fattore);
+  const aperture = candele.apertura.map((a, i) => (a > 0 ? a * fattore : chiusure[i]));    // se manca l'apertura, la chiusura
   const medie = {};
   const media = (n, i) => { if (!medie[n]) medie[n] = mediaMobile(chiusure, n); return medie[n][i]; };
   const rsi = rsiGiornoPerGiorno(chiusure);
   const estremo = (n, i, funzione) => (i < n ? null : funzione(...chiusure.slice(i - n, i)));
+  return { giorni: candele.giorni, chiusure, aperture, media, rsi, estremo };
+}
+
+// Il "conto" di una strategia su uno strumento: tutto quello che serve per andare avanti di un giorno.
+// Si salva così com'è (le strategie al lavoro nel conto demo lo tengono da un giorno all'altro).
+function nuovoStatoStrategia(capitale) {
+  return { cassa: capitale, quote: 0, ingresso: null, piuAlto: null, giornoIngresso: null, speso: 0,
+           ordine: null, motivo: "", pronto: true };
+}
+
+// Cosa vede la regola alla chiusura del giorno i
+function vistaDelGiorno(stato, dati, i) {
+  const entrata = stato.giornoIngresso === null ? -1 : dati.giorni.indexOf(stato.giornoIngresso);
+  return {
+    prezzo: dati.chiusure[i], rsi: dati.rsi[i], media: (n) => dati.media(n, i),
+    massimoPrima: (n) => dati.estremo(n, i, Math.max), minimoPrima: (n) => dati.estremo(n, i, Math.min),
+    ingresso: stato.ingresso, piuAlto: stato.piuAlto, giorniDentro: entrata < 0 ? null : i - entrata,
+  };
+}
+
+// Cosa direbbe la regola alla chiusura del giorno i: { stato: "entra" | "dentro" | "esce" | "fuori", motivo }
+function decisioneStrategia(stato, strategia, dati, i) {
+  const d = vistaDelGiorno(stato, dati, i);
+  if (stato.quote > 0) {
+    const scattata = strategia.uscite.find((c) => CONDIZIONI[c.tipo].vale(d, c));
+    return scattata ? { stato: "esce", motivo: CONDIZIONI[scattata.tipo].frase(scattata) } : { stato: "dentro" };
+  }
+  const tutte = strategia.entrate.every((c) => CONDIZIONI[c.tipo].vale(d, c));
+  if (tutte && stato.pronto) return { stato: "entra", motivo: strategia.entrate.map((c) => CONDIZIONI[c.tipo].frase(c)).join(" e ") };
+  return { stato: "fuori", attesa: tutte && !stato.pronto, tutte };
+}
+
+// Un giorno di lavoro: all'APERTURA si esegue l'ordine deciso ieri, alla CHIUSURA la regola decide per domani.
+// spread = 0 (azioni, ETF) o SPREAD_CRIPTO. Restituisce l'operazione fatta all'apertura, o null.
+// valuta = false: esegue l'ordine ma non decide niente (serve per l'ultimo giorno, che non è ancora chiuso).
+function giornoStrategia(stato, strategia, dati, i, spread, valuta = true) {
+  let fatta = null;
+  const prezzo = dati.aperture[i];
+  if (stato.ordine === "compra" && stato.cassa > COMMISSIONE_ORDINE) {
+    const spesa = stato.cassa;
+    stato.quote = Math.max(spesa - COMMISSIONE_ORDINE, 0) * (1 - spread) / prezzo;
+    fatta = { giorno: dati.giorni[i], verso: "compra", prezzo, quantita: stato.quote, motivo: stato.motivo,
+              costi: COMMISSIONE_ORDINE + (spesa - COMMISSIONE_ORDINE) * spread };
+    stato.speso = spesa;
+    stato.cassa = 0;
+    stato.ingresso = stato.piuAlto = prezzo;
+    stato.giornoIngresso = dati.giorni[i];
+  } else if (stato.ordine === "vendi" && stato.quote > 0) {
+    const lordo = stato.quote * prezzo;
+    stato.cassa = Math.max(lordo * (1 - spread) - COMMISSIONE_ORDINE, 0);
+    fatta = { giorno: dati.giorni[i], verso: "vendi", prezzo, quantita: stato.quote, motivo: stato.motivo,
+              costi: COMMISSIONE_ORDINE + lordo * spread, risultato: stato.cassa / stato.speso - 1 };
+    stato.quote = 0;
+    stato.ingresso = stato.piuAlto = stato.giornoIngresso = null;
+  }
+  stato.ordine = null;
+  stato.motivo = "";
+  if (stato.quote > 0) stato.piuAlto = Math.max(stato.piuAlto, dati.chiusure[i]);
+  if (!valuta) return fatta;
+  const decisione = decisioneStrategia(stato, strategia, dati, i);
+  if (decisione.stato === "esce") { stato.ordine = "vendi"; stato.motivo = decisione.motivo; stato.pronto = false; }
+  else if (decisione.stato === "entra") { stato.ordine = "compra"; stato.motivo = decisione.motivo; }
+  else if (decisione.stato === "fuori" && !decisione.tutte) stato.pronto = true;
+  return fatta;
+}
+
+// La prova sul passato. candele = il file del grafico ({ giorni, apertura, chiusura, ... })
+function provaStrategia(strategia, candele, { anni, capitale, cripto }) {
+  const dati = preparaDati(candele);
+  const { giorni, chiusure, aperture } = dati;
+  const inizio = inizioProva(giorni, anni);
+  const spread = cripto ? SPREAD_CRIPTO : 0;
+  const ultimo = giorni.length - 1;
 
   // "Tenere e basta": tutto il capitale comprato all'apertura del primo giorno, mai venduto
-  const quoteTenere = compra(capitale, aperture[inizio]);
+  const quoteTenere = Math.max(capitale - COMMISSIONE_ORDINE, 0) * (1 - spread) / aperture[inizio];
 
-  let cassa = capitale, quote = 0, ingresso = null, piuAlto = null, giornoIngresso = null;
-  let ordine = null;            // "compra" | "vendi": deciso alla chiusura, eseguito all'apertura del giorno dopo
-  let motivoOrdine = "";
-  let pronto = true;            // si può entrare? (dopo un'uscita, solo quando le condizioni si "rinnovano")
+  const stato = nuovoStatoStrategia(capitale);
   const operazioni = [], valori = [], tenere = [];
-  let giorniDentro = 0, chiuse = 0, vincenti = 0, speso = 0;
-
-  for (let i = inizio; i < giorni.length; i++) {
-    // 1. All'apertura: si esegue l'ordine deciso ieri
-    if (ordine === "compra" && cassa > COMMISSIONE_ORDINE) {
-      quote = compra(cassa, aperture[i]);
-      speso = cassa;
-      cassa = 0;
-      ingresso = aperture[i];
-      piuAlto = aperture[i];
-      giornoIngresso = i;
-      operazioni.push({ giorno: giorni[i], verso: "compra", prezzo: aperture[i], motivo: motivoOrdine });
-    } else if (ordine === "vendi" && quote > 0) {
-      cassa = vendi(quote, aperture[i]);
-      chiuse++;
-      if (cassa > speso) vincenti++;
-      operazioni.push({ giorno: giorni[i], verso: "vendi", prezzo: aperture[i], motivo: motivoOrdine, risultato: cassa / speso - 1 });
-      quote = 0;
-      ingresso = piuAlto = giornoIngresso = null;
+  let giorniDentro = 0, chiuse = 0, vincenti = 0;
+  for (let i = inizio; i <= ultimo; i++) {
+    const fatta = giornoStrategia(stato, strategia, dati, i, spread, i < ultimo);
+    if (fatta) {
+      operazioni.push(fatta);
+      if (fatta.verso === "vendi") { chiuse++; if (fatta.risultato > 0) vincenti++; }
     }
-    ordine = null;
-
-    // 2. Alla chiusura: il valore del conto e la regola
-    if (quote > 0) {
-      giorniDentro++;
-      piuAlto = Math.max(piuAlto, chiusure[i]);
-    }
-    valori.push([giorni[i], cassa + quote * chiusure[i]]);
+    if (stato.quote > 0) giorniDentro++;
+    valori.push([giorni[i], stato.cassa + stato.quote * chiusure[i]]);
     tenere.push([giorni[i], quoteTenere * chiusure[i]]);
-    if (i === giorni.length - 1) continue;
-
-    const d = {
-      prezzo: chiusure[i], rsi: rsi[i], media: (n) => media(n, i),
-      massimoPrima: (n) => estremo(n, i, Math.max), minimoPrima: (n) => estremo(n, i, Math.min),
-      ingresso, piuAlto, giorniDentro: giornoIngresso === null ? null : i - giornoIngresso,
-    };
-    if (quote > 0) {
-      const scattata = strategia.uscite.find((c) => CONDIZIONI[c.tipo].vale(d, c));
-      if (scattata) { ordine = "vendi"; motivoOrdine = CONDIZIONI[scattata.tipo].frase(scattata); pronto = false; }
-    } else {
-      const tutte = strategia.entrate.every((c) => CONDIZIONI[c.tipo].vale(d, c));
-      if (!tutte) pronto = true;
-      else if (pronto) { ordine = "compra"; motivoOrdine = strategia.entrate.map((c) => CONDIZIONI[c.tipo].frase(c)).join(" e "); }
-    }
   }
 
   // Cosa direbbe la regola oggi (con la chiusura dell'ultimo giorno)
-  const ultimo = giorni.length - 1;
-  let oggi;
-  {
-    const d = { prezzo: chiusure[ultimo], rsi: rsi[ultimo], media: (n) => media(n, ultimo),
-                massimoPrima: (n) => estremo(n, ultimo, Math.max), minimoPrima: (n) => estremo(n, ultimo, Math.min),
-                ingresso, piuAlto, giorniDentro: giornoIngresso === null ? null : ultimo - giornoIngresso };
-    if (quote > 0) {
-      const scattata = strategia.uscite.find((c) => CONDIZIONI[c.tipo].vale(d, c));
-      oggi = scattata ? { stato: "esce", motivo: CONDIZIONI[scattata.tipo].frase(scattata) } : { stato: "dentro" };
-    } else {
-      const tutte = strategia.entrate.every((c) => CONDIZIONI[c.tipo].vale(d, c));
-      oggi = tutte && pronto ? { stato: "entra" } : { stato: "fuori", attesa: tutte && !pronto };
-    }
-  }
+  const decisione = decisioneStrategia(stato, strategia, dati, ultimo);
+  const oggi = decisione.stato === "fuori" ? { stato: "fuori", attesa: decisione.attesa } : decisione;
 
   // Il calo peggiore: la discesa più grande dal punto più alto del conto
-  let massimo = -Infinity, caloPeggiore = 0;
-  for (const [, v] of valori) {
-    massimo = Math.max(massimo, v);
-    caloPeggiore = Math.min(caloPeggiore, v / massimo - 1);
-  }
-  let massimoT = -Infinity, caloTenere = 0;
-  for (const [, v] of tenere) {
-    massimoT = Math.max(massimoT, v);
-    caloTenere = Math.min(caloTenere, v / massimoT - 1);
-  }
+  const caloPeggiore = caloMassimo(valori), caloTenere = caloMassimo(tenere);
 
   // Anno per anno: da fine anno precedente (o dal primo giorno) a fine anno (o all'ultimo giorno)
   const anniRighe = [];
@@ -348,9 +359,19 @@ function provaStrategia(strategia, candele, { anni, capitale, cripto }) {
     dal: giorni[inizio], al: giorni[ultimo], valuta: candele.valuta || "EUR",
     finale: valori.at(-1)[1], rendimento: valori.at(-1)[1] / capitale - 1,
     finaleTenere: tenere.at(-1)[1], rendimentoTenere: tenere.at(-1)[1] / capitale - 1,
-    caloPeggiore, caloTenere, operazioni, chiuse, vincenti, dentro: quote > 0,
+    caloPeggiore, caloTenere, operazioni, chiuse, vincenti, dentro: stato.quote > 0,
     tempoDentro: giorniDentro / valori.length, anni: anniRighe, valori, tenere, oggi,
   };
+}
+
+// La discesa più grande dal punto più alto: [[giorno, valore], ...] → −0,38
+function caloMassimo(serie) {
+  let massimo = -Infinity, calo = 0;
+  for (const [, v] of serie) {
+    massimo = Math.max(massimo, v);
+    calo = Math.min(calo, v / massimo - 1);
+  }
+  return calo;
 }
 
 // ---------- La pagina: il pulsante "Strategie" di Strumenti ----------
@@ -606,14 +627,18 @@ function disegnaMieStrategie() {
         `Ultima prova: ${nome}, ${u.anni === 1 ? "1 anno" : u.anni + " anni"}: ${percUno(u.rendimento, true)}` +
         (u.tenere === null ? "" : ` (tenere ${percUno(u.tenere, true)})`) + "."));
     }
-    scheda.appendChild(crea("small", "tenue dove-lavora", "Dove lavora: da nessuna parte, per ora."));
+    scheda.appendChild(crea("small", "tenue dove-lavora", doveLavora(s.id)));
     const pulsanti = crea("div", "pulsanti-strategia");
     pulsanti.append(
       pulsanteStrategia("Prova", () => provaQuesta(s.id), "pulsante"),
       pulsanteStrategia("Modifica", () => apriEditorStrategia(s, s.id)),
       pulsanteStrategia("Copia", () => apriEditorStrategia({ ...s, nome: s.nome + " (copia)" }, null)),
       pulsanteStrategia("Elimina", () => {
-        if (!confirm(`Eliminare la strategia "${s.nome}"?`)) return;
+        // Se sta lavorando nel conto demo, eliminandola si ferma (vende al prezzo di adesso)
+        const alLavoro = lavoriAttivi().filter((l) => l.strategia === s.id);
+        if (!confirm(`Eliminare la strategia "${s.nome}"?` + (alLavoro.length ? ` Sta lavorando nel conto demo su ${alLavoro.length === 1 ? "uno strumento" : alLavoro.length + " strumenti"}: ` +
+                     "si ferma, vende al prezzo di adesso e i soldi tornano nella liquidità del conto demo." : ""))) return;
+        alLavoro.forEach(fermaLavoro);
         strategie.elenco = strategie.elenco.filter((x) => x.id !== s.id);
         salvaStrategie();
         disegnaPaginaStrategie();
@@ -805,4 +830,250 @@ function collegaStrategie() {
   };
   $("nuova-strategia").onclick = () => apriEditorStrategia({ nome: "", modo: "regole", per: "azioni", entrate: [nuovaCondizione("sopraMedia")],
     uscite: [nuovaCondizione("sottoMedia"), nuovaCondizione("perdita")] }, null);
+}
+
+// ---------- Le strategie al lavoro nel conto demo ----------
+// Nella pagina Demo scegli una tua strategia, su cosa farla lavorare e quanti soldi del conto demo darle.
+// Da quel momento compra e vende da sola con quei soldi, seguendo la sua regola (lo stesso motore della prova sul
+// passato, che invece di guardare indietro va avanti un giorno alla volta). Non serve GitHub: quando apri la pagina,
+// ogni strategia RECUPERA i giorni passati dall'ultima volta (chiusure dei grafici), quindi il risultato è lo stesso
+// che tu apra la pagina ogni giorno o una volta a settimana. Si guardano solo i giorni GIÀ FINITI (prima di oggi).
+// La stessa strategia può lavorare su più strumenti insieme, ognuno con i suoi soldi. Le regole sono quelle di oggi
+// della strategia: se la modifichi in Strumenti, dal giorno dopo lavora con le regole nuove.
+// Il lavoro sta dentro il conto demo (demo.conto.lavori): se chiudi il conto, sparisce con lui.
+//
+// lavoro = { id, strategia (id), ticker ("BTC-EUR", "SAP.DE"), chiave del conto demo, nome, importo, dal, prezzoInizio,
+//            ultimo (l'ultimo giorno già guardato), ultimoPrezzo, stato (vedi nuovoStatoStrategia), fermato: null | { giorno, valore } }
+
+const MINIMO_LAVORO = 50;          // con meno di 50 € la commissione di 1 € pesa troppo
+
+function pulisciLavori(lista) {
+  return (Array.isArray(lista) ? lista : [])
+    .filter((l) => l && typeof l.ticker === "string" && typeof l.chiave === "string" && numeroDemo(l.importo) > 0 && l.stato)
+    .slice(-40)
+    .map((l) => ({
+      id: String(l.id || Date.now()).slice(0, 20), strategia: String(l.strategia || ""), ticker: l.ticker.slice(0, 30),
+      chiave: l.chiave.slice(0, 60), nome: String(l.nome || l.ticker).slice(0, 80), importo: l.importo,
+      dal: giornoDemoValido(l.dal) ? l.dal : oggiISO(), prezzoInizio: numeroDemo(l.prezzoInizio),
+      ultimo: giornoDemoValido(l.ultimo) ? l.ultimo : null, ultimoPrezzo: numeroDemo(l.ultimoPrezzo),
+      stato: { ...nuovoStatoStrategia(0), ...l.stato },
+      fermato: l.fermato && giornoDemoValido(l.fermato.giorno) ? { giorno: l.fermato.giorno, valore: numeroDemo(l.fermato.valore) } : null,
+    }));
+}
+
+const lavoriAttivi = () => ((demo.conto && demo.conto.lavori) || []).filter((l) => !l.fermato);
+const spreadDi = (chiave) => (chiave.startsWith("cripto:") ? SPREAD_CRIPTO : 0);
+
+// I prezzi di un grafico in euro: il fattore per cui moltiplicarli (il cambio di oggi), o null se manca il cambio
+function fattoreEuro(candele) {
+  return !candele.valuta || candele.valuta === "EUR" ? 1 : inEuro(1, candele.valuta);
+}
+
+// Il valore di oggi di un lavoro: i suoi soldi fermi più le quote al prezzo di adesso (o all'ultima chiusura)
+function valoreLavoro(l) {
+  if (l.fermato) return l.fermato.valore;
+  const s = trovaStrumentoDemo(l.chiave);
+  const prezzo = s && s.prezzo > 0 ? s.prezzo : l.ultimoPrezzo;
+  return l.stato.cassa + l.stato.quote * prezzo;
+}
+
+// "Tenere e basta" con gli stessi soldi dallo stesso giorno, al prezzo di adesso
+function tenereLavoro(l) {
+  const s = trovaStrumentoDemo(l.chiave);
+  const prezzo = s && s.prezzo > 0 ? s.prezzo : l.ultimoPrezzo;
+  if (!(l.prezzoInizio > 0) || !(prezzo > 0)) return null;
+  return Math.max(l.importo - COMMISSIONE_ORDINE, 0) * (1 - spreadDi(l.chiave)) / l.prezzoInizio * prezzo;
+}
+
+// Scrive un'operazione della strategia nel diario del conto demo (con i pallini sul grafico della pagina demo)
+function registraOperazioneLavoro(l, fatta, quando, risultatoEuro) {
+  const strategia = trovaStrategia(l.strategia);
+  demo.conto.operazioni.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), quando, chiave: l.chiave, nome: l.nome,
+    tipo: l.chiave.startsWith("cripto:") ? "Cripto" : "Azione", verso: fatta.verso, quantita: fatta.quantita,
+    prezzo: fatta.prezzo, commissione: fatta.costi, risultato: risultatoEuro, lavoro: l.id,
+    motivo: `Strategia «${strategia ? strategia.nome : "eliminata"}»: ${fatta.motivo}`.slice(0, 200),
+  });
+}
+
+// Fa recuperare a ogni strategia al lavoro i giorni passati. Restituisce true se è cambiato qualcosa.
+async function aggiornaLavori() {
+  const attivi = lavoriAttivi();
+  if (!attivi.length) return false;
+  const oggi = oggiISO();
+  let cambiato = false;
+  for (const l of attivi) {
+    const strategia = trovaStrategia(l.strategia);
+    const candele = await caricaGrafico(l.ticker);
+    const fattore = candele && fattoreEuro(candele);
+    if (!strategia || !candele || !fattore) continue;
+    const dati = preparaDati(candele, fattore);
+    for (let i = 0; i < dati.giorni.length; i++) {
+      const giorno = dati.giorni[i];
+      if (giorno <= l.ultimo || giorno >= oggi) continue;     // solo i giorni nuovi e già finiti
+      const speso = l.stato.speso;
+      const fatta = giornoStrategia(l.stato, strategia, dati, i, spreadDi(l.chiave));
+      if (fatta) registraOperazioneLavoro(l, fatta, giorno + "T09:00:00", fatta.verso === "vendi" ? l.stato.cassa - speso : null);
+      l.ultimo = giorno;
+      l.ultimoPrezzo = dati.chiusure[i];
+      cambiato = true;
+    }
+  }
+  if (cambiato) {
+    demo.conto.operazioni.sort((a, b) => new Date(a.quando) - new Date(b.quando));
+    if (demo.conto.operazioni.length > MAX_OPERAZIONI_DEMO) {
+      demo.conto.operazioni.splice(0, demo.conto.operazioni.length - MAX_OPERAZIONI_DEMO);
+      demo.conto.tagliate = true;
+    }
+    salvaDemo();
+  }
+  return cambiato;
+}
+
+// Metti al lavoro una strategia: i soldi escono dalla liquidità del conto demo
+async function mettiAlLavoro(idStrategia, ticker, importo) {
+  const conto = demo.conto;
+  const strategia = trovaStrategia(idStrategia);
+  const chiave = chiaveDemoDi(ticker);
+  const strumento = trovaStrumentoDemo(chiave);
+  if (!strategia || !strumento || !(strumento.prezzo > 0)) return "Oggi manca il prezzo di questo strumento: riprova più tardi.";
+  if (!(importo >= MINIMO_LAVORO)) return `Dai alla strategia almeno ${euro(MINIMO_LAVORO)}.`;
+  if (importo > conto.cassa) return `Nel conto demo hai solo ${euro(conto.cassa)} di liquidità.`;
+  const candele = await caricaGrafico(ticker);
+  const fattore = candele && fattoreEuro(candele);
+  if (!candele || !fattore) return "Per questo strumento mancano i prezzi passati (o il cambio): non può lavorare.";
+  const dati = preparaDati(candele, fattore);
+  // L'ultimo giorno già finito: la regola lo guarda subito, così se dice "entra" compra all'apertura del prossimo
+  const oggi = oggiISO();
+  let i = dati.giorni.length - 1;
+  while (i > 0 && dati.giorni[i] >= oggi) i--;
+  const stato = nuovoStatoStrategia(importo);
+  giornoStrategia(stato, strategia, dati, i, spreadDi(chiave));
+  conto.cassa -= importo;
+  conto.lavori = conto.lavori || [];
+  conto.lavori.push({ id: "l" + Date.now().toString(36), strategia: strategia.id, ticker, chiave, nome: strumento.nome, importo,
+                      dal: oggi, prezzoInizio: strumento.prezzo, ultimo: dati.giorni[i], ultimoPrezzo: dati.chiusure[i],
+                      stato, fermato: null });
+  salvaDemo();
+  return "";
+}
+
+// Ferma un lavoro: se ha quote le vende al prezzo di adesso, e i soldi tornano nella liquidità del conto demo
+function fermaLavoro(l) {
+  const conto = demo.conto;
+  if (l.stato.quote > 0) {
+    const s = trovaStrumentoDemo(l.chiave);
+    const prezzo = s && s.prezzo > 0 ? s.prezzo : l.ultimoPrezzo;
+    const lordo = l.stato.quote * prezzo, spread = spreadDi(l.chiave);
+    const incasso = Math.max(lordo * (1 - spread) - COMMISSIONE_ORDINE, 0);
+    registraOperazioneLavoro(l, { verso: "vendi", prezzo, quantita: l.stato.quote, costi: COMMISSIONE_ORDINE + lordo * spread,
+                                  motivo: "l'hai fermata tu" }, new Date().toISOString(), incasso - l.stato.speso);
+    l.stato.cassa += incasso;
+    l.stato.quote = 0;
+  }
+  conto.cassa += l.stato.cassa;
+  l.fermato = { giorno: oggiISO(), valore: Math.round(l.stato.cassa * 100) / 100 };
+  salvaDemo();
+}
+
+// Dove lavora una strategia (per l'elenco in Strumenti): "Nel conto demo su Bitcoin (+3,2%), SAP (−1,0%)"
+function doveLavora(idStrategia) {
+  const lista = lavoriAttivi().filter((l) => l.strategia === idStrategia);
+  if (!lista.length) return "Dove lavora: da nessuna parte (puoi metterla al lavoro nella pagina Demo).";
+  return "Al lavoro nel conto demo su " + lista.map((l) => `${l.nome.replace(/ \([^)]+\)$/, "")} (${percUno(valoreLavoro(l) / l.importo - 1, true)})`).join(", ") + ".";
+}
+
+// ---------- La parte "Strategie al lavoro" della pagina Demo ----------
+
+function disegnaLavoriDemo() {
+  const area = $("demo-lavori");
+  area.innerHTML = "";
+  const modulo = $("modulo-lavoro");
+  const sceltaStrategia = $("lavoro-strategia");
+  modulo.hidden = !strategie.elenco.length;
+  if (!strategie.elenco.length) {
+    const vuoto = crea("p", "vuoto", "Non hai ancora strategie. Creale in ");
+    const link = crea("a", "", "Strumenti → Strategie");
+    link.href = "#strumenti";
+    link.onclick = () => { strumenti.scelto = "strategie"; salvaStrumenti(); };
+    vuoto.append(link, document.createTextNode(", poi tornale a mettere al lavoro qui."));
+    area.appendChild(vuoto);
+  } else {
+    const scelta = sceltaStrategia.value;
+    sceltaStrategia.innerHTML = "";
+    for (const s of strategie.elenco) {
+      const voce = crea("option", "", `${s.nome} (${nomePerCosa(s.per).toLowerCase()})`);
+      voce.value = s.id;
+      sceltaStrategia.appendChild(voce);
+    }
+    if (trovaStrategia(scelta)) sceltaStrategia.value = scelta;
+    disegnaSceltaStrumentoLavoro();
+  }
+
+  const lavori = (demo.conto.lavori || []);
+  for (const l of [...lavori].reverse()) {
+    const strategia = trovaStrategia(l.strategia);
+    const valore = valoreLavoro(l), tenere = l.fermato ? null : tenereLavoro(l);
+    const scheda = crea("div", "scheda-strategia scheda-lavoro" + (l.fermato ? " fermato" : ""));
+    const titolo = crea("div", "titolo-strategia");
+    titolo.append(crea("b", "", `${strategia ? strategia.nome : "Strategia eliminata"} su ${l.nome.replace(/ \([^)]+\)$/, "")}`),
+                  crea("span", "chip " + classeColore(valore - l.importo), percUno(valore / l.importo - 1, true)));
+    scheda.appendChild(titolo);
+    if (l.fermato) {
+      scheda.appendChild(crea("small", "tenue", `Fermata il ${dataBreve(l.fermato.giorno)}: dati ${euro(l.importo)}, tornati ${euro(l.fermato.valore)}.`));
+    } else {
+      const stato = l.stato.ordine === "compra" ? "comprerà all'apertura del prossimo giorno di Borsa"
+        : l.stato.ordine === "vendi" ? "venderà all'apertura del prossimo giorno di Borsa"
+        : l.stato.quote > 0 ? `dentro dal ${dataBreve(l.stato.giornoIngresso)}` : "fuori: aspetta che la regola dica di entrare";
+      scheda.appendChild(crea("p", "", `Dal ${dataBreve(l.dal)} · dati ${euro(l.importo)} · oggi vale ${euro(valore)} · ${stato}.`));
+      if (tenere !== null) {
+        scheda.appendChild(crea("small", "tenue", `Tenere e basta, con gli stessi soldi dallo stesso giorno: ${euro(tenere)} ` +
+          `(${percUno(tenere / l.importo - 1, true)}).`));
+      }
+      scheda.appendChild(crea("small", "tenue", `Ha guardato i giorni fino al ${dataBreve(l.ultimo)} (i giorni di oggi si guardano quando sono finiti).`));
+      const pulsanti = crea("div", "pulsanti-strategia");
+      pulsanti.append(
+        pulsanteStrategia("Vedi grafico", () => { arrivatoDaDentro = true; location.hash = "demo-titolo=" + encodeURIComponent(l.ticker); }, "pulsante"),
+        pulsanteStrategia("Ferma", () => {
+          if (!confirm(`Fermare la strategia su ${l.nome}? ` + (l.stato.quote > 0 ? "Vende tutto al prezzo di adesso e " : "") +
+                       "i soldi tornano nella liquidità del conto demo.")) return;
+          fermaLavoro(l);
+          disegnaDemo();
+        }),
+      );
+      scheda.appendChild(pulsanti);
+    }
+    area.appendChild(scheda);
+  }
+}
+
+// Su cosa: solo gli strumenti per cui è pensata la strategia scelta
+function disegnaSceltaStrumentoLavoro() {
+  const strategia = trovaStrategia($("lavoro-strategia").value);
+  const select = $("lavoro-titolo");
+  const scelto = select.value;
+  select.innerHTML = "";
+  for (const [nome, lista] of strumentiDaProvare(strategia ? strategia.per : "tutte")) {
+    const gruppo = crea("optgroup");
+    gruppo.label = nome;
+    for (const [ticker, nomeTitolo] of lista) {
+      const voce = crea("option", "", nomeTitolo);
+      voce.value = ticker;
+      gruppo.appendChild(voce);
+    }
+    select.appendChild(gruppo);
+  }
+  if ([...select.options].some((o) => o.value === scelto)) select.value = scelto;
+}
+
+function collegaLavori() {
+  $("lavoro-strategia").onchange = disegnaSceltaStrumentoLavoro;
+  $("modulo-lavoro").onsubmit = async (evento) => {
+    evento.preventDefault();
+    const importo = leggiNumero($("lavoro-importo").value);
+    const problema = await mettiAlLavoro($("lavoro-strategia").value, $("lavoro-titolo").value, importo);
+    $("esito-lavoro").hidden = !problema;
+    $("esito-lavoro").textContent = problema;
+    if (!problema) { $("lavoro-importo").value = ""; disegnaDemo(); }
+  };
 }
