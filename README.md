@@ -559,6 +559,10 @@ Copia · Elimina**. Al massimo 40 strategie. (Gli indicatori sono pochi di propo
 tabella), periodo (**1, 2, 3 o 5 anni**) e soldi finti (**10.000 €**, cambiabili). Regole del conto finto:
 - si guarda la **chiusura** di ogni giorno; se la regola scatta si compra o si vende all'**apertura del giorno dopo**
   (non si compra a un prezzo che si conosce solo a fine giornata);
+- il **limite di perdita** e l'**obiettivo di guadagno** invece scattano **durante il giorno**, come un ordine stop dal
+  broker: se il minimo (o il massimo) del giorno tocca il livello, si vende a quel prezzo; se il prezzo apre già oltre il
+  livello (es. dopo una brutta notizia di notte) si vende all'apertura. Se nello stesso giorno sono toccati tutti e due
+  si conta il limite di perdita. Nell'elenco delle operazioni queste vendite hanno "— durante il giorno";
 - si compra con tutti i soldi e si vende tutto (una posizione alla volta);
 - dopo un'uscita si rientra solo quando le condizioni d'entrata sono tornate **false e poi di nuovo vere** (altrimenti,
   dopo un limite di perdita, si ricomprerebbe il giorno dopo);
@@ -628,11 +632,17 @@ quella del giorno prima), per oggi il prezzo di adesso. La pagina scrive di quan
 meglio o peggio. Se le operazioni sono più di 500 le più vecchie si dimenticano e il confronto non si può più rifare
 (la pagina lo dice).
 
+**Dove sono i soldi.** Sotto il valore del conto, una barra in tre colori e tre numeri (con la parte sul totale):
+**liquidità** (pronta per comprare), **investiti da te** (le tue posizioni al valore di oggi), **strategie: investiti**
+(le quote comprate dalle strategie al lavoro, al valore di oggi: i loro soldi che rischiano) e **strategie: in attesa**
+(i soldi fermi delle strategie, riservati a loro finché la regola non dice di entrare; tornano liquidi solo fermandole).
+
 **Strategie al lavoro.** Sotto le posizioni c'è "Strategie al lavoro": scegli una tua strategia (creata in Strumenti →
-Strategie), **su cosa** (solo gli strumenti per cui è pensata: azioni ed ETF o criptovalute) e **quanti soldi** del conto
+Strategie: il bottone "+ Crea una strategia" della Demo porta lì con l'editor già aperto), **su cosa** (solo gli strumenti per cui è pensata: azioni ed ETF o criptovalute) e **quanti soldi** del conto
 demo darle (almeno 50 €, escono dalla liquidità). Da quel momento compra e vende da sola, con lo **stesso motore della
 prova sul passato** che va avanti un giorno alla volta: guarda la chiusura di ogni giorno già finito e opera
-all'apertura del giorno dopo, con 1 € a ordine e l'1% di spread per le cripto. **Non serve GitHub**: quando apri la
+all'apertura del giorno dopo (limite di perdita e obiettivo: il giorno stesso, come uno stop), con 1 € a ordine e
+l'1% di spread per le cripto. **Non serve GitHub**: quando apri la
 pagina, ogni strategia recupera i giorni passati dall'ultima volta, quindi il risultato è lo stesso che tu la apra ogni
 giorno o una volta a settimana (per i titoli in un'altra valuta i prezzi si portano in euro con il cambio di oggi).
 La stessa strategia può lavorare su più strumenti insieme, ognuno con i suoi soldi; le regole sono quelle di oggi della

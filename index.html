@@ -890,6 +890,13 @@
             <p class="nota-barra" id="demo-nota-prezzi"></p>
           </header>
 
+          <!-- Dove sono i soldi del conto demo: liquidi, investiti da te, dati alle strategie (agenti/demo.js) -->
+          <section class="riquadro" id="sezione-soldi-demo" aria-label="Dove sono i soldi del conto demo">
+            <h2>Dove sono i soldi</h2>
+            <div class="barra-soldi-demo" id="barra-soldi-demo" aria-hidden="true"></div>
+            <dl class="numeri-agente" id="numeri-soldi-demo"></dl>
+          </section>
+
           <!-- Il grafico del conto demo: lo stesso disegno di quello del Portafoglio (agenti/demo.js) -->
           <section class="grafico" id="sezione-grafico-demo" aria-label="Andamento del conto demo">
             <div class="intestazione-grafico">
@@ -920,9 +927,14 @@
 
           <!-- Le tue strategie (create in Strumenti) che comprano e vendono da sole con una parte dei soldi (agenti/strategie.js) -->
           <section class="riquadro" id="sezione-lavori-demo">
-            <h2>Strategie al lavoro</h2>
+            <div class="intestazione-sezione">
+              <h2>Strategie al lavoro</h2>
+              <button class="pulsante" id="demo-crea-strategia" type="button">+ Crea una strategia</button>
+            </div>
             <p class="suggerimento">Dai a una tua strategia una parte dei soldi del conto demo: comprerà e venderà da sola su
-              quello che scegli, seguendo la sua regola (guarda la chiusura di ogni giorno e opera all'apertura del giorno dopo).
+              quello che scegli, seguendo la sua regola (guarda la chiusura di ogni giorno e opera all'apertura del giorno dopo; il limite di perdita
+              e l'obiettivo di guadagno scattano invece il giorno stesso, come un ordine stop). I soldi che le dai restano
+              suoi, anche quando aspetta fuori: tornano liquidi solo se la fermi.
               La stessa strategia può lavorare su più cose insieme.</p>
             <form class="campi-ipotesi campi-strategia" id="modulo-lavoro" hidden>
               <label>Strategia <select id="lavoro-strategia"></select></label>

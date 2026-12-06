@@ -157,8 +157,37 @@ function valutaContoDemo() {
   righe.sort((a, b) => b.valore - a.valore);
   // I soldi dati alle strategie al lavoro (le loro quote e la loro liquidità) fanno parte del conto
   const lavori = lavoriAttivi().reduce((somma, l) => somma + valoreLavoro(l), 0);
+  const lavoriInvestiti = lavoriAttivi().reduce((somma, l) => somma + (valoreLavoro(l) - l.stato.cassa), 0);
   const valore = conto.cassa + investito + lavori;
-  return { righe, investito, lavori, valore, senzaPrezzo, risultato: valore - conto.capitale, rendimento: valore / conto.capitale - 1 };
+  return { righe, investito, lavori, lavoriInvestiti, valore, senzaPrezzo, risultato: valore - conto.capitale, rendimento: valore / conto.capitale - 1 };
+}
+
+// "Dove sono i soldi": una barra divisa in tre colori e i tre numeri sotto, con la parte di ognuno sul totale.
+//   liquidità = soldi fermi, pronti per comprare;
+//   investiti da te = il valore di oggi delle posizioni che hai comprato tu;
+//   strategie: investiti = le quote che le strategie al lavoro hanno comprato, al valore di oggi (soldi che rischiano);
+//   strategie: in attesa = i soldi fermi delle strategie, riservati a loro finché la regola non dice di entrare.
+function disegnaSoldiDemo(v) {
+  const lavoriDentro = lavoriAttivi().filter((l) => l.stato.quote > 0).length;
+  const parti = [
+    ["Liquidità", demo.conto.cassa, "liquidi", "pronti per comprare"],
+    ["Investiti da te", v.investito, "investiti", `${v.righe.length} ${v.righe.length === 1 ? "posizione" : "posizioni"}, al valore di oggi`],
+    ["Strategie: investiti", v.lavoriInvestiti, "strategie", `${lavoriDentro} dentro un titolo o una cripto, al valore di oggi`],
+    ["Strategie: in attesa", v.lavori - v.lavoriInvestiti, "attesa", `${lavoriAttivi().length - lavoriDentro} fuori, pronte a entrare`],
+  ];
+  const barra = $("barra-soldi-demo"), griglia = $("numeri-soldi-demo");
+  barra.innerHTML = "";
+  griglia.innerHTML = "";
+  for (const [nome, soldi, classe, nota] of parti) {
+    const parte = v.valore > 0 ? soldi / v.valore : 0;
+    if (parte > 0.001) {
+      const pezzo = crea("span", "pezzo-" + classe);
+      pezzo.style.width = (parte * 100).toFixed(2) + "%";
+      barra.appendChild(pezzo);
+    }
+    aggiungiDato(griglia, nome, `${euro(soldi)} · ${percUno(parte)}`, "", nota);
+    griglia.lastElementChild.classList.add("soldi-" + classe);
+  }
 }
 
 // Annota il valore di oggi nella storia del conto (un punto al giorno: quello di oggi si aggiorna)
@@ -271,8 +300,8 @@ function disegnaContoDemo() {
   const chip = $("demo-risultato");
   chip.textContent = (v.risultato >= 0 ? "▲ " : "▼ ") + euro(v.risultato, true) + " · " + percentuale(v.rendimento);
   chip.className = "chip " + classeColore(v.risultato);
-  $("demo-sotto").textContent = `Partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)} · liquidità ${euro(conto.cassa)}` +
-    (v.lavori ? ` · alle strategie ${euro(v.lavori)}` : "");
+  $("demo-sotto").textContent = `Partito con ${euro(conto.capitale)} il ${dataBreve(conto.inizio)}`;
+  disegnaSoldiDemo(v);
   $("demo-nota-prezzi").textContent = v.senzaPrezzo
     ? `Per ${v.senzaPrezzo === 1 ? "un titolo" : v.senzaPrezzo + " titoli"} oggi manca il prezzo: vale quanto è costato.` : "";
 

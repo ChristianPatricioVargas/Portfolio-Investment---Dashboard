@@ -1908,3 +1908,11 @@ body.in-demo main {
 #sezione-lavori-demo { margin: 12px 0; }
 #modulo-lavoro { align-items: end; margin-bottom: 10px; }
 .scheda-lavoro.fermato { opacity: .7; }
+/* "Dove sono i soldi" del conto demo: la barra in tre colori e il pallino di colore accanto a ogni numero */
+#sezione-soldi-demo { margin: 12px 0; }
+.barra-soldi-demo { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--bordo); margin: 8px 0 12px; }
+.barra-soldi-demo .pezzo-liquidi, .soldi-liquidi dt::before { background: var(--linea-investito); }
+.barra-soldi-demo .pezzo-investiti, .soldi-investiti dt::before { background: var(--accento); }
+.barra-soldi-demo .pezzo-strategie, .soldi-strategie dt::before { background: var(--ambra); }
+#numeri-soldi-demo dt::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.barra-soldi-demo .pezzo-attesa, .soldi-attesa dt::before { background: var(--ambra-sfondo); outline: 1px solid var(--ambra); outline-offset: -1px; }

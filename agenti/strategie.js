@@ -195,6 +195,8 @@ function fraseStrategia(s) {
 // Regole del conto finto, uguali per tutte le strategie:
 //   - si guarda la CHIUSURA di ogni giorno; se la regola scatta, si compra o si vende all'APERTURA del giorno dopo
 //     (non si può comprare a un prezzo che si conosce solo a fine giornata);
+//   - il limite di perdita e l'obiettivo di guadagno invece scattano DURANTE IL GIORNO, come un ordine stop dal broker
+//     (si guardano il minimo e il massimo del giorno);
 //   - si compra con tutti i soldi disponibili e si vende tutto (una posizione alla volta);
 //   - dopo un'uscita si rientra solo quando le condizioni d'entrata sono tornate false almeno un giorno e poi di nuovo
 //     vere (altrimenti, dopo un limite di perdita, si ricomprerebbe subito il giorno dopo);
@@ -239,11 +241,14 @@ function inizioProva(giorni, anni) {
 function preparaDati(candele, fattore = 1) {
   const chiusure = candele.chiusura.map((c) => c * fattore);
   const aperture = candele.apertura.map((a, i) => (a > 0 ? a * fattore : chiusure[i]));    // se manca l'apertura, la chiusura
+  // Minimo e massimo del giorno (per il limite di perdita e l'obiettivo): se mancano, apertura e chiusura
+  const minimi = chiusure.map((c, i) => (candele.minimo && candele.minimo[i] > 0 ? Math.min(candele.minimo[i] * fattore, c, aperture[i]) : Math.min(c, aperture[i])));
+  const massimi = chiusure.map((c, i) => (candele.massimo && candele.massimo[i] > 0 ? Math.max(candele.massimo[i] * fattore, c, aperture[i]) : Math.max(c, aperture[i])));
   const medie = {};
   const media = (n, i) => { if (!medie[n]) medie[n] = mediaMobile(chiusure, n); return medie[n][i]; };
   const rsi = rsiGiornoPerGiorno(chiusure);
   const estremo = (n, i, funzione) => (i < n ? null : funzione(...chiusure.slice(i - n, i)));
-  return { giorni: candele.giorni, chiusure, aperture, media, rsi, estremo };
+  return { giorni: candele.giorni, chiusure, aperture, minimi, massimi, media, rsi, estremo };
 }
 
 // Il "conto" di una strategia su uno strumento: tutto quello che serve per andare avanti di un giorno.
@@ -275,38 +280,77 @@ function decisioneStrategia(stato, strategia, dati, i) {
   return { stato: "fuori", attesa: tutte && !stato.pronto, tutte };
 }
 
-// Un giorno di lavoro: all'APERTURA si esegue l'ordine deciso ieri, alla CHIUSURA la regola decide per domani.
-// spread = 0 (azioni, ETF) o SPREAD_CRIPTO. Restituisce l'operazione fatta all'apertura, o null.
-// valuta = false: esegue l'ordine ma non decide niente (serve per l'ultimo giorno, che non è ancora chiuso).
+// Le uscite che funzionano come un ORDINE STOP dal broker: scattano durante il giorno, appena il prezzo tocca il livello,
+// senza aspettare la chiusura. Le altre (medie, RSI, minimi, giorni, calo dal punto più alto) guardano la chiusura.
+const USCITE_SUBITO = ["perdita", "guadagno"];
+
+// Vende tutte le quote a "prezzo": restituisce l'operazione
+function vendiStrategia(stato, giorno, prezzo, motivo, spread, subito = false) {
+  const lordo = stato.quote * prezzo;
+  stato.cassa = Math.max(lordo * (1 - spread) - COMMISSIONE_ORDINE, 0);
+  const fatta = { giorno, verso: "vendi", prezzo, quantita: stato.quote, motivo, subito,
+                  costi: COMMISSIONE_ORDINE + lordo * spread, risultato: stato.cassa / stato.speso - 1,
+                  guadagnoEuro: stato.cassa - stato.speso };
+  stato.quote = 0;
+  stato.ingresso = stato.piuAlto = stato.giornoIngresso = null;
+  return fatta;
+}
+
+// Il limite di perdita o l'obiettivo di guadagno toccati durante il giorno i, come un ordine stop:
+// si guarda il minimo e il massimo del giorno. Se il prezzo APRE già oltre il livello (es. dopo una brutta notizia
+// di notte), si vende all'apertura, come succede davvero con uno stop. Se nello stesso giorno sono toccati tutti e
+// due, si conta il limite di perdita (la cosa peggiore: con i soli prezzi del giorno non si sa quale è venuto prima).
+function usciteDuranteIlGiorno(stato, strategia, dati, i) {
+  if (!(stato.quote > 0) || stato.ingresso === null) return null;
+  const apertura = dati.aperture[i];
+  const perdita = strategia.uscite.filter((c) => c.tipo === "perdita").map((c) => [c, stato.ingresso * (1 - c.perc / 100)])
+    .sort((x, y) => y[1] - x[1])[0];                      // il limite più vicino
+  if (perdita && dati.minimi[i] <= perdita[1]) {
+    return { prezzo: Math.min(apertura, perdita[1]), motivo: CONDIZIONI.perdita.frase(perdita[0]) };
+  }
+  const guadagno = strategia.uscite.filter((c) => c.tipo === "guadagno").map((c) => [c, stato.ingresso * (1 + c.perc / 100)])
+    .sort((x, y) => x[1] - y[1])[0];
+  if (guadagno && dati.massimi[i] >= guadagno[1]) {
+    return { prezzo: Math.max(apertura, guadagno[1]), motivo: CONDIZIONI.guadagno.frase(guadagno[0]) };
+  }
+  return null;
+}
+
+// Un giorno di lavoro:
+//   1. all'APERTURA si esegue l'ordine deciso ieri;
+//   2. DURANTE IL GIORNO possono scattare il limite di perdita e l'obiettivo di guadagno (come un ordine stop);
+//   3. alla CHIUSURA la regola decide per domani.
+// spread = 0 (azioni, ETF) o SPREAD_CRIPTO. Restituisce le operazioni fatte nel giorno (0, 1 o 2).
+// valuta = false: esegue l'ordine ma non guarda altro (serve per l'ultimo giorno, che non è ancora finito).
 function giornoStrategia(stato, strategia, dati, i, spread, valuta = true) {
-  let fatta = null;
+  const fatte = [];
   const prezzo = dati.aperture[i];
   if (stato.ordine === "compra" && stato.cassa > COMMISSIONE_ORDINE) {
     const spesa = stato.cassa;
     stato.quote = Math.max(spesa - COMMISSIONE_ORDINE, 0) * (1 - spread) / prezzo;
-    fatta = { giorno: dati.giorni[i], verso: "compra", prezzo, quantita: stato.quote, motivo: stato.motivo,
-              costi: COMMISSIONE_ORDINE + (spesa - COMMISSIONE_ORDINE) * spread };
+    fatte.push({ giorno: dati.giorni[i], verso: "compra", prezzo, quantita: stato.quote, motivo: stato.motivo,
+                 costi: COMMISSIONE_ORDINE + (spesa - COMMISSIONE_ORDINE) * spread });
     stato.speso = spesa;
     stato.cassa = 0;
     stato.ingresso = stato.piuAlto = prezzo;
     stato.giornoIngresso = dati.giorni[i];
   } else if (stato.ordine === "vendi" && stato.quote > 0) {
-    const lordo = stato.quote * prezzo;
-    stato.cassa = Math.max(lordo * (1 - spread) - COMMISSIONE_ORDINE, 0);
-    fatta = { giorno: dati.giorni[i], verso: "vendi", prezzo, quantita: stato.quote, motivo: stato.motivo,
-              costi: COMMISSIONE_ORDINE + lordo * spread, risultato: stato.cassa / stato.speso - 1 };
-    stato.quote = 0;
-    stato.ingresso = stato.piuAlto = stato.giornoIngresso = null;
+    fatte.push(vendiStrategia(stato, dati.giorni[i], prezzo, stato.motivo, spread));
   }
   stato.ordine = null;
   stato.motivo = "";
+  if (!valuta) return fatte;
+  const stop = usciteDuranteIlGiorno(stato, strategia, dati, i);
+  if (stop) {
+    fatte.push(vendiStrategia(stato, dati.giorni[i], stop.prezzo, stop.motivo, spread, true));
+    stato.pronto = false;                                  // si rientra solo dopo che l'entrata è tornata falsa
+  }
   if (stato.quote > 0) stato.piuAlto = Math.max(stato.piuAlto, dati.chiusure[i]);
-  if (!valuta) return fatta;
   const decisione = decisioneStrategia(stato, strategia, dati, i);
   if (decisione.stato === "esce") { stato.ordine = "vendi"; stato.motivo = decisione.motivo; stato.pronto = false; }
   else if (decisione.stato === "entra") { stato.ordine = "compra"; stato.motivo = decisione.motivo; }
   else if (decisione.stato === "fuori" && !decisione.tutte) stato.pronto = true;
-  return fatta;
+  return fatte;
 }
 
 // La prova sul passato. candele = il file del grafico ({ giorni, apertura, chiusura, ... })
@@ -324,8 +368,7 @@ function provaStrategia(strategia, candele, { anni, capitale, cripto }) {
   const operazioni = [], valori = [], tenere = [];
   let giorniDentro = 0, chiuse = 0, vincenti = 0;
   for (let i = inizio; i <= ultimo; i++) {
-    const fatta = giornoStrategia(stato, strategia, dati, i, spread, i < ultimo);
-    if (fatta) {
+    for (const fatta of giornoStrategia(stato, strategia, dati, i, spread, i < ultimo)) {
       operazioni.push(fatta);
       if (fatta.verso === "vendi") { chiuse++; if (fatta.risultato > 0) vincenti++; }
     }
@@ -559,7 +602,7 @@ async function disegnaProvaStrategia() {
     for (const o of r.operazioni.slice(-100).reverse()) {
       const riga = c.insertRow();
       riga.append(crea("td", "", dataBreve(o.giorno)), crea("td", "", o.verso === "compra" ? "Compra" : "Vende"),
-                  crea("td", "numero destra", prezzoIn(o.prezzo, r.valuta)), crea("td", "tenue", o.motivo),
+                  crea("td", "numero destra", prezzoIn(o.prezzo, r.valuta)), crea("td", "tenue", o.motivo + (o.subito ? " — durante il giorno" : "")),
                   crea("td", "numero destra " + (o.risultato === undefined ? "" : classeColore(o.risultato)),
                        o.risultato === undefined ? "" : percUno(o.risultato, true)));
     }
@@ -769,7 +812,8 @@ function disegnaEditorStrategia() {
   } else if (passoBozza === 4) {
     area.appendChild(crea("p", "frase-agente", fraseStrategia(b)));
     spiega("Controlla che dica quello che vuoi. Nella prova sul passato: la regola guarda la chiusura di ogni giorno e " +
-      "compra o vende all'apertura del giorno dopo, con tutti i soldi; dopo un'uscita rientra solo quando le condizioni " +
+      "compra o vende all'apertura del giorno dopo, con tutti i soldi; il limite di perdita e l'obiettivo di guadagno " +
+      "invece vendono il giorno stesso, appena il prezzo li tocca (come un ordine stop); dopo un'uscita rientra solo quando le condizioni " +
       "d'entrata sono tornate false e poi di nuovo vere.");
   }
   if (passoNome) {
@@ -828,8 +872,13 @@ function collegaStrategie() {
     salvaStrategie();
     disegnaPaginaStrategie();
   };
-  $("nuova-strategia").onclick = () => apriEditorStrategia({ nome: "", modo: "regole", per: "azioni", entrate: [nuovaCondizione("sopraMedia")],
-    uscite: [nuovaCondizione("sottoMedia"), nuovaCondizione("perdita")] }, null);
+  $("nuova-strategia").onclick = () => apriEditorStrategia(bozzaNuovaStrategia(), null);
+}
+
+// Una strategia nuova parte da: azioni ed ETF, una condizione per entrare e le due uscite obbligatorie
+function bozzaNuovaStrategia() {
+  return { nome: "", modo: "regole", per: "azioni", entrate: [nuovaCondizione("sopraMedia")],
+           uscite: [nuovaCondizione("sottoMedia"), nuovaCondizione("perdita")] };
 }
 
 // ---------- Le strategie al lavoro nel conto demo ----------
@@ -911,9 +960,11 @@ async function aggiornaLavori() {
     for (let i = 0; i < dati.giorni.length; i++) {
       const giorno = dati.giorni[i];
       if (giorno <= l.ultimo || giorno >= oggi) continue;     // solo i giorni nuovi e già finiti
-      const speso = l.stato.speso;
-      const fatta = giornoStrategia(l.stato, strategia, dati, i, spreadDi(l.chiave));
-      if (fatta) registraOperazioneLavoro(l, fatta, giorno + "T09:00:00", fatta.verso === "vendi" ? l.stato.cassa - speso : null);
+      for (const fatta of giornoStrategia(l.stato, strategia, dati, i, spreadDi(l.chiave))) {
+        // All'apertura (le 9:00) oppure durante il giorno (limite di perdita o obiettivo: le 13:00, l'ora vera non si sa)
+        registraOperazioneLavoro(l, fatta, giorno + (fatta.subito ? "T13:00:00" : "T09:00:00"),
+                                 fatta.verso === "vendi" ? fatta.guadagnoEuro : null);
+      }
       l.ultimo = giorno;
       l.ultimoPrezzo = dati.chiusure[i];
       cambiato = true;
@@ -992,12 +1043,8 @@ function disegnaLavoriDemo() {
   const sceltaStrategia = $("lavoro-strategia");
   modulo.hidden = !strategie.elenco.length;
   if (!strategie.elenco.length) {
-    const vuoto = crea("p", "vuoto", "Non hai ancora strategie. Creale in ");
-    const link = crea("a", "", "Strumenti → Strategie");
-    link.href = "#strumenti";
-    link.onclick = () => { strumenti.scelto = "strategie"; salvaStrumenti(); };
-    vuoto.append(link, document.createTextNode(", poi tornale a mettere al lavoro qui."));
-    area.appendChild(vuoto);
+    area.appendChild(crea("p", "vuoto", "Non hai ancora strategie. Tocca + Crea una strategia: si apre Strumenti → Strategie, " +
+      "dove la crei a domande; poi torna qui per metterla al lavoro."));
   } else {
     const scelta = sceltaStrategia.value;
     sceltaStrategia.innerHTML = "";
@@ -1067,6 +1114,16 @@ function disegnaSceltaStrumentoLavoro() {
 }
 
 function collegaLavori() {
+  // "+ Crea una strategia" nella Demo: le strategie si creano in Strumenti (valgono per tutta la dashboard),
+  // quindi il bottone porta lì con l'editor già aperto
+  $("demo-crea-strategia").onclick = () => {
+    strumenti.scelto = "strategie";
+    salvaStrumenti();
+    bozzaStrategia = bozzaNuovaStrategia();
+    idInModifica = null;
+    passoBozza = 1;
+    location.hash = "strumenti";
+  };
   $("lavoro-strategia").onchange = disegnaSceltaStrumentoLavoro;
   $("modulo-lavoro").onsubmit = async (evento) => {
     evento.preventDefault();
