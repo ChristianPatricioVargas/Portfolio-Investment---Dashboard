@@ -529,6 +529,51 @@ agenti, in `analisi.json` (`backtest`).
 sono: il passato sembra migliore di com'era); ogni azione è nella sua valuta e il FTSE All-World in euro (i cambi non
 sono contati); niente dividendi, commissioni e tasse. Il passato non garantisce il futuro.
 
+### Le strategie: crearle e provarle sul passato
+
+Il pulsante **Strategie** di Strumenti è la "casa" di tutte le strategie (`agenti/strategie.js`). Una strategia è una
+regola che vale per **qualsiasi** strumento: si crea una volta e si prova su quello che si vuole. Tutto si calcola
+**nel browser**, con le candele giornaliere dei grafici (`data/grafici/<sigla>.json`, 5 anni): GitHub non vede niente.
+
+**Le mie strategie** (la pagina parte vuota: niente strategie già pronte, le crei tu): "+ Crea una strategia" fa **una domanda alla volta**:
+1. *Per cosa è pensata?* **Azioni ed ETF**, **Criptovalute** o **Tutte e due** (con l'avviso che è difficile che una
+   regola vada bene per entrambe: si muovono in modo molto diverso). Decide su cosa si può provare (il menu "Su cosa"
+   mostra solo quegli strumenti) e compare come etichetta nell'elenco. Le strategie salvate prima valgono per tutte e due.
+2. *Quando entrare?* Si parte da una condizione; "+ Aggiungi un'altra condizione per entrare" ne aggiunge altre, che
+   devono valere **tutte insieme**. Condizioni: il prezzo è sopra la sua media di N giorni; la media veloce è sopra
+   quella lenta; l'RSI a 14 giorni è sotto un valore; il prezzo supera il massimo degli ultimi N giorni; il prezzo è
+   almeno l'X% sotto il massimo degli ultimi N giorni.
+3. *Quando uscire?* Si parte da **due uscite obbligatorie** (una regola e un limite di perdita, così una perdita non può
+   crescere senza fine); "+ Aggiungi un altro modo per uscire" ne aggiunge altre, e **basta la prima che succede**.
+   Uscite: il prezzo torna sotto la media; la media veloce scende sotto la lenta; l'RSI sale sopra un valore; il
+   prezzo scende sotto il minimo di N giorni; perdo l'X% (limite di perdita); guadagno l'X% (obiettivo); scende
+   dell'X% dal punto più alto toccato dopo l'acquisto; sono passati N giorni.
+4. *Ecco la tua strategia*: la regola in una frase, da controllare.
+5. *Come la chiami?* e si salva.
+
+L'elenco mostra ogni strategia con la sua frase, il risultato dell'ultima prova e dove lavora, con **Prova · Modifica ·
+Copia · Elimina**. Al massimo 40 strategie. (Gli indicatori sono pochi di proposito, per partire: altri dopo il blocco 9.)
+
+**Prova sul passato**: si scelgono strategia, strumento (i tuoi titoli, la watchlist, VWCE, le criptovalute della
+tabella), periodo (**1, 2, 3 o 5 anni**) e soldi finti (**10.000 €**, cambiabili). Regole del conto finto:
+- si guarda la **chiusura** di ogni giorno; se la regola scatta si compra o si vende all'**apertura del giorno dopo**
+  (non si compra a un prezzo che si conosce solo a fine giornata);
+- si compra con tutti i soldi e si vende tutto (una posizione alla volta);
+- dopo un'uscita si rientra solo quando le condizioni d'entrata sono tornate **false e poi di nuovo vere** (altrimenti,
+  dopo un limite di perdita, si ricomprerebbe il giorno dopo);
+- **costi**: 1 € a ordine come su Trade Republic e, per le criptovalute, l'**1% di spread** a ogni acquisto e vendita;
+- medie e RSI si calcolano anche sui giorni prima del periodo, così sono pronte dal primo giorno;
+- **tenere e basta**: tutti i soldi comprati all'apertura del primo giorno, mai venduti.
+
+La pagina mostra la frase grande ("ha fatto meglio di tenere", "ha perso meno che tenere"…), cosa **direbbe oggi la
+regola** (entra, resta dentro, esci, resta fuori: è la tua regola che parla, non un consiglio), valore finale,
+operazioni e quante in guadagno, tempo investito, calo peggiore, il grafico contro tenere, la tabella **anno per anno**
+(se un anno va benissimo e un altro malissimo, il totale può essere fortuna) e l'elenco delle operazioni. Per i titoli
+in un'altra valuta i soldi sono in quella valuta (i cambi non sono contati). Niente tasse e dividendi. Sempre visibile
+la **regola d'oro**: se cambi i numeri finché il passato viene bello, stai imbrogliando te stesso.
+
+Le strategie stanno in `localStorage` (`strategie-v1`) e nel **backup dalla versione 8**.
+
 ## La pagina Demo
 
 Un **conto con soldi finti e prezzi veri** ("paper trading"): compro e vendo azioni, ETF e criptovalute per provare
@@ -636,55 +681,6 @@ solo nei giorni in cui sono aperti tutti e due, negli ultimi 90. Parole: **alta*
 sopra −0,3, **opposta** sotto. Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
 
 I calcoli sono in `scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
-
-### Due strategie automatiche
-
-Due conti virtuali con **10.000 € finti ciascuno** e **regole fisse**, che comprano e vendono Bitcoin ed Ethereum da
-soli (metà capitale per ciascuno), giorno e notte, per vedere nel tempo se regole semplici fanno meglio o peggio di
-**tenere e basta** (gli stessi soldi comprati il primo giorno e mai toccati). I calcoli sono in
-`scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
-
-| | Intraday | Più giorni |
-|---|---|---|
-| Candele | 15 minuti (Yahoo, BTC-EUR ed ETH-EUR) | giornaliere |
-| Entra quando | chiude sopra il massimo delle 8 candele prima (2 ore) **e** sopra la media delle ultime 50 chiusure (12 ore e mezza); solo dalle 8 alle 22 ora italiana | chiude sopra il massimo dei 20 giorni prima **e** sopra la media a 50 giorni |
-| Esce quando | +2% (obiettivo), −1% (stop), o alle 23:45 ora italiana (niente notte) | chiude sotto il minimo dei 10 giorni prima, o −10% (stop) |
-
-Regole comuni: compra con tutta la sua metà e rivende tutto (una posizione alla volta per criptovaluta); ogni
-operazione costa lo **0,25%** (commissione e spread stimati); si guardano solo le candele **già chiuse** e il prezzo è
-la chiusura della candela del segnale (nella realtà ci sarebbe un piccolo ritardo, e uno stop può scattare peggio).
-Il conto ricorda l'ultima candela guardata: se un giro di GitHub salta, al giro dopo recupera le candele perse
-(Yahoo dà 5 giorni di candele di 15 minuti), quindi il risultato non dipende da quando gira il programma.
-La strategia intraday lavora a ogni giro; quella a più giorni una volta al giorno, sul giorno appena finito (UTC).
-
-La pagina mostra per ognuna: valore, risultato e confronto con "tenere", operazioni chiuse e quante in guadagno,
-se adesso è dentro o fuori, il grafico del valore contro "tenere" (un punto al giorno), le regole, le ultime operazioni
-con il motivo e la **prova sul passato** con le stesse regole (ultimi 60 giorni per l'intraday, perché le candele di 15
-minuti più vecchie non sono gratuite; ultimi 2 anni per l'altra). Sono soldi finti e dati pubblici: le strategie
-stanno in `data/cripto.json` (nel sito pubblicato, come gli altri dati) e non sono un consiglio.
-
-### Classifica delle regole (backtest)
-
-Alcune **regole semplici provate sugli ultimi 2 anni di Bitcoin** (chiusure giornaliere di BTC-EUR da Yahoo; le
-chiusure di prima servono solo a medie e RSI), come se le avessi seguite giorno per giorno senza sapere il futuro,
-messe in fila dal risultato migliore al peggiore e confrontate con **tenere Bitcoin**. Calcoli in
-`scripts/agenti/cripto.py` (`classifica_regole`), una volta al giorno, in `classifica` di `data/cripto.json`.
-
-| Regola | Come funziona |
-|---|---|
-| Tenere Bitcoin | compra il primo giorno e non vende mai (il metro di paragone) |
-| Sopra la media a 50 giorni | dentro quando chiude sopra la media a 50 giorni, fuori quando chiude sotto |
-| Sopra la media a 200 giorni | lo stesso, con la media a 200 giorni |
-| Incrocio delle medie 20 e 50 | dentro quando la media a 20 giorni è sopra quella a 50 |
-| RSI: compra sotto 30, vende sopra 70 | RSI a 14 giorni (lo stesso dell'analista tecnico) |
-| Rottura dei 20 giorni | le stesse regole della strategia automatica "più giorni" |
-| Acquisto a rate ogni settimana | 104 rate uguali, una ogni 7 giorni, senza vendere (la parte non investita resta in liquidità) |
-
-Tutto dentro o tutto fuori, alla chiusura del giorno del segnale; ogni acquisto e vendita costa lo 0,25%; niente tasse.
-Per ogni regola: **risultato** in 2 anni (costi compresi), **calo massimo** (la discesa peggiore dal punto più alto),
-**operazioni**, **tempo dentro** (quota di giorni in Bitcoin) e se ha fatto meglio che tenere.
-La pagina lo scrive chiaro: è il passato, simulato; in un periodo di discesa vince chi esce dal mercato, in uno di
-salita chi tiene, e cercare la regola "migliore" guardando il passato è l'errore più comune.
 
 ## La pagina Mercato
 
@@ -842,7 +838,7 @@ Chi apre il link vede una dashboard vuota e può usarla per sé.
 Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
 linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
 trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
-con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+con soldi finti della pagina Demo (dalla versione 7 del backup) e le strategie (dalla versione 8). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
 
 ## Com'è fatto
 
@@ -851,7 +847,7 @@ con soldi finti della pagina Demo (dalla versione 7 del backup). Un backup più 
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta e, per ora, le strategie automatiche della Demo) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -1028,4 +1024,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 20. ⏳ Da dove guadagna un'azienda (ricavi per attività e per paese): oggi solo con fonti a pagamento, da rivedere
     se ne compare una gratuita
 21. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
-22. ✅ Paper trading e cripto: conto demo con soldi finti ✅, criptovalute e due strategie automatiche ✅, dominanza di Bitcoin ✅, correlazione Bitcoin-Nasdaq ✅, classifica dei backtest ✅
+22. ⏳ Paper trading e cripto: conto demo con la forma del Portafoglio e confronto con VWCE ✅, criptovalute nella pagina Mercato con la scheda di ogni moneta ✅, strategie create da te e provate sul passato (Strumenti) ✅, strategie al lavoro nel conto demo ⏳

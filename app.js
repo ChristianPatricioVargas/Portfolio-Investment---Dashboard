@@ -976,10 +976,10 @@ function chiudiPosizione(posizione) {
 // Dentro ci sono TUTTI i dati personali: acquisti e vendite, tesi, titoli tolti dalla watchlist,
 // linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina), gli importi
 // della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni) e il conto con soldi finti
-// della pagina Demo (dalla versione 7).
+// della pagina Demo (dalla versione 7), le tue strategie della pagina Strumenti (dalla versione 8).
 
 function datiPersonali() {
-  return { versione: 7, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo };
+  return { versione: 8, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo, strategie };
 }
 
 async function copiaBackup() {
@@ -1029,6 +1029,11 @@ function ripristinaBackup() {
       if (dati.demo) {
         demo = pulisciDemo(dati.demo);
         salvaDemo();
+      }
+      // Le strategie (dalla versione 8): un backup più vecchio non le tocca
+      if (dati.strategie) {
+        strategie = pulisciStrategie(dati.strategie);
+        salvaStrategie();
       }
     }
     disegna();
@@ -1501,6 +1506,7 @@ async function avvia() {
   watchlistLocale = caricaWatchlist();
   strumenti = caricaStrumenti();
   demo = caricaDemo();
+  strategie = caricaStrategie();
 
   try {
     // fetch = "vai a prendere" un file. await = "aspetta che arrivi".
@@ -1612,6 +1618,7 @@ async function avvia() {
   collegaDisciplina();
   collegaStrumenti();
   collegaDemo();
+  collegaStrategie();
   collegaGlossario();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));

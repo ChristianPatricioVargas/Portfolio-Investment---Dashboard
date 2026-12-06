@@ -1877,3 +1877,31 @@ body.in-demo main {
 .tabella-cripto tbody tr.apribile { cursor: pointer; }
 .tabella-cripto tbody tr.apribile:hover td { background: var(--carta-2); }
 .tabella-cripto td.posto { color: var(--testo-tenue); width: 1.5em; }
+
+/* ---------- Le strategie (pagina Strumenti) ---------- */
+.campi-ipotesi.campi-strategia { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); max-width: none; }
+.frase-regola { margin: 4px 0 10px; font-size: 14px; color: var(--testo-tenue); }
+.oggi-strategia { border: 1px solid var(--bordo); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; background: var(--carta-2); }
+.oggi-strategia .etichetta { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--testo-tenue); margin-bottom: 2px; }
+.oggi-strategia b { font-size: 1.05rem; }
+.regola-d-oro { margin-top: 14px; }
+.elenco-strategie, #elenco-mie-strategie { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.scheda-strategia { border: 1px solid var(--bordo); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.scheda-strategia p { margin: 2px 0; font-size: 13px; line-height: 1.45; }
+.scheda-strategia small { font-size: 12px; line-height: 1.4; }
+.pulsanti-strategia { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.domanda-strategia { font-size: 1.15rem; font-weight: 600; margin: 4px 0 6px; }
+.condizione-strategia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--bordo); border-radius: 10px; margin: 0 0 8px; }
+.condizione-strategia select { flex: 1 1 240px; min-width: 0; }
+.numeri-condizione { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.numeri-condizione label { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.numeri-condizione input { width: 5.5em; }
+.pulsante-togli { border: 1px solid var(--bordo); background: none; color: var(--testo-tenue); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+.pulsante-togli:disabled { opacity: .35; cursor: default; }
+.aggiungi-condizione { margin: 2px 0 8px; }
+.frase-bozza { font-size: 14px; margin: 8px 0 0; }
+.campo-nome-strategia { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin: 6px 0; }
+.campo-nome-strategia input { font-size: 16px; padding: 8px; }
+.problema-strategia { color: var(--rosso); font-size: 13px; min-height: 1em; margin: 6px 0; }
+.titolo-strategia { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.chip.per-azioni, .chip.per-cripto, .chip.per-tutte { font-size: 11px; background: var(--carta-2); color: var(--testo-tenue); }

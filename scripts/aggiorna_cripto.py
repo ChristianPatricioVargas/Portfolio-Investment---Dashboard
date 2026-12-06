@@ -1,5 +1,5 @@
 """
-aggiorna_cripto.py = il "direttore" della sezione CRIPTO della pagina Demo.
+aggiorna_cripto.py = il "direttore" delle CRIPTOVALUTE (blocco "Criptovalute" della pagina Mercato e conto demo).
 
 Non lo esegui tu: lo fa GitHub (le istruzioni sono in .github/workflows/pubblica-sito.yml).
 Le criptovalute si scambiano anche di notte e nel fine settimana, quindi gira PIÙ SPESSO delle azioni:
@@ -9,15 +9,10 @@ A ogni giro:
   - chiede a CoinGecko (gratuito) i prezzi in euro delle criptovalute più grandi e la "dominanza" di Bitcoin
     (la sua parte del valore di tutte le criptovalute): la storia della dominanza la raccogliamo noi, un giorno dopo l'altro
     (con la chiave gratuita "demo" nel segreto COINGECKO_API_KEY, se c'è; senza, l'accesso pubblico);
-  - chiede a Yahoo Finance le candele di 15 minuti di Bitcoin ed Ethereum (ultimi 5 giorni)
-    e fa lavorare la strategia INTRADAY sulle candele chiuse dopo l'ultima già guardata;
-  - annota il valore delle due strategie (un punto al giorno).
+  - chiede a Yahoo Finance il prezzo di Bitcoin ed Ethereum (di riserva per il conto demo, se CoinGecko non risponde).
 
 Una volta al giorno (al primo giro dopo la mezzanotte UTC):
-  - le candele giornaliere degli ultimi 5 anni: la strategia a PIÙ GIORNI guarda il giorno appena finito;
-  - le "prove sul passato" delle due strategie (60 giorni per l'intraday, 2 anni per l'altra);
   - la correlazione tra Bitcoin e il Nasdaq 100 negli ultimi 90 giorni di Borsa;
-  - la classifica dei backtest: regole semplici provate sugli ultimi 2 anni di Bitcoin, contro "tenere Bitcoin";
   - la SCHEDA di ogni criptovaluta della tabella (pagina Mercato): le candele giornaliere di 5 anni in euro
     (data/grafici/<sigla>-EUR.json, come per le azioni), l'analisi tecnica fatta dallo stesso agente delle azioni,
     e "Le informazioni" di CoinGecko con la descrizione di Wikipedia (due schede per giro, una volta a settimana).
@@ -51,8 +46,9 @@ INFO_PER_GIRO = 2               # quante schede ricevono "Le informazioni" a ogn
 PAUSA_COINGECKO = 6             # secondi tra una richiesta e l'altra: l'accesso gratuito ne vuole poche al minuto
 # Per Wikipedia: si cerca "<nome> criptovaluta" (o "cryptocurrency"), così non trova altro con lo stesso nome
 PAROLE_WIKI_CRIPTO = (("it", "criptovaluta", "Wikipedia"), ("en", "cryptocurrency", "Wikipedia in inglese"))
-GIORNI_PROVA_INTRADAY = 60      # Yahoo dà le candele di 15 minuti solo degli ultimi 60 giorni
-ANNI_PROVA_GIORNI = 2
+# Le chiavi di data/cripto.json che servivano alle vecchie strategie automatiche (tolte: ora le strategie le crei
+# tu nella pagina Strumenti). Si cancellano dal file del giro prima.
+CHIAVI_VECCHIE = ("classifica", "regole", "strategie", "giornaliero")
 
 
 def scarica_coingecko(percorso):
@@ -118,32 +114,6 @@ def completa_informazioni(schede, oggi, errori, quante=INFO_PER_GIRO):
         print(f"Informazioni {sigla}: {'con' if testo else 'senza'} descrizione")
 
 
-def regole_testo():
-    """Le regole delle strategie, scritte per la pagina (così pagina e calcoli dicono sempre la stessa cosa)."""
-    i, g = cripto.INTRADAY, cripto.PIU_GIORNI
-    return {
-        "intraday": {
-            "candele": "candele di 15 minuti",
-            "entra": [f"il prezzo chiude sopra il massimo delle {i['massimoCandele']} candele prima (le ultime 2 ore)",
-                      f"ed è sopra la media delle ultime {i['mediaCandele']} chiusure (circa 12 ore): la giornata sale",
-                      f"solo dalle {i['daOra']}:00 alle {i['aOra']}:00, ora italiana"],
-            "esce": [f"guadagno di +{i['obiettivo']:.0%} dal prezzo d'ingresso (obiettivo)",
-                     f"perdita di −{i['stop']:.0%} (stop)",
-                     "alle 23:45 vende tutto: niente posizioni durante la notte"],
-        },
-        "giorni": {
-            "candele": "candele giornaliere",
-            "entra": [f"il prezzo chiude sopra il massimo dei {g['massimoGiorni']} giorni prima",
-                      f"ed è sopra la media a {g['mediaGiorni']} giorni: la tendenza è in salita"],
-            "esce": [f"chiude sotto il minimo dei {g['minimoGiorni']} giorni prima (la salita si è fermata)",
-                     f"oppure perde il {g['stop']:.0%} dal prezzo d'ingresso (stop)"],
-        },
-        "comuni": [f"capitale finto di {cripto.CAPITALE:,.0f} €, metà su Bitcoin e metà su Ethereum".replace(",", "."),
-                   f"ogni operazione costa lo {cripto.COSTO:.2%} (commissione e spread stimati)".replace(".", ","),
-                   "compra con tutta la sua metà e rivende tutto: una posizione alla volta per criptovaluta"],
-    }
-
-
 def main():
     adesso = datetime.now(timezone.utc)
     secondi = int(adesso.timestamp())
@@ -178,62 +148,15 @@ def main():
     except Exception as errore:
         errori.append(f"CoinGecko dominanza: {type(errore).__name__}: {errore}")
 
-    # 2. Le candele di 15 minuti di Bitcoin ed Ethereum (Yahoo, ultimi 5 giorni)
-    quindici, prezzi = {}, dict(vecchio.get("prezzi") or {})
-    for sigla, _ in cripto.SIGLE_STRATEGIE:
+    # 2. Il prezzo di Bitcoin ed Ethereum da Yahoo (l'ultima candela di 15 minuti): di riserva per il conto demo
+    prezzi = dict(vecchio.get("prezzi") or {})
+    for sigla, _ in cripto.SIGLE_YAHOO:
         try:
-            lista = cripto.candele(yahoo.grafico(sigla, "5d", "15m"))
+            lista = cripto.candele(yahoo.grafico(sigla, "1d", "15m"))
             if lista:
-                prezzi[sigla] = lista[-1][4]          # il prezzo più recente (anche se la candela non è finita)
-                quindici[sigla] = cripto.solo_chiuse(lista, cripto.QUINDICI_MINUTI, secondi)
+                prezzi[sigla] = lista[-1][4]
         except Exception as errore:
-            errori.append(f"Yahoo {sigla} 15 minuti: {type(errore).__name__}: {errore}")
-
-    strategie = vecchio.get("strategie") or {}
-    tutte = len(quindici) == len(cripto.SIGLE_STRATEGIE)
-
-    # 3. La strategia intraday: parte dal primo giro con i prezzi, poi guarda solo le candele nuove
-    intraday = strategie.get("intraday")
-    if not intraday and tutte:
-        inizio = min(lista[-1][0] + cripto.QUINDICI_MINUTI for lista in quindici.values())
-        intraday = {"conto": cripto.nuovo_conto(inizio, {s: l[-1][4] for s, l in quindici.items()})}
-        print("Strategia intraday: conto finto aperto adesso.")
-    if intraday and tutte:
-        for sigla, lista in quindici.items():
-            cripto.esegui(intraday["conto"], sigla, lista, cripto.STRATEGIE["intraday"])
-
-    # 4. Il lavoro del giorno: candele giornaliere, strategia a più giorni, prove sul passato
-    giornaliero = vecchio.get("giornaliero") or {}
-    classifica = vecchio.get("classifica")
-    piu_giorni = strategie.get("giorni")
-    if giornaliero.get("giorno") != oggi or forza:
-        try:
-            giornaliere = {s: cripto.solo_chiuse(cripto.candele(yahoo.grafico(s, "5y", "1d")), cripto.UN_GIORNO, secondi)
-                           for s, _ in cripto.SIGLE_STRATEGIE}
-            if not all(len(l) > 300 for l in giornaliere.values()):
-                raise ValueError("troppo poche candele giornaliere")
-            if not piu_giorni:
-                inizio = min(l[-1][0] + cripto.UN_GIORNO for l in giornaliere.values())
-                piu_giorni = {"conto": cripto.nuovo_conto(inizio, {s: l[-1][4] for s, l in giornaliere.items()})}
-                print("Strategia a più giorni: conto finto aperto oggi.")
-            for sigla, lista in giornaliere.items():
-                cripto.esegui(piu_giorni["conto"], sigla, lista, cripto.STRATEGIE["giorni"])
-            inizio_prova = secondi - ANNI_PROVA_GIORNI * 365 * cripto.UN_GIORNO
-            piu_giorni["prova"] = cripto.prova_sul_passato(giornaliere, cripto.STRATEGIE["giorni"], inizio_prova)
-            # La classifica delle regole semplici sugli ultimi 2 anni di Bitcoin (punto 5)
-            classifica = cripto.classifica_regole(giornaliere["BTC-EUR"])
-            if classifica:
-                classifica["giorno"] = oggi
-            btc = giornaliere["BTC-EUR"][-cripto.MAX_GIORNI_STORIA:]
-            giornaliero = {"giorno": oggi, "storiaBtc": cripto.per_giorno(btc)}
-            # La prova dell'intraday sugli ultimi 60 giorni (le candele di 15 minuti più vecchie Yahoo non le dà)
-            lunghe = {s: cripto.solo_chiuse(cripto.candele(yahoo.grafico(s, "60d", "15m")), cripto.QUINDICI_MINUTI, secondi)
-                      for s, _ in cripto.SIGLE_STRATEGIE}
-            if intraday and all(len(l) > 1000 for l in lunghe.values()):
-                inizio_prova = min(l[0][0] for l in lunghe.values()) + 2 * cripto.UN_GIORNO
-                intraday["prova"] = cripto.prova_sul_passato(lunghe, cripto.STRATEGIE["intraday"], inizio_prova)
-        except Exception as errore:
-            errori.append(f"lavoro del giorno: {type(errore).__name__}: {errore}")
+            errori.append(f"Yahoo {sigla}: {type(errore).__name__}: {errore}")
 
     # Le schede delle criptovalute della tabella (una volta al giorno, e quando la tabella cambia)
     schede = vecchio.get("schede") or {}
@@ -259,38 +182,23 @@ def main():
         except Exception as errore:
             errori.append(f"correlazione: {type(errore).__name__}: {errore}")
 
-    # 5. Il valore di oggi delle due strategie (un punto al giorno) e i numeri da mostrare
-    for chiave, voce in (("intraday", intraday), ("giorni", piu_giorni)):
-        if not voce:
-            continue
-        if all(prezzi.get(s) for s in voce["conto"]["tasche"]):
-            cripto.annota_valore(voce["conto"], oggi, prezzi)
-            voce["riepilogo"] = cripto.riepilogo(voce["conto"], prezzi)
-        strategie[chiave] = voce
-
     risultato = {
         "aggiornato": adesso.strftime(FORMATO_ORA),
-        "fonte": "CoinGecko (prezzi delle criptovalute), Yahoo Finance (candele di Bitcoin ed Ethereum)",
+        "fonte": "CoinGecko (prezzi e informazioni delle criptovalute), Yahoo Finance (candele), Wikipedia (descrizioni)",
         "errori": errori,
         "mercati": mercati, "mercatiAggiornati": quando_mercati,
         "prezzi": prezzi,                     # Bitcoin ed Ethereum in euro, da Yahoo (se CoinGecko non risponde)
         "dominanza": dominanza,               # quanta parte del valore di tutte le cripto è Bitcoin (e la sua storia)
         "correlazione": correlazione,         # Bitcoin e Nasdaq 100: quanto si muovono insieme (−1 … +1)
-        "classifica": classifica,             # le regole semplici provate sugli ultimi 2 anni di Bitcoin
-        "regole": regole_testo(),
-        "strategie": strategie,
-        "giornaliero": giornaliero,
         "schede": schede,                     # la scheda di ogni criptovaluta della tabella: tecnica e informazioni
         "schedeDel": schede_del,
     }
     # Il resto del file (es. dominanza e correlazione, aggiunti dagli altri punti) resta com'era se non lo tocchiamo
     for chiave, valore in vecchio.items():
-        risultato.setdefault(chiave, valore)
+        if chiave not in CHIAVI_VECCHIE:
+            risultato.setdefault(chiave, valore)
     with open(FILE_CRIPTO, "w", encoding="utf-8") as file:
         json.dump(risultato, file, ensure_ascii=False, separators=(",", ":"))
-    for chiave, voce in strategie.items():
-        r = voce.get("riepilogo") or {}
-        print(f"Strategia {chiave}: valore {r.get('valore')} €, {r.get('chiuse')} operazioni chiuse.")
     print(f"Cripto: {len(mercati)} criptovalute, prezzi {prezzi}.")
     if errori:
         print(f"::warning::Cripto: {len(errori)} problemi. Primo: {errori[0]}")

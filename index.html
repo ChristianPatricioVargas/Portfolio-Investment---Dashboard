@@ -778,6 +778,50 @@
       </div>
 
       <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
+      <!-- 9. Le strategie: crearle, provarle sul passato (agenti/strategie.js) -->
+      <div class="strumento" data-strumento="strategie" hidden>
+        <section class="riquadro" id="editor-strategia" hidden>
+          <h2 id="titolo-editor-strategia">Nuova strategia</h2>
+          <p class="domanda-strategia" id="domanda-strategia"></p>
+          <div id="corpo-editor-strategia"></div>
+          <p class="problema-strategia" id="problema-strategia" role="alert"></p>
+          <div class="pulsanti-strategia" id="pulsanti-editor-strategia"></div>
+        </section>
+
+        <section class="riquadro" id="sezione-mie-strategie">
+          <div class="intestazione-riquadro">
+            <h2>Le mie strategie</h2>
+            <button type="button" class="pulsante" id="nuova-strategia">+ Crea una strategia</button>
+          </div>
+          <p class="suggerimento">Le tue regole, salvate solo su questo dispositivo (e nel backup).</p>
+          <div id="elenco-mie-strategie"></div>
+        </section>
+
+        <section class="riquadro" id="sezione-prova-strategia">
+          <h2>Prova una strategia sul passato</h2>
+          <p class="suggerimento">Scegli una strategia e uno strumento: la pagina rifà giorno per giorno quello che la regola
+            avrebbe fatto con soldi finti, e lo confronta con <strong>tenere e basta</strong> (tutto comprato il primo giorno).</p>
+          <div class="campi-ipotesi campi-strategia">
+            <label>Strategia <select id="strategia-scelta"></select></label>
+            <label>Su cosa <select id="strategia-titolo"></select></label>
+            <label>Soldi finti
+              <span class="campo-con-pulsante">
+                <input id="strategia-capitale" type="text" inputmode="decimal">
+                <span class="unita-campo">€</span>
+              </span>
+            </label>
+          </div>
+          <div class="selettore selettore-ipotesi" id="strategia-anni" role="group" aria-label="Quanti anni di passato"></div>
+          <p class="frase-regola" id="frase-regola-strategia"></p>
+          <div id="risultato-strategia" aria-live="polite"></div>
+          <div class="avvertenza regola-d-oro">
+            <strong>La regola d'oro:</strong> se cambi i numeri finché il passato viene bello, stai imbrogliando te stesso.
+            Il passato non si ripete uguale: una regola "aggiustata" sul passato di solito va peggio nel futuro.
+          </div>
+        </section>
+      </div>
+
+      <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
       <div class="strumento" data-strumento="passato" hidden>
         <section class="riquadro">
           <h2>Il cacciatore avrebbe funzionato?</h2>
@@ -914,46 +958,6 @@
         <section class="riquadro" id="sezione-demo-passati" hidden>
           <h2>Conti demo passati</h2>
           <div class="righe-brevi" id="demo-passati"></div>
-        </section>
-      </div>
-
-      <!-- 3. Le due strategie automatiche con soldi finti (agenti/cripto.js) -->
-      <div class="parte-demo" data-parte="strategie" hidden>
-        <section class="riquadro">
-          <h2>Due strategie automatiche a confronto</h2>
-          <p class="suggerimento">Due conti virtuali, ognuno con 10.000 € finti e regole fisse, che comprano e vendono Bitcoin ed
-            Ethereum da soli, giorno e notte, sui prezzi veri. Nessuno sceglie a mano: servono a vedere nel tempo se regole
-            semplici fanno meglio o peggio che <strong>tenere e basta</strong>. Sono simulazioni, non consigli.</p>
-          <p class="frase-agente" id="frase-strategie"></p>
-          <details class="glossario">
-            <summary>Regole uguali per tutte e due</summary>
-            <ul id="regole-comuni"></ul>
-            <p>Lavorano solo su candele già chiuse, senza sapere il futuro; il prezzo di ogni operazione è la chiusura della candela
-              che dà il segnale (nella realtà ci sarebbe un piccolo ritardo, e uno stop può scattare a un prezzo peggiore).</p>
-          </details>
-        </section>
-        <div class="griglia-strategie" id="schede-strategie"></div>
-        <p class="avvertenza">I risultati delle strategie sono calcolati con soldi finti e costi stimati: nessuna delle due è un consiglio,
-          e il passato non dice come andrà. Con le criptovalute si può perdere molto, e in fretta.</p>
-      </div>
-
-      <!-- 4. La classifica dei backtest: regole semplici sugli ultimi 2 anni di Bitcoin (agenti/cripto.js) -->
-      <div class="parte-demo" data-parte="classifica" hidden>
-        <section class="riquadro">
-          <h2>Classifica delle regole</h2>
-          <p class="suggerimento">Alcune regole semplici, provate sugli ultimi 2 anni di Bitcoin come se le avessi seguite giorno
-            per giorno (guardando solo le chiusure fino a quel giorno, senza sapere il futuro), e messe in fila dal risultato
-            migliore al peggiore. Il metro di paragone è <strong>tenere Bitcoin</strong>: comprare il primo giorno e non
-            vendere mai.</p>
-          <p class="frase-agente" id="frase-classifica"></p>
-          <div id="tabella-classifica"></div>
-          <div class="avvertenza">
-            <strong>È il passato, simulato: non dice come andrà.</strong> Una regola che ha vinto in questi 2 anni può perdere
-            nei prossimi (in un periodo di discesa vince chi esce dal mercato, in un periodo di salita vince chi tiene).
-            Cercare la regola "migliore" guardando il passato è proprio l'errore più comune: le regole qui sono poche,
-            semplici e decise prima di guardare i risultati. Prezzi di chiusura giornalieri di Yahoo (BTC-EUR); niente tasse;
-            gli acquisti e le vendite avvengono alla chiusura del giorno del segnale. Non è consulenza finanziaria.
-          </div>
         </section>
       </div>
 
@@ -1377,6 +1381,7 @@
   <script src="agenti/confronti.js"></script>
   <script src="agenti/calendario.js"></script>
   <script src="agenti/backtest.js"></script>
+  <script src="agenti/strategie.js"></script>
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->

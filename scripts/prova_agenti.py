@@ -1169,91 +1169,6 @@ def prova_cripto_candele():
     # In ordine di tempo; senza chiusura si salta; un'apertura mancante prende la chiusura
     assert [c[0] for c in lista] == [100, 200, 300] and lista[1] == [200, 2.2, 2.5, 1.5, 2.2]
     assert cripto.candele(None) == [] and cripto.candele({}) == []
-    # La candela che non è ancora finita resta al giro dopo
-    assert [c[0] for c in cripto.solo_chiuse(lista, 100, 350)] == [100, 200]
-    assert cripto.per_giorno([[1796256000, 1, 1, 1, 50.0]]) == {"2026-12-03": 50.0}
-
-
-def candele_quindici(prezzi, inizio):
-    """Candele finte di 15 minuti con massimo e minimo uguali alla chiusura."""
-    return [[inizio + i * cripto.QUINDICI_MINUTI, p, p, p, p] for i, p in enumerate(prezzi)]
-
-
-def prova_strategia_intraday():
-    from datetime import datetime, timezone
-    # 16 novembre 2026, da mezzanotte UTC: 60 candele ferme a 100, poi una rottura a 101 (chiude alle 16:15 italiane)
-    inizio = int(datetime(2026, 11, 16, 0, 0, tzinfo=timezone.utc).timestamp())
-    s = cripto.STRATEGIE["intraday"]
-    c = cripto.COSTO
-
-    # 1. Obiettivo +2%: si entra a 101 e si esce alla prima chiusura sopra 103,02
-    lista = candele_quindici([100.0] * 60 + [101.0, 102.0, 103.5, 103.0], inizio)
-    conto = cripto.nuovo_conto(inizio, {"BTC-EUR": 100.0})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    versi = [(o["verso"], o["prezzo"]) for o in conto["operazioni"]]
-    assert versi == [("compra", 101.0), ("vendi", 103.5)], versi
-    atteso = 103.5 * (1 - c) ** 2 / 101 - 1
-    assert uguale(conto["operazioni"][-1]["risultato"], round(atteso, 5)) and conto["chiuse"] == 1 and conto["vincenti"] == 1
-    assert uguale(cripto.valore(conto, {"BTC-EUR": 999}), 10000 * (1 + atteso), 1e-6)   # tutto in cassa: il prezzo non conta
-    # Rifare il giro con le stesse candele non cambia niente (ricorda l'ultima candela guardata)
-    prima = len(conto["operazioni"])
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    assert len(conto["operazioni"]) == prima
-
-    # 2. Stop −1%: si entra a 101 e si esce a 99,9
-    lista = candele_quindici([100.0] * 60 + [101.0, 100.5, 99.9], inizio)
-    conto = cripto.nuovo_conto(inizio, {"BTC-EUR": 100.0})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    assert conto["operazioni"][-1]["motivo"].startswith("stop") and conto["vincenti"] == 0
-
-    # 3. Fine giornata. Dalle 8:00 UTC (9:00 italiane): la candela numero 51 chiude alle 22:00 italiane,
-    #    quando non si entra più; la numero 50 chiude alle 21:45 e si entra, poi alle 23:45 si vende tutto
-    sera = int(datetime(2026, 11, 16, 8, 0, tzinfo=timezone.utc).timestamp())
-    lista = candele_quindici([100.0] * 51 + [101.0] + [101.0] * 12, sera)
-    conto = cripto.nuovo_conto(sera, {"BTC-EUR": 100.0})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    assert conto["operazioni"] == [], "alle 22:00 italiane non si entra più"
-    lista = candele_quindici([100.0] * 50 + [101.0] + [101.0] * 12, sera)
-    conto = cripto.nuovo_conto(sera, {"BTC-EUR": 100.0})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    uscita = conto["operazioni"][-1]
-    assert uscita["verso"] == "vendi" and uscita["motivo"].startswith("fine giornata")
-    assert cripto.ora_roma(uscita["t"]).strftime("%H:%M") == "23:45"
-
-    # 4. Prima dell'inizio del conto non si guarda niente (le candele vecchie servono solo alle medie)
-    lista = candele_quindici([100.0] * 60 + [101.0, 104.0], inizio)
-    conto = cripto.nuovo_conto(lista[-1][0] + cripto.QUINDICI_MINUTI, {"BTC-EUR": 100.0})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    assert conto["operazioni"] == []
-
-
-def prova_strategia_giorni():
-    giorno = 86400
-    inizio = 1700000000 - 1700000000 % giorno
-    s = cripto.STRATEGIE["giorni"]
-    # 60 giorni che salgono piano, poi un balzo (nuovo massimo dei 20 giorni) e poi un crollo sotto il minimo dei 10
-    prezzi = [100.0 + i * 0.1 for i in range(60)] + [110.0, 111.0, 112.0, 95.0]
-    lista = [[inizio + i * giorno, p, p, p, p] for i, p in enumerate(prezzi)]
-    conto = cripto.nuovo_conto(lista[59][0] + giorno, {"BTC-EUR": prezzi[59], "ETH-EUR": prezzi[59]})
-    cripto.esegui(conto, "BTC-EUR", lista, s)
-    versi = [(o["verso"], o["prezzo"]) for o in conto["operazioni"]]
-    assert versi == [("compra", 110.0), ("vendi", 95.0)], versi
-    # 95 è sotto il 10% di stop (110 × 0,9 = 99): vince lo stop, che si controlla per primo
-    assert conto["operazioni"][-1]["motivo"].startswith("stop")
-    # L'altra metà (ETH) non ha lavorato: resta in cassa. Il confronto con "tenere" usa i prezzi d'inizio
-    r = cripto.riepilogo(conto, {"BTC-EUR": 95.0, "ETH-EUR": prezzi[59]})
-    perdita = 95 * (1 - cripto.COSTO) ** 2 / 110 - 1
-    assert uguale(r["valore"], round(5000 * (1 + perdita) + 5000, 2), 0.01)
-    assert uguale(r["tenere"], round((5000 * 95 / prezzi[59] + 5000) / 10000 - 1, 5))
-    assert r["chiuse"] == 1 and r["aperte"] == []
-    # Un punto al giorno nella storia: lo stesso giorno si aggiorna, non si aggiunge
-    cripto.annota_valore(conto, "2026-12-03", {"BTC-EUR": 95.0, "ETH-EUR": 100.0})
-    cripto.annota_valore(conto, "2026-12-03", {"BTC-EUR": 95.0, "ETH-EUR": 100.0})
-    assert len(conto["valori"]) == 1 and conto["valori"][0][0] == "2026-12-03"
-    # La prova sul passato: stesso risultato, partendo da un conto nuovo
-    prova = cripto.prova_sul_passato({"BTC-EUR": lista, "ETH-EUR": lista}, s, lista[59][0] + giorno)
-    assert prova["chiuse"] == 2 and uguale(prova["rendimento"], round(perdita, 5), 1e-4)
-    assert cripto.prova_sul_passato({"BTC-EUR": []}, s, 0) is None
 
 
 def prova_dominanza():
@@ -1298,39 +1213,6 @@ def prova_correlazione():
     # Troppi pochi giorni in comune, o un prezzo fermo: nessun numero
     assert cripto.correlazione(dict(list(a.items())[:20]), b) is None
     assert cripto.correlazione(a, {g: 5.0 for g in giorni}) is None
-
-
-def prova_classifica_regole():
-    c = cripto.COSTO
-    # Tenere: compra il primo giorno (paga il costo una volta) e non vende mai; il calo massimo si vede
-    r = cripto.simula_regola([100.0, 200.0, 100.0, 150.0], 0, lambda i, dentro, _: True)
-    assert uguale(r["finale"], 1.5 * (1 - c)) and uguale(r["caloMassimo"], -0.5) and r["operazioni"] == 1 and r["tempoDentro"] == 1
-    # Dentro e fuori: due operazioni, ognuna paga il costo; fuori dal mercato il valore non si muove
-    r = cripto.simula_regola([100.0, 110.0, 50.0], 0, lambda i, dentro, _: i == 0)
-    assert uguale(r["finale"], 1.1 * (1 - c) ** 2) and r["operazioni"] == 2 and uguale(r["tempoDentro"], 1 / 3)
-    # Le rate a prezzo fermo: si perde solo il costo; 3 rate su 21 giorni (giorni 0, 7, 14)
-    r = cripto.simula_rate([100.0] * 21, 0, rate=3)
-    assert uguale(r["finale"], 1 - c) and r["operazioni"] == 3
-    # L'RSI giorno per giorno, all'ultimo giorno, è lo stesso dell'analista tecnico
-    prezzi = [100 + (i % 7) * 3 - (i % 5) * 2 + i * 0.2 for i in range(80)]
-    assert uguale(cripto.rsi_giorno_per_giorno(prezzi)[-1], tecnico.rsi(prezzi), 1e-6)
-    assert cripto.medie_mobili([1, 2, 3, 4], 2) == [None, 1.5, 2.5, 3.5]
-
-    # La classifica intera su una storia finta: 3 anni che salgono piano, poi un crollo
-    giorno = 86400
-    chiusure = [100 * 1.002 ** i for i in range(950)] + [100 * 1.002 ** 949 * 0.99 ** k for k in range(1, 151)]
-    lista = [[1600000000 + i * giorno, p, p, p, p] for i, p in enumerate(chiusure)]
-    k = cripto.classifica_regole(lista)
-    regole = {r["chiave"]: r for r in k["regole"]}
-    assert set(regole) == {v[0] for v in cripto.REGOLE_CLASSIFICA}
-    inizio = len(chiusure) - 2 * 365
-    assert uguale(regole["tenere"]["rendimento"], round(chiusure[-1] / chiusure[inizio] * (1 - c) - 1, 5))
-    assert [r["rendimento"] for r in k["regole"]] == sorted((r["rendimento"] for r in k["regole"]), reverse=True)
-    # Nel crollo la media a 50 giorni fa uscire: perde meno di chi tiene
-    assert regole["media50"]["rendimento"] > regole["tenere"]["rendimento"] and regole["media50"]["meglioDiTenere"]
-    assert not regole["tenere"]["meglioDiTenere"] and regole["rate"]["operazioni"] == cripto.RATE_SETTIMANALI
-    # Storia troppo corta (meno di 2 anni + 200 giorni per le medie): niente classifica
-    assert cripto.classifica_regole(lista[:800]) is None
 
 
 def prova_tecnico_prezzi_piccoli():
@@ -1387,8 +1269,8 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
-         prova_cambi, prova_cripto_mercati, prova_cripto_candele, prova_strategia_intraday, prova_strategia_giorni,
-         prova_dominanza, prova_correlazione, prova_classifica_regole,
+         prova_cambi, prova_cripto_mercati, prova_cripto_candele,
+         prova_dominanza, prova_correlazione,
          prova_tecnico_prezzi_piccoli, prova_cripto_schede]
 
 

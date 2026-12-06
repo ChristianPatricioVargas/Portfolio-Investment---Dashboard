@@ -169,10 +169,10 @@ jobs:
             python3 scripts/aggiorna_mercato.py
           fi
 
-      - name: Aggiorna le criptovalute e le due strategie con soldi finti (pagina Demo)
+      - name: Aggiorna le criptovalute (blocco Criptovalute di Mercato, schede e conto demo)
         # A ogni giro, anche in quelli "solo cripto". Se CoinGecko o Yahoo non rispondono restano i dati di prima.
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8    # una volta al giorno rifà anche grafici e analisi delle dieci schede
         env:
           # Facoltativa: la chiave GRATUITA "demo" di CoinGecko (senza carta). Senza, si usa l'accesso pubblico,
           # che a volte rifiuta le richieste dai server di GitHub: allora restano i prezzi del giro prima.
