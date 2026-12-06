@@ -47,6 +47,8 @@ jobs:
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           # La chiave gratuita di Groq (riassunti delle notizie): sta nei Secrets, non nel codice
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          # Facoltativa: la chiave gratuita "demo" di CoinGecko (criptovalute della pagina Demo)
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
 
       - name: Prova delle sigle di Yahoo scritte a mano (solo se ce ne sono)
         if: ${{ always() && inputs.sigle != '' }}

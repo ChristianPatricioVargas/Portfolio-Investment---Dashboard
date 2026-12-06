@@ -216,6 +216,29 @@ def settori(serie):
     return elenco
 
 
+# ---------- I cambi delle valute (pagina Demo) ----------
+# Il conto demo è in euro, ma molte aziende della watchlist hanno il prezzo in un'altra valuta
+# (dollari, yen, sterline...). Per portarle in euro servono i cambi: Yahoo li dà come "EURUSD=X"
+# = quanti dollari vale un euro. Ci sono anche valute che oggi non servono, per i titoli che aggiungerai.
+VALUTE_CAMBI = ("USD", "JPY", "GBP", "CHF", "SEK", "NOK", "DKK", "KRW", "TWD", "HKD", "CAD", "AUD", "CNY")
+
+
+def sigla_cambio(valuta):
+    return f"EUR{valuta}=X"
+
+
+def cambi(serie):
+    """{valuta: quante unità di quella valuta vale 1 euro}, dall'ultima chiusura che Yahoo conosce.
+    Le valute senza prezzo mancano (la pagina Demo non permette di comprare i titoli in quella valuta)."""
+    risultato = {}
+    for valuta in VALUTE_CAMBI:
+        dati = serie.get(sigla_cambio(valuta)) or {}
+        validi = [c for c in dati.get("chiusure") or [] if isinstance(c, (int, float)) and c > 0]
+        if validi:
+            risultato[valuta] = tondo(validi[-1], 6)
+    return risultato
+
+
 def scheda_mappa(voce, prezzo, profilo):
     """Un riquadro della mappa: chi è (nome, settore), quanto è grande (capitalizzazione in miliardi
     di dollari, da Finnhub), il logo e le variazioni di prezzo."""

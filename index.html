@@ -75,12 +75,19 @@
       <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="2.5" width="12" height="15" rx="1.5"></rect><rect x="6.5" y="5" width="7" height="3" rx="0.5"></rect><path d="M7 11h0.01 M10 11h0.01 M13 11h0.01 M7 14h0.01 M10 14h0.01 M13 14h0.01" stroke-width="2.2" stroke-linecap="round"></path></svg>
       <span>Strumenti</span>
     </a>
+    <a href="#demo" data-vista="demo">
+      <!-- Un'ampolla da laboratorio: qui si fanno prove con soldi finti -->
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2.5 h4 M8.7 2.5 v5 L4 15.6 a1.3 1.3 0 0 0 1.1 1.9 h9.8 a1.3 1.3 0 0 0 1.1 -1.9 L11.3 7.5 v-5"></path><path d="M6 12.5 h8"></path></svg>
+      <span>Demo</span>
+    </a>
   </nav>
 
   <!-- La striscia dei prezzi in alto: i tuoi titoli e gli indici di mercato (la riempie agenti/oggi.js) -->
   <div class="striscia" id="striscia" aria-label="Prezzi di oggi"></div>
 
   <main>
+    <!-- La scritta della Demo: compare (con la cornice rossa) nella pagina Demo e nella pagina demo di un titolo -->
+    <div class="etichetta-demo" id="etichetta-demo" hidden>DEMO · soldi finti</div>
 
     <!-- ===== VISTA "Oggi": il riepilogo di tutti gli agenti (la riempie agenti/oggi.js) ===== -->
     <div id="vista-oggi" hidden>
@@ -428,23 +435,36 @@
       </section>
 
       <div class="griglia-mercato">
-        <!-- 2. Paura e avidità: l'umore del mercato delle azioni (calcolato da noi) e delle criptovalute -->
+        <!-- 2. Paura e avidità: l'umore del mercato delle azioni (calcolato da noi). Quello delle criptovalute
+             è nel blocco "Criptovalute" qui sotto -->
         <section class="riquadro" id="sezione-paura" hidden>
           <h2>Paura e avidità</h2>
           <p class="suggerimento">L'umore del mercato, da 0 (paura estrema: si vende) a 100 (avidità estrema: si compra).
             Descrive il presente: non dice dove andranno i prezzi.</p>
-          <div class="indicatori-paura">
+          <div class="indicatori-paura una-sola">
             <div class="indicatore-paura" id="paura-azioni"></div>
-            <div class="indicatore-paura" id="paura-cripto"></div>
           </div>
           <details class="glossario" id="spiega-paura">
             <summary>Come è calcolato quello delle azioni?</summary>
             <p>È la media di quattro pezzi, ognuno da 0 a 100, calcolati ogni 30 minuti con i prezzi gratuiti di Yahoo
               (l'indice "Fear &amp; Greed" della CNN funziona in modo simile, ma non è gratuito da scaricare):</p>
             <ul class="pezzi-paura" id="pezzi-paura"></ul>
-            <p>Quello delle criptovalute è l'indice di alternative.me: guarda volatilità, volumi e umore sui social del Bitcoin.</p>
           </details>
           <p class="fonte-notizie" id="fonte-paura"></p>
+        </section>
+
+        <!-- 2b. Le criptovalute (agenti/cripto.js): su tutta la larghezza; sugli schermi larghi
+             "I numeri dell'economia" va accanto a paura e avidità (grid-auto-flow: dense) -->
+        <section class="riquadro riquadro-largo" id="sezione-cripto" hidden>
+          <h2>Criptovalute</h2>
+          <p class="suggerimento">Le dieci criptovalute più grandi (senza le monete "stabili", che valgono sempre un dollaro).
+            Si muovono molto più delle azioni: in un giorno possono salire o scendere del 10% e più. Tocca una riga per aprirne la scheda.</p>
+          <div class="testa-cripto">
+            <div class="indicatore-paura" id="paura-cripto"></div>
+            <div id="numeri-cripto"></div>
+          </div>
+          <div id="elenco-cripto"></div>
+          <p class="fonte-notizie" id="fonte-cripto"></p>
         </section>
 
         <!-- 3. I numeri dell'economia: tassi, inflazione, cambio, petrolio, oro -->
@@ -758,6 +778,50 @@
       </div>
 
       <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
+      <!-- 9. Le strategie: crearle, provarle sul passato (agenti/strategie.js) -->
+      <div class="strumento" data-strumento="strategie" hidden>
+        <section class="riquadro" id="editor-strategia" hidden>
+          <h2 id="titolo-editor-strategia">Nuova strategia</h2>
+          <p class="domanda-strategia" id="domanda-strategia"></p>
+          <div id="corpo-editor-strategia"></div>
+          <p class="problema-strategia" id="problema-strategia" role="alert"></p>
+          <div class="pulsanti-strategia" id="pulsanti-editor-strategia"></div>
+        </section>
+
+        <section class="riquadro" id="sezione-mie-strategie">
+          <div class="intestazione-riquadro">
+            <h2>Le mie strategie</h2>
+            <button type="button" class="pulsante" id="nuova-strategia">+ Crea una strategia</button>
+          </div>
+          <p class="suggerimento">Le tue regole, salvate solo su questo dispositivo (e nel backup).</p>
+          <div id="elenco-mie-strategie"></div>
+        </section>
+
+        <section class="riquadro" id="sezione-prova-strategia">
+          <h2>Prova una strategia sul passato</h2>
+          <p class="suggerimento">Scegli una strategia e uno strumento: la pagina rifà giorno per giorno quello che la regola
+            avrebbe fatto con soldi finti, e lo confronta con <strong>tenere e basta</strong> (tutto comprato il primo giorno).</p>
+          <div class="campi-ipotesi campi-strategia">
+            <label>Strategia <select id="strategia-scelta"></select></label>
+            <label>Su cosa <select id="strategia-titolo"></select></label>
+            <label>Soldi finti
+              <span class="campo-con-pulsante">
+                <input id="strategia-capitale" type="text" inputmode="decimal">
+                <span class="unita-campo">€</span>
+              </span>
+            </label>
+          </div>
+          <div class="selettore selettore-ipotesi" id="strategia-anni" role="group" aria-label="Quanti anni di passato"></div>
+          <p class="frase-regola" id="frase-regola-strategia"></p>
+          <div id="risultato-strategia" aria-live="polite"></div>
+          <div class="avvertenza regola-d-oro">
+            <strong>La regola d'oro:</strong> se cambi i numeri finché il passato viene bello, stai imbrogliando te stesso.
+            Il passato non si ripete uguale: una regola "aggiustata" sul passato di solito va peggio nel futuro.
+          </div>
+        </section>
+      </div>
+
+      <!-- 8. La prova del cacciatore sul passato (agenti/backtest.js) -->
       <div class="strumento" data-strumento="passato" hidden>
         <section class="riquadro">
           <h2>Il cacciatore avrebbe funzionato?</h2>
@@ -789,6 +853,154 @@
       </footer>
     </div>
 
+    <!-- ===== VISTA "Demo": un conto con SOLDI FINTI e prezzi veri (la riempie agenti/demo.js) =====
+         Il conto demo è separato dai dati veri: resta su questo dispositivo ed è incluso nel backup. -->
+    <div id="vista-demo" hidden>
+      <header class="testata-pagina">
+        <h1 class="titolo-pagina">Demo</h1>
+        <span class="etichetta-alta">soldi finti, prezzi veri</span>
+      </header>
+      <p class="avviso-simulazione"><strong>È una simulazione.</strong> I soldi sono finti e nessun ordine parte davvero.
+        Serve a provare un'idea prima di usare soldi veri: <strong>non è consulenza finanziaria</strong> e non dice cosa comprare.</p>
+      <!-- I pulsanti per scegliere la parte della pagina (li crea agenti/demo.js) -->
+      <div class="pillole-strumenti" id="pillole-demo" role="group" aria-label="Scegli la parte della pagina"></div>
+
+      <!-- 1. Il mio conto demo (paper trading) -->
+      <div class="parte-demo" data-parte="conto" hidden>
+        <section class="riquadro" id="demo-inizia">
+          <h2>Apri un conto demo</h2>
+          <p class="suggerimento">Un conto con soldi finti, separato dal tuo portafoglio vero: compri e vendi azioni, ETF e
+            criptovalute ai prezzi veri di oggi, con 1 € di commissione a ordine, e vedi nel tempo come sarebbe andata.
+            Resta solo su questo dispositivo (ed è nel backup).</p>
+          <div class="campo-con-pulsante campo-importo">
+            <input id="demo-capitale" type="text" inputmode="decimal" placeholder="10000" aria-label="Capitale finto di partenza, in euro">
+            <span class="unita-campo">€</span>
+            <button type="button" class="pulsante" id="demo-apri">Apri il conto</button>
+          </div>
+        </section>
+
+        <div id="demo-aperto" hidden>
+          <!-- In alto il valore del conto, come nella pagina Portafoglio -->
+          <header class="testata testata-demo">
+            <div class="etichetta-alta">Valore del conto demo
+              <button type="button" class="link" id="demo-ricomincia">Ricomincia</button></div>
+            <div class="totale" id="demo-valore">–</div>
+            <span class="chip" id="demo-risultato"></span>
+            <div class="sotto" id="demo-sotto"></div>
+            <p class="nota-barra" id="demo-nota-prezzi"></p>
+          </header>
+
+          <!-- Dove sono i soldi del conto demo: liquidi, investiti da te, dati alle strategie (agenti/demo.js) -->
+          <section class="riquadro" id="sezione-soldi-demo" aria-label="Dove sono i soldi del conto demo">
+            <h2>Dove sono i soldi</h2>
+            <div class="barra-soldi-demo" id="barra-soldi-demo" aria-hidden="true"></div>
+            <dl class="numeri-agente" id="numeri-soldi-demo"></dl>
+          </section>
+
+          <!-- Il grafico del conto demo: lo stesso disegno di quello del Portafoglio (agenti/demo.js) -->
+          <section class="grafico" id="sezione-grafico-demo" aria-label="Andamento del conto demo">
+            <div class="intestazione-grafico">
+              <h2 id="titolo-grafico-demo">Rendimento del conto demo</h2>
+              <div class="selettore" role="group" aria-label="Unità del grafico">
+                <button type="button" id="demo-perc" class="attivo">%</button>
+                <button type="button" id="demo-euro">€</button>
+              </div>
+            </div>
+            <!-- I periodi (1S, 1M, Anno, Tutto): li crea agenti/demo.js -->
+            <div class="periodi" id="periodi-demo" role="group" aria-label="Periodo del grafico"></div>
+            <p class="riepilogo-periodo" id="riepilogo-demo"></p>
+            <div class="legenda" id="legenda-demo"></div>
+            <div class="area-grafico" id="area-grafico-demo">
+              <svg id="grafico-demo" role="img"></svg>
+              <div class="fumetto" hidden></div>
+            </div>
+            <p class="nota-grafico" id="nota-grafico-demo" hidden></p>
+          </section>
+
+          <!-- Le schede delle posizioni finte, uguali a "I miei titoli" -->
+          <div class="intestazione-sezione">
+            <h2>Le mie posizioni demo</h2>
+            <button class="pulsante" id="demo-vai-ordine" type="button">+ Compra</button>
+          </div>
+          <div id="demo-schede"></div>
+          <p class="vuoto" id="demo-vuoto" hidden>Nessuna posizione: il conto è tutto in liquidità. Tocca <strong>+ Compra</strong> per la prima.</p>
+
+          <!-- Le tue strategie (create in Strumenti) che comprano e vendono da sole con una parte dei soldi (agenti/strategie.js) -->
+          <section class="riquadro" id="sezione-lavori-demo">
+            <div class="intestazione-sezione">
+              <h2>Strategie al lavoro</h2>
+              <button class="pulsante" id="demo-crea-strategia" type="button">+ Crea una strategia</button>
+            </div>
+            <p class="suggerimento">Dai a una tua strategia una parte dei soldi del conto demo: comprerà e venderà da sola su
+              quello che scegli, seguendo la sua regola (guarda la chiusura di ogni giorno e opera all'apertura del giorno dopo; il limite di perdita
+              e l'obiettivo di guadagno scattano invece il giorno stesso, come un ordine stop). I soldi che le dai restano
+              suoi, anche quando aspetta fuori: tornano liquidi solo se la fermi.
+              La stessa strategia può lavorare su più cose insieme.</p>
+            <form class="campi-ipotesi campi-strategia" id="modulo-lavoro" hidden>
+              <label>Strategia <select id="lavoro-strategia"></select></label>
+              <label>Su cosa <select id="lavoro-titolo"></select></label>
+              <label>Quanti soldi
+                <span class="campo-con-pulsante">
+                  <input id="lavoro-importo" type="text" inputmode="decimal" placeholder="es. 2000">
+                  <span class="unita-campo">€</span>
+                </span>
+              </label>
+              <button type="submit" class="pulsante">Metti al lavoro</button>
+            </form>
+            <p class="problema-strategia" id="esito-lavoro" hidden role="alert"></p>
+            <div class="elenco-strategie" id="demo-lavori"></div>
+          </section>
+
+          <div class="griglia-oggi">
+            <div class="colonna-oggi">
+              <section class="riquadro" id="demo-ordine">
+                <h2>Prova un'operazione</h2>
+                <div class="selettore selettore-ipotesi" id="verso-demo" role="group" aria-label="Compra o vendi">
+                  <button type="button" data-verso="compra">Compra</button>
+                  <button type="button" data-verso="vendi">Vendi</button>
+                </div>
+                <form class="modulo-demo" id="modulo-demo">
+                  <label>Strumento
+                    <select id="demo-strumento"></select>
+                  </label>
+                  <label><span id="etichetta-quanto-demo">Quanto investire (€)</span>
+                    <input id="demo-quanto" type="text" inputmode="decimal" autocomplete="off">
+                  </label>
+                  <label>Perché lo fai? (facoltativo)
+                    <input id="demo-motivo" type="text" maxlength="200" placeholder="es. voglio vedere se il calo continua">
+                  </label>
+                  <p class="anteprima-demo" id="demo-anteprima" aria-live="polite"></p>
+                  <button type="submit" class="pulsante" id="demo-conferma">Compra (finto)</button>
+                  <p class="nota-riquadro" id="demo-esito" hidden></p>
+                </form>
+              </section>
+              <section class="riquadro">
+                <h2>E se avessi comprato VWCE?</h2>
+                <div id="demo-confronto"></div>
+              </section>
+            </div>
+            <div class="colonna-oggi">
+              <section class="riquadro">
+                <h2>Operazioni finte</h2>
+                <div id="demo-operazioni"></div>
+              </section>
+            </div>
+          </div>
+        </div>
+
+        <section class="riquadro" id="sezione-demo-passati" hidden>
+          <h2>Conti demo passati</h2>
+          <div class="righe-brevi" id="demo-passati"></div>
+        </section>
+      </div>
+
+      <footer>
+        <p>Il conto demo usa soldi finti e prezzi veri, con 1 € a ordine (più l'1% di spread per le criptovalute) e senza tasse: <strong>è una simulazione, non consulenza finanziaria</strong>.
+          Nessuno dice cosa comprare o vendere: la decisione resta tua.</p>
+        <p>Il conto demo resta su questo dispositivo ed è nel backup (pagina Portafoglio), separato dal portafoglio vero.</p>
+      </footer>
+    </div>
+
     <!-- ===== VISTA 2: la pagina di un singolo titolo ===== -->
     <div id="vista-titolo" hidden>
       <button type="button" class="link indietro" id="indietro">‹ Indietro</button>
@@ -809,6 +1021,17 @@
 
           <!-- Una griglia di numeri: quote, prezzo medio, ecc. (la riempie app.js) -->
           <dl class="numeri-titolo" id="numeri-titolo"></dl>
+
+          <!-- Solo nella versione DEMO della pagina: la posizione del conto demo (la riempie agenti/demo.js) -->
+          <section class="riquadro riquadro-demo" id="sezione-demo-titolo" hidden>
+            <h2>La mia posizione demo</h2>
+            <dl class="numeri-agente" id="numeri-demo-titolo"></dl>
+            <p class="suggerimento" id="nota-demo-titolo"></p>
+            <div class="pulsanti-demo-titolo">
+              <button type="button" class="pulsante" id="demo-titolo-compra">Compra ancora</button>
+              <button type="button" class="pulsante secondario" id="demo-titolo-vendi">Vendi</button>
+            </div>
+          </section>
 
           <!-- Un'azienda della mappa del mercato che gli agenti non seguono (la riempie agenti/mercato.js) -->
           <section class="riquadro" id="sezione-dalla-mappa" hidden>
@@ -845,6 +1068,16 @@
           </section>
 
           <!-- Il biografo: chi è l'azienda (lo riempie agenti/profilo.js) -->
+          <!-- Solo per le criptovalute: cos'è e i suoi numeri, al posto del profilo dell'azienda (agenti/cripto.js) -->
+          <section class="riquadro" id="sezione-info-cripto" hidden>
+            <h2>Le informazioni <span class="ruolo">cos'è questa criptovaluta</span></h2>
+            <p id="descrizione-cripto"></p>
+            <dl class="numeri-agente" id="numeri-info-cripto"></dl>
+            <p class="suggerimento">Una criptovaluta non è un'azienda: non ha conti, utili o dividendi. Il suo prezzo dipende solo
+              da quanto le persone sono disposte a pagarla. Per questo qui non ci sono le analisi dei conti.</p>
+            <p class="fonte-notizie" id="fonte-info-cripto"></p>
+          </section>
+
           <section class="riquadro" id="sezione-profilo" hidden>
             <h2>Profilo <span class="ruolo">chi è l'azienda</span></h2>
             <p class="frase-agente" id="profilo-descrizione"></p>
@@ -1181,6 +1414,9 @@
   <script src="agenti/confronti.js"></script>
   <script src="agenti/calendario.js"></script>
   <script src="agenti/backtest.js"></script>
+  <script src="agenti/strategie.js"></script>
+  <script src="agenti/demo.js"></script>
+  <script src="agenti/cripto.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

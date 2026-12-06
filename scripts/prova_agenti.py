@@ -15,7 +15,7 @@ Con l'opzione --dal-vivo fa anche una prova vera con Yahoo Finance su pochi tito
 import os
 import sys
 
-from agenti import avvocato, avvocato_ai, backtest, cacciatore, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
+from agenti import avvocato, avvocato_ai, backtest, cacciatore, cripto, fondamentale, mercato, notiziario, profilo, scenari, statistiche, tecnico
 from agenti.finnhub import TitoloNonCoperto
 from agenti.yahoo import leggi_gruppo
 
@@ -1132,6 +1132,133 @@ def prova_backtest_conti():
     assert calo["seiMesi"]["mondo"] is None          # senza il FTSE All-World il confronto resta vuoto
 
 
+def prova_cambi():
+    # I cambi per la pagina Demo: l'ultima chiusura valida di ogni valuta; quelle senza prezzo mancano
+    serie = {"EURUSD=X": {"tempi": [1, 2, 3], "chiusure": [1.08, 1.09, None]},
+             "EURJPY=X": {"tempi": [1], "chiusure": [170.123456789]},
+             "EURGBP=X": {"tempi": [], "chiusure": []}}
+    c = mercato.cambi(serie)
+    assert c == {"USD": 1.09, "JPY": 170.123}, c     # 6 cifre significative bastano
+    assert mercato.sigla_cambio("CHF") == "EURCHF=X" and mercato.cambi({}) == {}
+
+
+def prova_cripto_mercati():
+    moneta = lambda id_, sigla, nome, prezzo, oggi, sett, mese: {
+        "id": id_, "symbol": sigla, "name": nome, "current_price": prezzo, "market_cap": 1e9,
+        "price_change_percentage_24h_in_currency": oggi, "price_change_percentage_7d_in_currency": sett,
+        "price_change_percentage_30d_in_currency": mese, "ath": 100000, "ath_change_percentage": -50.0,
+        "ath_date": "2025-10-06T10:57:42.000Z"}
+    dati = [moneta("bitcoin", "btc", "Bitcoin", 48000, -12.5, -14.0, -33.0),
+            moneta("tether", "usdt", "Tether", 0.92, 0.1, 0.0, 0.0),                 # stabile: fuori
+            moneta("wrapped-bitcoin", "wbtc", "Wrapped Bitcoin", 48000, -12, -14, -33),  # copia: fuori
+            moneta("prestito", "xyz", "Prestito", 0.97, -0.4, -1.0, 0.9),            # quasi ferma: fuori
+            moneta("ethereum", "eth", "Ethereum", 1450, -5.0, -6.0, -31.0),
+            {"id": "rotta", "symbol": "r", "name": "Senza prezzo", "current_price": None}]
+    m = cripto.leggi_mercati(dati)
+    assert [v["sigla"] for v in m] == ["BTC", "ETH"], m
+    assert uguale(m[0]["oggi"], -0.125) and uguale(m[0]["mese"], -0.33) and m[0]["dataMassimo"] == "2025-10-06"
+    assert uguale(m[0]["dalMassimo"], -0.5)
+    assert len(cripto.leggi_mercati(dati, quante=1)) == 1 and cripto.leggi_mercati(None) == []
+
+
+def prova_cripto_candele():
+    grafico = {"timestamp": [300, 100, 200, 400],
+               "indicators": {"quote": [{"open": [3, 1, None, 4], "high": [3.5, 1.5, 2.5, 4.5],
+                                         "low": [2.5, 0.5, 1.5, 3.5], "close": [3.2, 1.2, 2.2, None]}]}}
+    lista = cripto.candele(grafico)
+    # In ordine di tempo; senza chiusura si salta; un'apertura mancante prende la chiusura
+    assert [c[0] for c in lista] == [100, 200, 300] and lista[1] == [200, 2.2, 2.5, 1.5, 2.2]
+    assert cripto.candele(None) == [] and cripto.candele({}) == []
+
+
+def prova_dominanza():
+    globale = {"data": {"market_cap_percentage": {"btc": 56.2345, "eth": 9.81}, "total_market_cap": {"eur": 1.7e12},
+                        "market_cap_change_percentage_24h_usd": -8.5}}
+    g = cripto.leggi_globale(globale)
+    assert g == {"bitcoin": 56.23, "ethereum": 9.81, "capTotale": 1.7e12, "capOggi": -0.085}, g
+    assert cripto.leggi_globale({}) is None and cripto.leggi_globale(None) is None
+    # La storia: un valore al giorno, lo stesso giorno si aggiorna, i giorni troppo vecchi si dimenticano
+    storia = {}
+    for i, giorno in enumerate(["2026-11-01", "2026-11-20", "2026-11-26", "2026-12-03"]):
+        storia = cripto.aggiorna_storia(storia, giorno, 50 + i)
+    storia = cripto.aggiorna_storia(storia, "2026-12-03", 60, massimo=3)
+    assert storia == {"2026-11-20": 51, "2026-11-26": 52, "2026-12-03": 60}
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 7) == 52       # il 26 novembre è 7 giorni prima
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 10) == 51      # il 23 non c'è: vale l'ultimo prima (il 20)
+    assert cripto.valore_giorni_fa(storia, "2026-12-03", 30) is None    # troppo indietro: la storia è appena nata
+
+
+def prova_correlazione():
+    import random
+    caso = random.Random(7)
+    giorni = [f"2026-{m:02d}-{g:02d}" for m in range(1, 7) for g in range(1, 29)]
+    a, b, c = {}, {}, {}
+    pa = pb = pc = 100.0
+    for g in giorni:
+        mossa = caso.uniform(-0.03, 0.03)
+        pa *= 1 + mossa
+        pb *= 1 + mossa * 0.5            # si muove sempre nella stessa direzione: correlazione +1
+        pc *= 1 - mossa                  # sempre al contrario: −1
+        a[g], b[g], c[g] = pa, pb, pc
+    r = cripto.correlazione(a, b)
+    assert uguale(r["valore"], 1.0, 0.011) and r["giudizio"] == "alta" and r["giorni"] == 90 and r["al"] == giorni[-1]
+    assert cripto.correlazione(a, c)["giudizio"] == "opposta"
+    # Solo i giorni in comune contano (il Bitcoin ha anche i fine settimana, il Nasdaq no)
+    meno = {g: v for i, (g, v) in enumerate(b.items()) if i % 7 not in (5, 6)}
+    assert uguale(cripto.correlazione(a, meno)["valore"], 1.0, 0.011)
+    # Due serie indipendenti: correlazione bassa
+    d = {g: 100 * (1 + caso.uniform(-0.2, 0.2)) for g in giorni}
+    assert cripto.correlazione(a, d)["giudizio"] in ("bassa", "media", "opposta")
+    assert [cripto.giudizio_correlazione(x) for x in (0.7, 0.45, 0.1, -0.5)] == ["alta", "media", "bassa", "opposta"]
+    # Troppi pochi giorni in comune, o un prezzo fermo: nessun numero
+    assert cripto.correlazione(dict(list(a.items())[:20]), b) is None
+    assert cripto.correlazione(a, {g: 5.0 for g in giorni}) is None
+
+
+def prova_tecnico_prezzi_piccoli():
+    """I prezzi sotto 1 € (qualche criptovaluta) tengono 4 cifre significative; da 1 € in su 2 decimali, come sempre."""
+    assert tecnico.tondo(191.064) == 191.06 and tecnico.tondo(9.357) == 9.36 and tecnico.tondo(None) is None
+    assert tecnico.tondo(0.152349) == 0.1523 and tecnico.tondo(0.00012345) == 0.0001234
+    # L'analisi di una moneta da 15 centesimi non diventa "0,15" dappertutto
+    giorni = [f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(250)]
+    valori = [0.15 + 0.0001 * (i % 9) for i in range(250)]
+    scheda, _ = tecnico.analizza(giorni, valori, "EUR")
+    assert scheda["prezzo"] == tecnico.tondo(valori[-1]) and scheda["prezzo"] != 0.15
+
+
+def prova_cripto_schede():
+    """La scheda di una criptovaluta: sigla di Yahoo, informazioni di CoinGecko, rinnovo settimanale,
+    e i loro grafici non vengono cancellati dal giro degli agenti."""
+    assert cripto.sigla_yahoo("sol") == "SOL-EUR"
+    risposta = {"id": "bitcoin", "genesis_date": "2009-01-03", "market_cap_rank": 1, "hashing_algorithm": "SHA-256",
+                "links": {"homepage": ["http://vecchio.org", "https://bitcoin.org", ""]},
+                "market_data": {"circulating_supply": 19900000, "max_supply": 21000000, "total_supply": 19900000,
+                                "ath": {"eur": 99000}, "ath_date": {"eur": "2025-10-06T18:00:00Z"}}}
+    info = cripto.leggi_info(risposta)
+    assert info["nascita"] == "2009-01-03" and info["massime"] == 21000000 and info["dataMassimo"] == "2025-10-06"
+    assert info["sito"] == "https://bitcoin.org" and info["rango"] == 1
+    # Senza limite di monete (es. Ethereum): "massime" vuoto
+    senza = cripto.leggi_info({"id": "ethereum", "market_data": {"max_supply": None, "circulating_supply": 120000000}})
+    assert senza["massime"] is None and senza["inCircolazione"] == 120000000 and senza["nascita"] is None
+    assert cripto.leggi_info({}) is None and cripto.leggi_info([]) is None
+    assert cripto.info_da_rinnovare({}, "2026-12-05")
+    assert not cripto.info_da_rinnovare({"infoDel": "2026-12-01"}, "2026-12-05")
+    assert cripto.info_da_rinnovare({"infoDel": "2026-11-28"}, "2026-12-05")
+    # Il giro degli agenti tiene i grafici delle criptovalute che hanno una scheda
+    import aggiorna_analisi
+    originale = aggiorna_analisi.leggi_json
+    aggiorna_analisi.leggi_json = lambda percorso, vuoto: {"schede": {"BTC-EUR": {"nome": "Bitcoin"}, "SOL-EUR": {}}}
+    try:
+        assert aggiorna_analisi.sigle_cripto() == ["BTC-EUR", "SOL-EUR"]
+        assert aggiorna_analisi.nomi_cripto() == {"BTC-EUR": "Bitcoin", "SOL-EUR": "SOL-EUR"}
+        assert aggiorna_analisi.nome_file_grafico("BTC-EUR") == "BTC-EUR.json"
+    finally:
+        aggiorna_analisi.leggi_json = originale
+    # La domanda del cronista parla di "criptovaluta", non di "azienda"
+    domanda = notiziario.messaggi("Solana", "Criptovaluta", [{"titolo": "Solana sale"}])[1]["content"]
+    assert "la criptovaluta Solana" in domanda
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1141,7 +1268,10 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_mercato_paura, prova_mercato_macro, prova_mercato_quotazioni, prova_mercato_quotazioni_giro,
          prova_profilo, prova_concorrenti, prova_volatilita, prova_stagionalita, prova_dividendi,
          prova_cronista, prova_groq, prova_biografo_wikipedia,
-         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti]
+         prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
+         prova_cambi, prova_cripto_mercati, prova_cripto_candele,
+         prova_dominanza, prova_correlazione,
+         prova_tecnico_prezzi_piccoli, prova_cripto_schede]
 
 
 # ---------- Prova dal vivo (con internet) ----------
@@ -1219,6 +1349,19 @@ def prova_dal_vivo():
                            f"{len(settori)} ETF settoriali su {len(mercato.SETTORI_ETF)}")
     except Exception as errore:
         stato_strumenti = f"ERRORE {type(errore).__name__}: {errore}"
+    # Le fonti della sezione cripto della pagina Demo (solo informativo: se una non risponde restano i dati di prima)
+    try:
+        import aggiorna_cripto
+        mercati = cripto.leggi_mercati(aggiorna_cripto.scarica_coingecko(aggiorna_cripto.MERCATI_COINGECKO))
+        stato_coingecko = f"{len(mercati)} criptovalute (Bitcoin {next((m['prezzo'] for m in mercati if m['id'] == 'bitcoin'), '–')} €)" + \
+            (" con la chiave demo" if (os.environ.get("COINGECKO_API_KEY") or "").strip() else " senza chiave")
+    except Exception as errore:
+        stato_coingecko = f"ERRORE {type(errore).__name__}: {errore}"
+    try:
+        candele_btc = cripto.candele(yahoo.grafico("BTC-EUR", "5d", "15m"))
+        stato_candele = f"{len(candele_btc)} candele di 15 minuti di BTC-EUR in 5 giorni"
+    except Exception as errore:
+        stato_candele = f"ERRORE {type(errore).__name__}: {errore}"
     # L'AI gratuita di Groq (riassunti delle notizie): risponde? Solo informativo, non fa fallire la prova
     chiave_ai = (os.environ.get("GROQ_API_KEY") or "").strip()
     if chiave_ai:
@@ -1242,6 +1385,8 @@ def prova_dal_vivo():
               f"Fondamentali e analisti: {conti_ok} titoli su {len(campione)}.",
               f"Storia trimestrale dei conti (prova del cacciatore sul passato): {', '.join(storie) or 'non provata'}.",
               f"Fonti della pagina Strumenti: {stato_strumenti}.",
+              f"Criptovalute da CoinGecko (pagina Demo): {stato_coingecko}.",
+              f"Candele di Bitcoin da Yahoo (strategie della pagina Demo): {stato_candele}.",
               f"Grafico a 5 anni (SAP.DE): {stato_storia}."]
     testo = "\n".join(righe)
     print(testo)

@@ -329,32 +329,11 @@ function disegna() {
     if (r && r.oggi !== null) riga2 += " · oggi " + percentuale(r.oggi);
     if (testoCampanelli(posizione.ticker)) riga2 += " · " + testoCampanelli(posizione.ticker);
 
-    // Creiamo la scheda: è un pulsante, se la tocchi si apre la pagina del titolo
-    const scheda = document.createElement("button");
-    scheda.type = "button";
-    scheda.className = "scheda";
-    scheda.innerHTML = `
-      <div class="sigla"></div>
-      <div class="info">
-        <div class="nome"><span></span><span class="tag"></span></div>
-        <div class="dettaglio riga1"></div>
-        <div class="dettaglio riga2"></div>
-      </div>
-      <div class="cifre">
-        <span class="valore">${r ? euro(r.valore) : "–"}</span>
-        <span class="chip ${r ? classeColore(r.gp) : ""}">${r ? percentuale(r.gpPerc) : "in attesa"}</span>
-      </div>`;
-    // I testi li inseriamo come testo semplice, per sicurezza
-    const sigla = scheda.querySelector(".sigla");
-    sigla.textContent = info.ticker.split(".")[0];   // "VWCE.DE" → "VWCE"
-    sigla.style.background = info.colori[0];
-    sigla.style.color = info.colori[1];
-    scheda.querySelector(".nome span").textContent = info.nome;
-    scheda.querySelector(".tag").textContent = info.tipo;
-    scheda.querySelector(".riga1").textContent = riga1;
-    scheda.querySelector(".riga2").textContent = riga2;
-    scheda.onclick = () => vaiAlTitolo(posizione.ticker);
-    contenitore.appendChild(scheda);
+    contenitore.appendChild(creaScheda({
+      sigla: info.ticker.split(".")[0], colori: info.colori, nome: info.nome, tipo: info.tipo, riga1, riga2,
+      valore: r ? euro(r.valore) : "–", chip: r ? percentuale(r.gpPerc) : "in attesa", classeChip: r ? classeColore(r.gp) : "",
+      tocco: () => vaiAlTitolo(posizione.ticker),
+    }));
   }
 
   $("vuoto").hidden = posizioni.length > 0;
@@ -389,6 +368,43 @@ function disegna() {
   disegnaVista();
 }
 
+// Una scheda della lista dei titoli: quadratino della sigla, nome e tipo, due righe piccole, valore e chip.
+// La usano la pagina Portafoglio e il conto demo (agenti/demo.js), così le due liste sono uguali.
+// tocco = cosa succede quando la tocchi (null = la scheda non si tocca)
+function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, classeChip, tocco }) {
+  const scheda = document.createElement(tocco ? "button" : "div");
+  if (tocco) {
+    scheda.type = "button";
+    scheda.onclick = tocco;
+  }
+  scheda.className = "scheda";
+  scheda.innerHTML = `
+    <div class="sigla"></div>
+    <div class="info">
+      <div class="nome"><span></span><span class="tag"></span></div>
+      <div class="dettaglio riga1"></div>
+      <div class="dettaglio riga2"></div>
+    </div>
+    <div class="cifre">
+      <span class="valore"></span>
+      <span class="chip"></span>
+    </div>`;
+  // I testi li inseriamo come testo semplice, per sicurezza
+  const quadratino = scheda.querySelector(".sigla");
+  quadratino.textContent = sigla;           // "VWCE.DE" → "VWCE"
+  quadratino.style.background = colori[0];
+  quadratino.style.color = colori[1];
+  scheda.querySelector(".nome span").textContent = nome;
+  scheda.querySelector(".tag").textContent = tipo;
+  scheda.querySelector(".riga1").textContent = riga1;
+  scheda.querySelector(".riga2").textContent = riga2;
+  scheda.querySelector(".valore").textContent = valore;
+  const pastiglia = scheda.querySelector(".chip");
+  pastiglia.textContent = chip;
+  pastiglia.className = "chip " + (classeChip || "");
+  return scheda;
+}
+
 // ---------- Le pagine e la pagina di un titolo ----------
 // L'indirizzo della pagina dice cosa stai guardando:
 //   .../  oppure #oggi    la pagina Oggi: il riepilogo (è la pagina iniziale)
@@ -397,11 +413,14 @@ function disegna() {
 //   .../#mercato          la mappa del mercato, paura e avidità, macro, nuove quotazioni
 //   .../#disciplina       la pagina Disciplina: diario, punteggio, revisione mensile
 //   .../#titolo=SAP.DE    la pagina di un titolo (tuo, oppure della watchlist)
+//   .../#demo-titolo=SAP.DE  la pagina di un titolo nella versione DEMO (con la cornice rossa):
+//                         analisi degli agenti, la posizione del conto demo, i soli pallini demo
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
-let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti" o "titolo"
+let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo" o "titolo"
 let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in un'altra pagina
+let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;
@@ -411,7 +430,7 @@ function vaiAlTitolo(ticker) {
 function tornaAllaPanoramica() {
   // Se sei arrivato da un'altra pagina, "indietro" ti riporta lì; altrimenti andiamo al portafoglio
   if (arrivatoDaDentro) history.back();
-  else location.hash = "portafoglio";
+  else location.hash = titoloDemo ? "demo" : "portafoglio";
 }
 
 // Disegna la pagina che stai guardando
@@ -422,22 +441,26 @@ function disegnaVista() {
   else if (vistaAperta === "oggi") disegnaOggi();
   else if (vistaAperta === "disciplina") disegnaDisciplina();
   else if (vistaAperta === "strumenti") disegnaStrumenti();
+  else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
   else disegnaGrafico();
 }
 
 // Guarda l'indirizzo e mostra la vista giusta
 function mostraVista() {
   const indirizzo = location.hash.slice(1);
-  const trovato = indirizzo.match(/^titolo=(.+)$/);
-  const ticker = trovato ? decodeURIComponent(trovato[1]) : null;
-  // Un titolo si può aprire se lo possiedi, se è nell'elenco, se lo seguono gli agenti o se è nella mappa del mercato
-  const esiste = Boolean(ticker) && (posizioni.some((p) => p.ticker === ticker) ||
-    titoli.some((t) => t.ticker === ticker) || Boolean(analisi.titoli[ticker]) || Boolean(datiMappa(ticker)));
+  const trovato = indirizzo.match(/^(demo-)?titolo=(.+)$/);
+  const ticker = trovato ? decodeURIComponent(trovato[2]) : null;
+  // Un titolo si può aprire se lo possiedi, se è nell'elenco, se lo seguono gli agenti o se è nella mappa del mercato.
+  // La versione demo, solo se il titolo è nel conto demo (agenti/demo.js)
+  titoloDemo = Boolean(trovato && trovato[1]);
+  const esiste = Boolean(ticker) && (titoloDemo ? titoloNelContoDemo(ticker) : (posizioni.some((p) => p.ticker === ticker) ||
+    titoli.some((t) => t.ticker === ticker) || Boolean(analisi.titoli[ticker]) || Boolean(datiMappa(ticker))));
+  if (!esiste) titoloDemo = false;
   // Forse è un'azienda della mappa, che non è ancora stata scaricata: la scarichiamo e riproviamo
   if (ticker && !esiste && mappa === null) caricaMappa().then(() => { if (datiMappa(ticker)) mostraVista(); });
   if (!esiste) arrivatoDaDentro = false;
   tickerAperto = esiste ? ticker : null;
-  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti"].includes(indirizzo) ? indirizzo : "oggi";
+  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo"].includes(indirizzo) ? indirizzo : "oggi";
 
   chiudiModulo();
   $("modulo-tesi").hidden = true;
@@ -448,15 +471,37 @@ function mostraVista() {
   $("vista-mercato").hidden = vistaAperta !== "mercato";
   $("vista-disciplina").hidden = vistaAperta !== "disciplina";
   $("vista-strumenti").hidden = vistaAperta !== "strumenti";
+  $("vista-demo").hidden = vistaAperta !== "demo";
   $("vista-titolo").hidden = vistaAperta !== "titolo";
   if (vistaAperta !== "titolo") document.body.classList.remove("dettaglio");   // pagina di nuovo stretta
-  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === vistaAperta));
+  // La cornice rossa "DEMO": nella pagina Demo e nella pagina demo di un titolo, così non ti confondi mai
+  const inDemo = vistaAperta === "demo" || titoloDemo;
+  document.body.classList.toggle("in-demo", inDemo);
+  $("etichetta-demo").hidden = !inDemo;
+  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === (titoloDemo ? "demo" : vistaAperta)));
   disegnaVista();
   window.scrollTo(0, 0);
 }
 
 function disegnaTitolo() {
   if (!tickerAperto) return;
+  if (titoloDemo) {
+    // Versione DEMO: tutte le parti della pagina vedono un portafoglio vero VUOTO e nessuna tesi.
+    // Così niente di vero (acquisti, rendimento, tesi, "se vendo", dividendi incassati) può comparire qui.
+    // Subito dopo rimettiamo tutto com'era: non si salva niente.
+    const vere = { posizioni, tesi };
+    posizioni = [];
+    tesi = {};
+    try { disegnaParti(); } finally { ({ posizioni, tesi } = vere); }
+    disegnaPosizioneDemoTitolo();          // agenti/demo.js: la posizione del conto demo
+    return;
+  }
+  $("sezione-demo-titolo").hidden = true;
+  disegnaParti();
+}
+
+// Tutte le parti della pagina del titolo (vera o demo)
+function disegnaParti() {
   const posizione = posizioni.find((p) => p.ticker === tickerAperto);
   const info = infoTitolo(tickerAperto);
 
@@ -490,6 +535,7 @@ function disegnaTitolo() {
   disegnaAvvocato();
   disegnaTesi();
   disegnaDallaMappa();
+  disegnaSchedaCripto();       // agenti/cripto.js: per una criptovaluta, "Le informazioni" al posto delle parti delle aziende
 }
 
 // La parte della pagina del titolo che riguarda la TUA posizione
@@ -928,11 +974,12 @@ function chiudiPosizione(posizione) {
 // ---------- Backup ----------
 // Copia i tuoi dati come testo: puoi incollarlo in Note per tenerlo al sicuro.
 // Dentro ci sono TUTTI i dati personali: acquisti e vendite, tesi, titoli tolti dalla watchlist,
-// linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina) e gli importi
-// della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni).
+// linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina), gli importi
+// della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni) e il conto con soldi finti
+// della pagina Demo (dalla versione 7), le tue strategie della pagina Strumenti (dalla versione 8).
 
 function datiPersonali() {
-  return { versione: 6, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti };
+  return { versione: 8, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo, strategie };
 }
 
 async function copiaBackup() {
@@ -977,6 +1024,16 @@ function ripristinaBackup() {
       if (dati.strumenti) {
         strumenti = pulisciStrumenti(dati.strumenti);
         salvaStrumenti();
+      }
+      // Il conto demo con soldi finti (dalla versione 7): un backup più vecchio non lo tocca
+      if (dati.demo) {
+        demo = pulisciDemo(dati.demo);
+        salvaDemo();
+      }
+      // Le strategie (dalla versione 8): un backup più vecchio non le tocca
+      if (dati.strategie) {
+        strategie = pulisciStrategie(dati.strategie);
+        salvaStrategie();
       }
     }
     disegna();
@@ -1369,10 +1426,11 @@ function nascondiFumetto(svgOEvento) {
 // Ridisegna il grafico della vista che stai guardando
 function ridisegnaGrafici() {
   if (tickerAperto) {
-    if (posizioni.some((p) => p.ticker === tickerAperto)) disegnaGraficoTitolo();
+    if (!titoloDemo && posizioni.some((p) => p.ticker === tickerAperto)) disegnaGraficoTitolo();
     disegnaGraficoTecnico();
   } else if (vistaAperta === "portafoglio") disegnaGrafico();
   else if (vistaAperta === "oggi") disegnaGraficoOggi();
+  else if (vistaAperta === "demo") disegnaRendimentoDemo();   // agenti/demo.js
 }
 
 // Il selettore "%" / "€" del grafico della panoramica
@@ -1386,7 +1444,8 @@ function scegliUnita(unita) {
 
 // I pulsanti dei periodi: uguali nella panoramica e nella pagina del titolo
 function creaPulsantiPeriodo() {
-  for (const contenitore of document.querySelectorAll(".periodi")) {
+  // (il grafico del conto demo ha i suoi periodi, senza "1G": li crea agenti/demo.js)
+  for (const contenitore of document.querySelectorAll(".periodi:not(#periodi-demo)")) {
     for (const [chiave, etichetta, descrizione] of PERIODI) {
       const pulsante = document.createElement("button");
       pulsante.type = "button";
@@ -1401,7 +1460,7 @@ function creaPulsantiPeriodo() {
 
 function scegliPeriodo(chiave) {
   periodo = chiave;
-  document.querySelectorAll(".periodi button").forEach((b) => b.classList.toggle("attivo", b.dataset.periodo === chiave));
+  document.querySelectorAll(".periodi:not(#periodi-demo) button").forEach((b) => b.classList.toggle("attivo", b.dataset.periodo === chiave));
   try { localStorage.setItem("periodo-grafico", chiave); } catch (errore) { /* non importa */ }
   ridisegnaGrafici();
 }
@@ -1446,6 +1505,8 @@ async function avvia() {
   tesi = caricaTesi();
   watchlistLocale = caricaWatchlist();
   strumenti = caricaStrumenti();
+  demo = caricaDemo();
+  strategie = caricaStrategie();
 
   try {
     // fetch = "vai a prendere" un file. await = "aspetta che arrivi".
@@ -1504,6 +1565,9 @@ async function avvia() {
       const datiRiassunti = await rispostaRiassunti.json().catch(() => null);
       if (datiRiassunti && datiRiassunti.titoli) riassunti = datiRiassunti;
     }
+    // Le criptovalute con la loro scheda entrano nell'analisi (agenti/cripto.js): così si apre la loro pagina
+    await caricaCripto();
+    unisciSchedeCripto();
   } catch (errore) {
     /* niente grafici, pazienza */
   }
@@ -1537,7 +1601,7 @@ async function avvia() {
   creaPulsantiPeriodo();
   try { periodo = localStorage.getItem("periodo-grafico") || "tutto"; } catch (errore) { /* non importa */ }
   if (!PERIODI.some(([chiave]) => chiave === periodo)) periodo = "tutto";
-  document.querySelectorAll(".periodi button").forEach((b) => b.classList.toggle("attivo", b.dataset.periodo === periodo));
+  document.querySelectorAll(".periodi:not(#periodi-demo) button").forEach((b) => b.classList.toggle("attivo", b.dataset.periodo === periodo));
   $("elimina").onclick = elimina;
   // Il modulo della vendita (pagina del titolo)
   $("aggiungi-vendita").onclick = () => apriVendita();
@@ -1553,6 +1617,8 @@ async function avvia() {
   collegaOggi();
   collegaDisciplina();
   collegaStrumenti();
+  collegaDemo();
+  collegaStrategie();
   collegaGlossario();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));
@@ -1564,7 +1630,7 @@ async function avvia() {
   // Se giri l'iPad, ridisegniamo i grafici con la nuova larghezza
   window.addEventListener("resize", ridisegnaGrafici);
   // Tocchi e movimenti sui grafici mostrano il "fumetto" con i valori
-  for (const id of ["grafico", "grafico-titolo"]) {
+  for (const id of ["grafico", "grafico-titolo", "grafico-demo"]) {
     $(id).addEventListener("pointermove", mostraFumetto);
     $(id).addEventListener("pointerdown", mostraFumetto);
     $(id).addEventListener("pointerleave", nascondiFumetto);

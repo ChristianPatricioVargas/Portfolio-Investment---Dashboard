@@ -503,6 +503,7 @@ function disegnaMercato() {
     return;
   }
   disegnaPauraEMacro();
+  disegnaCripto();              // agenti/cripto.js: il blocco "Criptovalute"
   disegnaQuotazioni();
   const pronta = Object.keys(mappa.titoli).length > 0;
   $("attesa-mercato").hidden = pronta || !$("sezione-paura").hidden || !$("sezione-macro").hidden;
@@ -693,12 +694,11 @@ const tassoIt = (n) => numeroIt(n, 2) + "%";
 function disegnaPauraEMacro() {
   const d = datiMercato || {};
   const lento = d.lento || {};
-  const azioni = d.pauraAzioni, cripto = lento.cripto;
+  const azioni = d.pauraAzioni;
 
-  // Paura e avidità
-  $("sezione-paura").hidden = !azioni && !cripto;
+  // Paura e avidità delle azioni (quella delle criptovalute è nel blocco "Criptovalute": agenti/cripto.js)
+  $("sezione-paura").hidden = !azioni;
   disegnaIndicatorePaura($("paura-azioni"), "Azioni (S&P 500)", azioni);
-  disegnaIndicatorePaura($("paura-cripto"), "Criptovalute", cripto);
   const pezzi = $("pezzi-paura");
   pezzi.innerHTML = "";
   for (const p of (azioni && azioni.pezzi) || []) {
@@ -709,7 +709,6 @@ function disegnaPauraEMacro() {
   $("spiega-paura").hidden = !azioni;
   $("fonte-paura").textContent = [
     azioni ? `Azioni: calcolo nostro su prezzi Yahoo Finance fino al ${dataBreve(azioni.giorno)}` : "",
-    cripto ? `Cripto: alternative.me, ${dataBreve(cripto.giorno)}` : "",
   ].filter(Boolean).join(" · ");
 
   // I numeri dell'economia

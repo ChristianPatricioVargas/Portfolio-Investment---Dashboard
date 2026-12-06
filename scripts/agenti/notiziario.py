@@ -88,7 +88,8 @@ def firma(elenco):
 
 def messaggi(nome, tipo, elenco):
     """La domanda per l'AI: istruzioni e notizie numerate (solo dati pubblici)."""
-    soggetto = f"i mercati (l'ETF {nome})" if tipo == "ETF" else f"l'azienda {nome}"
+    soggetto = (f"i mercati (l'ETF {nome})" if tipo == "ETF" else f"la criptovaluta {nome}" if tipo == "Criptovaluta"
+                else f"l'azienda {nome}")
     righe = [f"Notizie dell'ultima settimana su {soggetto}:"]
     for numero, n in enumerate(elenco, 1):
         dettagli = ", ".join(x for x in (n.get("fonte"), (n.get("data") or "")[:10]) if x)

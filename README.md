@@ -52,7 +52,7 @@ Scelte di progetto:
 
 - **Dati personali solo in locale.** Gli agenti su GitHub lavorano solo su dati pubblici. Acquisti, tesi e
   titoli tolti dalla watchlist stanno nel browser (`localStorage`) e nel backup.
-- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`) stanno in GitHub Secrets.
+- **Nessun segreto nel codice.** Le chiavi (`NTFY_TOPIC`, `FINNHUB_API_KEY`, `ANTHROPIC_API_KEY`, `GROQ_API_KEY`, `COINGECKO_API_KEY`) stanno in GitHub Secrets.
 - **Pochi minuti di GitHub Actions.** I prezzi si aggiornano ogni 30 minuti; gli agenti lavorano due volte al giorno:
   alle 11:53 UTC (in Italia 12:53 d'inverno, 13:53 d'estate) e alle 21:23 UTC (dopo la chiusura di Wall Street).
   Ogni giro dura circa 8 minuti. Se un giro salta, lavorano al primo giro utile.
@@ -91,6 +91,9 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
 - **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
   (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
+- **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
+  per provare un'operazione prima di farla davvero, con la cornice rossa "DEMO" (dettagli più sotto, in "La pagina Demo").
+  È una simulazione.
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -526,6 +529,190 @@ agenti, in `analisi.json` (`backtest`).
 sono: il passato sembra migliore di com'era); ogni azione è nella sua valuta e il FTSE All-World in euro (i cambi non
 sono contati); niente dividendi, commissioni e tasse. Il passato non garantisce il futuro.
 
+### Le strategie: crearle e provarle sul passato
+
+Il pulsante **Strategie** di Strumenti è la "casa" di tutte le strategie (`agenti/strategie.js`). Una strategia è una
+regola che vale per **qualsiasi** strumento: si crea una volta e si prova su quello che si vuole. Tutto si calcola
+**nel browser**, con le candele giornaliere dei grafici (`data/grafici/<sigla>.json`, 5 anni): GitHub non vede niente.
+
+**Le mie strategie** (la pagina parte vuota: niente strategie già pronte, le crei tu): "+ Crea una strategia" fa **una domanda alla volta**:
+1. *Per cosa è pensata?* **Azioni ed ETF**, **Criptovalute** o **Tutte e due** (con l'avviso che è difficile che una
+   regola vada bene per entrambe: si muovono in modo molto diverso). Decide su cosa si può provare (il menu "Su cosa"
+   mostra solo quegli strumenti) e compare come etichetta nell'elenco. Le strategie salvate prima valgono per tutte e due.
+2. *Quando entrare?* Si parte da una condizione; "+ Aggiungi un'altra condizione per entrare" ne aggiunge altre, che
+   devono valere **tutte insieme**. Condizioni: il prezzo è sopra la sua media di N giorni; la media veloce è sopra
+   quella lenta; l'RSI a 14 giorni è sotto un valore; il prezzo supera il massimo degli ultimi N giorni; il prezzo è
+   almeno l'X% sotto il massimo degli ultimi N giorni.
+3. *Quando uscire?* Si parte da **due uscite obbligatorie** (una regola e un limite di perdita, così una perdita non può
+   crescere senza fine); "+ Aggiungi un altro modo per uscire" ne aggiunge altre, e **basta la prima che succede**.
+   Uscite: il prezzo torna sotto la media; la media veloce scende sotto la lenta; l'RSI sale sopra un valore; il
+   prezzo scende sotto il minimo di N giorni; perdo l'X% (limite di perdita); guadagno l'X% (obiettivo); scende
+   dell'X% dal punto più alto toccato dopo l'acquisto; sono passati N giorni.
+4. *Ecco la tua strategia*: la regola in una frase, da controllare.
+5. *Come la chiami?* e si salva.
+
+L'elenco mostra ogni strategia con la sua frase, il risultato dell'ultima prova e **dove lavora** (es. "Al lavoro nel conto
+demo su Bitcoin (+1,3%), Ethereum (−7,2%)"; vedi "Strategie al lavoro" nella pagina Demo), con **Prova · Modifica ·
+Copia · Elimina**. Al massimo 40 strategie. (Gli indicatori sono pochi di proposito, per partire: altri dopo il blocco 9.)
+
+**Prova sul passato**: si scelgono strategia, strumento (i tuoi titoli, la watchlist, VWCE, le criptovalute della
+tabella), periodo (**1, 2, 3 o 5 anni**) e soldi finti (**10.000 €**, cambiabili). Regole del conto finto:
+- si guarda la **chiusura** di ogni giorno; se la regola scatta si compra o si vende all'**apertura del giorno dopo**
+  (non si compra a un prezzo che si conosce solo a fine giornata);
+- il **limite di perdita** e l'**obiettivo di guadagno** invece scattano **durante il giorno**, come un ordine stop dal
+  broker: se il minimo (o il massimo) del giorno tocca il livello, si vende a quel prezzo; se il prezzo apre già oltre il
+  livello (es. dopo una brutta notizia di notte) si vende all'apertura. Se nello stesso giorno sono toccati tutti e due
+  si conta il limite di perdita. Nell'elenco delle operazioni queste vendite hanno "— durante il giorno";
+- si compra con tutti i soldi e si vende tutto (una posizione alla volta);
+- dopo un'uscita si rientra solo quando le condizioni d'entrata sono tornate **false e poi di nuovo vere** (altrimenti,
+  dopo un limite di perdita, si ricomprerebbe il giorno dopo);
+- **costi**: 1 € a ordine come su Trade Republic e, per le criptovalute, l'**1% di spread** a ogni acquisto e vendita;
+- medie e RSI si calcolano anche sui giorni prima del periodo, così sono pronte dal primo giorno;
+- **tenere e basta**: tutti i soldi comprati all'apertura del primo giorno, mai venduti.
+
+La pagina mostra la frase grande ("ha fatto meglio di tenere", "ha perso meno che tenere"…), cosa **direbbe oggi la
+regola** (entra, resta dentro, esci, resta fuori: è la tua regola che parla, non un consiglio), valore finale,
+operazioni e quante in guadagno, tempo investito, calo peggiore, il grafico contro tenere, la tabella **anno per anno**
+(se un anno va benissimo e un altro malissimo, il totale può essere fortuna) e l'elenco delle operazioni. Per i titoli
+in un'altra valuta i soldi sono in quella valuta (i cambi non sono contati). Niente tasse e dividendi. Sempre visibile
+la **regola d'oro**: se cambi i numeri finché il passato viene bello, stai imbrogliando te stesso.
+
+Le strategie stanno in `localStorage` (`strategie-v1`) e nel **backup dalla versione 8**. Eliminando una strategia che
+lavora nel conto demo, la pagina avvisa: si ferma, vende al prezzo di adesso e i soldi tornano nella liquidità.
+
+## La pagina Demo
+
+Un **conto con soldi finti e prezzi veri** ("paper trading"): compro e vendo azioni, ETF e criptovalute per provare
+un'operazione prima di usare soldi veri, e vedo nel tempo come sarebbe andata. In cima alla pagina c'è sempre l'avviso
+giallo: **è una simulazione, non consulenza finanziaria**. Il codice è in `agenti/demo.js`.
+
+Il conto demo è **separato dai dati veri** (non tocca acquisti, tesi, disciplina, totale del portafoglio) e resta nel
+browser (`localStorage`, chiave `demo-v1`); è nel backup dalla versione 7. **Non si confronta con il portafoglio
+vero**: nel demo si fanno prove che con il portafoglio vero non c'entrano.
+
+Per non confondersi mai, quando sono nella Demo c'è una **cornice rossa** intorno alla pagina e in alto la scritta
+**"DEMO · soldi finti"** (classe `in-demo` su `<body>`, messa da `app.js`).
+
+**Le regole del conto**, uguali per tutto:
+
+- capitale di partenza 10.000 € finti (se ne può scegliere un altro, tra 100 € e 10 milioni);
+- **1 € di commissione** a ordine, come su Trade Republic (entra nel costo, come nel portafoglio vero);
+- il **prezzo** è l'ultimo che la dashboard conosce: Xetra per i titoli del mio elenco (ogni 30 minuti), la Borsa
+  principale per la watchlist (il più recente tra la mappa del mercato e l'analisi degli agenti), **portato in euro**
+  con il cambio del giorno (`cambi` in `data/mercato.json`, da Yahoo: euro/dollaro, euro/yen, euro/sterlina…;
+  i prezzi di Londra in pence sono divisi per 100). A Borsa chiusa vale l'ultima chiusura. Se manca il prezzo o il
+  cambio, lo strumento non si può comprare;
+- le **vendite** usano il costo medio, come nel portafoglio vero; niente tasse, e per le criptovalute l'1% di spread (scritto nella pagina).
+
+**Cosa mostra**, con la stessa forma della pagina Portafoglio (stesse schede e stesso disegno del grafico, riusati da
+`app.js`): in alto il **valore del conto** con il risultato (▲/▼ € e %), il capitale di partenza e la liquidità; il
+**grafico del rendimento** (% oppure €, periodi 1S, 1M, Anno, Tutto: niente "1G", perché watchlist e cripto non hanno
+i prezzi ogni 5 minuti). I punti sono quelli annotati un giorno alla volta, nei giorni in cui apro la pagina;
+rendimento del periodo = valore di oggi ÷ valore all'inizio del periodo − 1 (con "Tutto", il capitale di partenza).
+Poi le **schede delle posizioni demo**, il modulo **Compra / Vendi** con l'anteprima ("compreresti 2,6 quote a
+188,22 €…") e un campo facoltativo "Perché lo fai?", il diario delle **operazioni finte** e i **conti passati**
+("Ricomincia" chiude il conto e ne tiene il risultato).
+
+**La pagina del titolo in versione demo** (`#demo-titolo=SAP.DE`): toccando la scheda di un titolo del conto demo si
+apre la sua pagina, con tutte le analisi degli agenti (grafico, tecnica, conti, concorrenti, notizie), ma **senza
+niente di vero**: mentre la pagina si disegna, tutte le parti vedono un portafoglio vero vuoto e nessuna tesi, quindi
+spariscono acquisti, rendimento, tesi, "Se vendo" e dividendi incassati. Al loro posto c'è **"La mia posizione demo"**
+(quote, prezzo medio, valore, risultato) con **Compra ancora** e **Vendi**, che riportano al modulo della Demo già
+compilato. Sul grafico ci sono **solo i pallini delle operazioni demo** (blu acquisti, rossi vendite) e le linee
+disegnate lì sono **separate** da quelle della pagina vera (stanno in `demo.disegni`, quindi nel backup del conto
+demo). Nella pagina vera del titolo, viceversa, non compare mai niente del demo. Lo stesso vale per le criptovalute:
+toccando Bitcoin finto si apre la sua scheda (vedi "Le criptovalute nella pagina Mercato") in versione demo.
+
+**E se avessi comprato VWCE?** L'unico metro di paragone: gli stessi soldi, negli stessi giorni, nell'indice mondiale.
+Ogni operazione demo ha un **gemello** in VWCE: a ogni acquisto il gemello compra la stessa cifra di VWCE lo stesso
+giorno (con la stessa commissione di 1 €); quando vendo una parte di una posizione (es. il 40% di SAP), il gemello vende
+**la stessa parte** del VWCE comprato al posto di quella posizione. Così l'unica differenza è *cosa* ho scelto, non
+*quando* ero investito. Il prezzo di VWCE è la chiusura del giorno dell'operazione (`data/storico.json`; a Borsa chiusa
+quella del giorno prima), per oggi il prezzo di adesso. La pagina scrive di quanti punti le mie scelte hanno fatto
+meglio o peggio. Se le operazioni sono più di 500 le più vecchie si dimenticano e il confronto non si può più rifare
+(la pagina lo dice).
+
+**Dove sono i soldi.** Sotto il valore del conto, una barra in tre colori e tre numeri (con la parte sul totale):
+**liquidità** (pronta per comprare), **investiti da te** (le tue posizioni al valore di oggi), **strategie: investiti**
+(le quote comprate dalle strategie al lavoro, al valore di oggi: i loro soldi che rischiano) e **strategie: in attesa**
+(i soldi fermi delle strategie, riservati a loro finché la regola non dice di entrare; tornano liquidi solo fermandole).
+
+**Strategie al lavoro.** Sotto le posizioni c'è "Strategie al lavoro": scegli una tua strategia (creata in Strumenti →
+Strategie: il bottone "+ Crea una strategia" della Demo porta lì con l'editor già aperto), **su cosa** (solo gli strumenti per cui è pensata: azioni ed ETF o criptovalute) e **quanti soldi** del conto
+demo darle (almeno 50 €, escono dalla liquidità). Da quel momento compra e vende da sola, con lo **stesso motore della
+prova sul passato** che va avanti un giorno alla volta: guarda la chiusura di ogni giorno già finito e opera
+all'apertura del giorno dopo (limite di perdita e obiettivo: il giorno stesso, come uno stop), con 1 € a ordine e
+l'1% di spread per le cripto. **Non serve GitHub**: quando apri la
+pagina, ogni strategia recupera i giorni passati dall'ultima volta, quindi il risultato è lo stesso che tu la apra ogni
+giorno o una volta a settimana (per i titoli in un'altra valuta i prezzi si portano in euro con il cambio di oggi).
+La stessa strategia può lavorare su più strumenti insieme, ognuno con i suoi soldi; le regole sono quelle di oggi della
+strategia (se la modifichi, dal giorno dopo lavora con le nuove). Ogni lavoro mostra soldi dati, valore di oggi, se è
+dentro o fuori (o se comprerà/venderà all'apertura del prossimo giorno) e "tenere e basta" con gli stessi soldi dallo
+stesso giorno, con **Vedi grafico** (la pagina demo del titolo, dove le sue operazioni sono pallini come le tue) e
+**Ferma** (vende al prezzo di adesso, i soldi tornano nella liquidità). Le sue operazioni finiscono nel diario con
+"Strategia «nome»: motivo" e hanno un loro gemello VWCE. Il lavoro sta dentro il conto: chiudendo il conto
+("Ricomincia") sparisce con lui, le strategie restano in Strumenti.
+
+**Costi**: 1 € a ordine come su Trade Republic e, per le criptovalute, anche l'**1% di spread** (la differenza tra prezzo
+d'acquisto e di vendita), contato come spesa dell'operazione ("costi … (commissione e spread)"), sia per le tue
+operazioni sia per quelle delle strategie. Niente tasse.
+
+### Le criptovalute nella pagina Mercato
+
+Le cripto **non stanno più nella Demo**: sono un mercato come le Borse, quindi hanno un blocco **"Criptovalute"** nella
+pagina **Mercato**, subito dopo paura e avidità delle azioni. Nella Demo restano solo comprabili con soldi finti (dal
+modulo d'acquisto della Demo: in nessun'altra pagina ci sono bottoni per comprare nel demo).
+
+Nel blocco:
+- **Paura e avidità delle criptovalute**, con lo stesso quadrante grande di quella delle azioni (vedi "Paura e avidità").
+- **Dominanza di Bitcoin ed Ethereum** e **valore di tutte le cripto** (con la variazione in 24 ore), in riquadri.
+- **Correlazione Bitcoin–Nasdaq** in un riquadro, con una frase che la spiega a parole (es. "in questo periodo bilancia
+  poco un portafoglio di azioni").
+- La **tabella delle dieci più grandi**, numerata e **in ordine di valore totale** (capitalizzazione, la più grande in
+  cima): prezzo in euro, variazione in 24 ore, 7 e 30 giorni, distanza dal massimo storico. Non ci sono le monete
+  "stabili" (USDT, USDC…, valgono sempre un dollaro), le copie "impacchettate" (Wrapped…, Staked…), i "gettoni" di
+  prestiti come Figure Heloc e le monete quasi ferme (meno dell'1% in un giorno, del 2% in una settimana e del 3% in un
+  mese). **Toccando una riga si apre la scheda** della criptovaluta.
+
+**La scheda di una criptovaluta** (`#titolo=BTC-EUR`) è la pagina del titolo, con le parti che per una moneta hanno senso:
+- in alto il **prezzo di adesso** di CoinGecko con la variazione in 24 ore, posto in classifica, valore totale e scambi
+  in 24 ore;
+- **"Le informazioni"**: cos'è (descrizione di Wikipedia in italiano, o in inglese se manca), quando è nata, monete in
+  circolazione e **monete massime possibili** (se non c'è un limite, la pagina spiega che ogni moneta vale una parte
+  sempre più piccola del totale), massimo di sempre, algoritmo. Da CoinGecko (`/coins/{id}`);
+- **grafico e analisi tecnica** come per le azioni (candele giornaliere di 5 anni da Yahoo, `BTC-EUR`, calcolate dallo
+  stesso agente tecnico; per i prezzi sotto 1 € si tengono 4 cifre significative, es. 0,04147 €);
+- **notizie** cercate con il nome ("Solana" criptovaluta), con il **riassunto dell'AI** di Groq: le cripto sono in fondo
+  alla coda, quindi se il limite gratuito del giorno finisce restano senza riassunto loro, non i tuoi titoli;
+- non ci sono conti, concorrenti, dividendi, cacciatore e avvocato: una criptovaluta non è un'azienda.
+
+Se Yahoo non ha una moneta (succede con quelle nuove, es. Hyperliquid), la scheda ha informazioni e notizie ma niente
+grafico, e la pagina lo dice.
+
+**Come si aggiornano.** Le criptovalute si scambiano sempre, quindi oltre ai giri dei prezzi c'è un giro leggero ai
+minuti 22 e 52 di ogni ora, **tutti i giorni** (anche di notte e nel fine settimana), che aggiorna solo
+`data/cripto.json` e ripubblica il sito (circa un minuto; il repository è pubblico, quindi i minuti di GitHub Actions
+sono gratuiti). Ogni giro fa una richiesta a CoinGecko per i prezzi e due a Yahoo. **Una volta al giorno** (e quando
+cambia la tabella) si rifanno grafico e analisi tecnica delle dieci schede (`data/grafici/<SIGLA>-EUR.json`, che il
+giro degli agenti non cancella). **"Le informazioni"** si chiedono a CoinGecko **due schede per giro** (l'accesso
+gratuito dice "troppe richieste" già dopo tre o quattro di fila): in un'ora le hanno tutte, poi si rinnovano una volta a
+settimana. CoinGecko funziona anche senza chiave; se un giorno rifiutasse le richieste dai server di GitHub, si può
+creare la chiave gratuita **"Demo"** (senza carta) e metterla nel segreto `COINGECKO_API_KEY`. Se una fonte non
+risponde, resta il dato del giro prima.
+
+**Dominanza.** Quanta parte del valore di tutte le criptovalute è Bitcoin (o Ethereum), da CoinGecko `/global`. Se
+quella di Bitcoin sale, i soldi vanno verso Bitcoin (spesso nei periodi di paura); se scende, verso le altre.
+Descrive dove sono i soldi oggi, non dove andranno i prezzi. CoinGecko gratuito **non dà la dominanza del passato**:
+la raccogliamo noi, un valore al giorno (ultimi 400 giorni, in `dominanza.storia` di `data/cripto.json`); dopo una
+settimana compare il confronto ("una settimana fa", poi "un mese fa", in punti) e dopo due settimane il grafico.
+
+**Correlazione Bitcoin–Nasdaq.** Quanto Bitcoin e il Nasdaq 100 si muovono insieme, da −1 (al contrario) a +1 (sempre
+insieme): correlazione di Pearson delle variazioni giornaliere di BTC-USD e `^NDX` (Yahoo, tutti e due in dollari),
+solo nei giorni in cui sono aperti tutti e due, negli ultimi 90. Parole: **alta** da 0,6, **media** da 0,3, **bassa**
+sopra −0,3, **opposta** sotto. Si calcola una volta al giorno; con meno di 30 giorni in comune non si mostra.
+
+I calcoli sono in `scripts/agenti/cripto.py`, il direttore è `scripts/aggiorna_cripto.py`, la pagina `agenti/cripto.js`.
+
 ## La pagina Mercato
 
 Uno sguardo d'insieme sulle Borse, con **solo dati pubblici**. Non è consulenza finanziaria: la pagina mostra
@@ -580,7 +767,7 @@ Da dove arrivano i dati:
 
 ### Paura e avidità
 
-Due indicatori a semicerchio, da 0 (**paura estrema**: si vende) a 100 (**avidità estrema**: si compra), con il valore
+Due indicatori a semicerchio (quello delle azioni nel suo riquadro, quello delle cripto nel blocco "Criptovalute"), da 0 (**paura estrema**: si vende) a 100 (**avidità estrema**: si compra), con il valore
 di una settimana e di un mese prima. Descrivono l'umore di adesso: non dicono dove andranno i prezzi.
 Fasce: sotto 25 paura estrema, 25-46 paura, 47-54 neutrale, 55-75 avidità, da 76 avidità estrema.
 
@@ -643,6 +830,8 @@ direttamente al riquadro nella pagina Mercato.
 | Crisi del passato (pagina Strumenti) | Yahoo Finance (prezzi dei titoli dal 2007, MSCI World e cambio euro/dollaro) | Senza chiave, una volta sola |
 | Confronto tra settori (pagina Strumenti) | Yahoo Finance (11 ETF settoriali MSCI World e VWCE, su Xetra) | Senza chiave, a ogni giro |
 | Paura e avidità, numeri dell'economia | alternative.me, BCE, Fed di New York, Eurostat, BLS, Yahoo Finance | Senza chiave. Vedi "La pagina Mercato" |
+| Cambi delle valute (pagina Demo) | Yahoo Finance (euro/dollaro, euro/yen, euro/sterlina e altre 10) | Senza chiave, a ogni giro |
+| Criptovalute (pagina Mercato e Demo) | CoinGecko (prezzi in euro delle più grandi, informazioni delle schede), Yahoo Finance (candele giornaliere delle dieci schede), Wikipedia (descrizioni) | Senza chiave; chiave gratuita "Demo" facoltativa (`COINGECKO_API_KEY`). Ogni 15-30 minuti, tutti i giorni |
 | Mappa del mercato | Yahoo Finance (prezzi, a gruppi di 20), Nasdaq (capitalizzazioni), Finnhub (loghi), liste pubbliche (elenchi degli indici) | Vedi "La pagina Mercato" |
 
 **Come ci si è arrivati** (prove dal vivo del 14-15 novembre 2026, fatte dai server di GitHub):
@@ -679,28 +868,30 @@ ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`lo
 Chi apre il link vede una dashboard vuota e può usarla per sé.
 Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
 linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
-trimestrali viste) e quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
+con soldi finti della pagina Demo (dalla versione 7 del backup) e le strategie (dalla versione 8). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js` e `agenti/backtest.js`) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta) |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
+| `scripts/aggiorna_cripto.py` | Il direttore delle criptovalute: prezzi di CoinGecko e le due strategie con soldi finti a ogni giro (anche nel fine settimana); una volta al giorno grafici e analisi tecnica delle dieci schede, e "Le informazioni" due schede per giro |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
-| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti |
+| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
@@ -864,3 +1055,4 @@ Gli allarmi contengono solo prezzi pubblici: le tue quote e i tuoi importi non l
 20. ⏳ Da dove guadagna un'azienda (ricavi per attività e per paese): oggi solo con fonti a pagamento, da rivedere
     se ne compare una gratuita
 21. ✅ Strumenti personali e simulazioni: "Ho dei soldi da investire" ✅, "E se…" con le crisi del passato ✅, piano di accumulo virtuale ✅, confronto con il FTSE All-World ✅, guadagno reale contro l'inflazione ✅, confronto tra settori ✅, calendario degli eventi ✅, prova del cacciatore sul passato ✅
+22. ✅ Paper trading e cripto: conto demo con la forma del Portafoglio e confronto con VWCE ✅, criptovalute nella pagina Mercato con la scheda di ogni moneta ✅, strategie create da te e provate sul passato (Strumenti) ✅, strategie al lavoro nel conto demo ✅
