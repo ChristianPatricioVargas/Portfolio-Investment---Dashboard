@@ -598,7 +598,7 @@ Per non confondersi mai, quando sono nella Demo c'è una **cornice rossa** intor
   con il cambio del giorno (`cambi` in `data/mercato.json`, da Yahoo: euro/dollaro, euro/yen, euro/sterlina…;
   i prezzi di Londra in pence sono divisi per 100). A Borsa chiusa vale l'ultima chiusura. Se manca il prezzo o il
   cambio, lo strumento non si può comprare;
-- le **vendite** usano il costo medio, come nel portafoglio vero; non ci sono tasse né spread (scritto nella pagina).
+- le **vendite** usano il costo medio, come nel portafoglio vero; niente tasse, e per le criptovalute l'1% di spread (scritto nella pagina).
 
 **Cosa mostra**, con la stessa forma della pagina Portafoglio (stesse schede e stesso disegno del grafico, riusati da
 `app.js`): in alto il **valore del conto** con il risultato (▲/▼ € e %), il capitale di partenza e la liquidità; il
