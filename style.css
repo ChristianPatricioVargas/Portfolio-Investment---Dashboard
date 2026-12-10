@@ -1977,3 +1977,22 @@ body.bloccata { padding: 0; }
   margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
   background: var(--ambra-sfondo); color: var(--testo); border-left: 3px solid var(--ambra);
 }
+
+/* ---------- Il rapporto da stampare o salvare in PDF (agenti/esporta.js) ---------- */
+/* Sullo schermo non si vede mai; nella stampa si vede SOLO lui, nero su bianco */
+.rapporto-stampa { display: none; }
+@media print {
+  body.in-stampa { background: #fff; color: #000; padding: 0; }
+  body.in-stampa > :not(.rapporto-stampa) { display: none !important; }
+  body.in-stampa .rapporto-stampa { display: block; font-family: var(--carattere); font-size: 10pt; color: #000; }
+  .rapporto-stampa h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .rapporto-stampa h2 { font-size: 11pt; color: #000; letter-spacing: 0.04em; margin: 16pt 0 6pt; }
+  .rapporto-stampa .sotto-rapporto, .rapporto-stampa .piede-rapporto { color: #555; font-size: 9pt; margin: 0 0 8pt; }
+  .rapporto-stampa .riepilogo-rapporto { font-size: 12pt; font-weight: 600; margin: 8pt 0; }
+  .tabella-rapporto { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .tabella-rapporto th, .tabella-rapporto td { border-bottom: 1px solid #ccc; padding: 3pt 4pt; text-align: left; vertical-align: top; }
+  .tabella-rapporto th { font-size: 8pt; text-transform: uppercase; color: #333; }
+  .tabella-rapporto .destra { text-align: right; white-space: nowrap; font-family: var(--carattere-numeri); }
+  .tabella-rapporto tr { break-inside: avoid; }
+  .rapporto-stampa .piede-rapporto { margin-top: 14pt; }
+}

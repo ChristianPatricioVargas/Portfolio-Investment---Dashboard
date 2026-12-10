@@ -1106,6 +1106,15 @@
               <button type="button" class="pulsante" id="backup-altro">Copia backup</button>
               <button type="button" class="pulsante secondario" id="ripristina-altro">Ripristina backup</button>
             </div>
+            <!-- Esportare per Excel/Numbers (CSV) o per conservare/stampare (PDF): agenti/esporta.js -->
+            <h3>Esporta</h3>
+            <p class="suggerimento">Il CSV si apre con Excel o Numbers (colonne all'italiana). Il PDF si crea dalla stampa del
+              dispositivo: scegli "Salva come PDF" (su iPad/iPhone: Condividi → Salva in File). I file hanno i numeri veri.</p>
+            <div class="pulsanti-riga">
+              <button type="button" class="pulsante secondario" id="esporta-portafoglio-csv">Portafoglio (CSV)</button>
+              <button type="button" class="pulsante secondario" id="esporta-diario-csv">Diario (CSV)</button>
+              <button type="button" class="pulsante secondario" id="esporta-pdf">Portafoglio e diario (PDF)</button>
+            </div>
           </section>
         </div>
       </div>
@@ -1507,6 +1516,10 @@
     </form>
   </dialog>
 
+  <!-- Il rapporto da stampare o salvare in PDF (agenti/esporta.js): si riempie solo quando lo chiedi,
+       e si vede solo nella stampa -->
+  <div class="rapporto-stampa" id="rapporto-stampa"></div>
+
   <!-- La finestra che chiede una password (agenti/cassaforte.js): i caratteri restano nascosti dai pallini -->
   <dialog id="finestra-password">
     <form id="modulo-finestra-password">
@@ -1552,6 +1565,7 @@
   <script src="agenti/strategie.js"></script>
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
+  <script src="agenti/esporta.js"></script>
   <script src="agenti/altro.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>

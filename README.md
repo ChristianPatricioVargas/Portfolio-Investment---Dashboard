@@ -930,6 +930,20 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
+## Esportare portafoglio e diario (CSV e PDF)
+
+Nella pagina **Altro → I miei dati → Esporta** (codice in `agenti/esporta.js`):
+
+- **Portafoglio (CSV)**: una riga per titolo (nome, sigla, ISIN, tipo, quote, investito, prezzo medio, prezzo, valore,
+  guadagno in € e %, già incassato da vendite).
+- **Diario (CSV)**: una riga per ogni acquisto e vendita, anche dei titoli venduti del tutto, dalla più vecchia: quote,
+  importo, prezzo per quota, guadagno delle vendite, motivo, voto sulla tesi ed errore principale.
+- I CSV sono "all'italiana" (punto e virgola, virgola nei decimali, UTF-8 con BOM): Excel e Numbers li aprono già in colonne.
+  Sull'iPad/iPhone con la dashboard aperta dalla schermata Home si apre **Condividi** (Salva in File, Mail…).
+- **Portafoglio e diario (PDF)**: un rapporto nero su bianco (riepilogo, titoli, diario). Niente librerie: si apre la
+  stampa del dispositivo e si sceglie "Salva come PDF" (su iPad/iPhone: Condividi → Salva in File).
+- I file hanno i numeri veri anche con la modalità privacy accesa, e restano sul dispositivo finché non li mandi tu.
+
 ## Senza internet
 
 La dashboard funziona anche **offline**, con gli ultimi dati scaricati. Lo fa `sw.js`, un *service worker*: un piccolo
