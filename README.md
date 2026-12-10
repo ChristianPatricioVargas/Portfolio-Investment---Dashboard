@@ -913,6 +913,7 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
 | `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta); `agenti/cassaforte.js` è il "portinaio" dei dati personali (in chiaro, cifrati con la password o finti della modalità ospite) e `agenti/altro.js` la pagina Altro |
+| `sw.js` | Il servizio offline (*service worker*): tiene una copia dei file pubblici per aprire la pagina senza internet |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
@@ -928,6 +929,19 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
+
+## Senza internet
+
+La dashboard funziona anche **offline**, con gli ultimi dati scaricati. Lo fa `sw.js`, un *service worker*: un piccolo
+programma che il browser tiene accanto alla pagina e che salva una copia di ogni file pubblico scaricato (codice, stile,
+`data/*.json`, grafici dei titoli già aperti, caratteri).
+
+- **Con internet** chiede sempre prima il file nuovo al sito ("prima la rete") e aggiorna la copia: la pagina è sempre
+  l'ultima versione (niente `app.js` vecchi tenuti in memoria). Delle versioni dello stesso file (`app.js?v=…`) tiene solo l'ultima.
+- **Senza internet** passa le copie salvate; in cima alla pagina compare l'avviso giallo "Sei offline", con l'ora dei prezzi.
+  Le pagine e i grafici mai aperti prima non ci sono, finché non torna la rete.
+- Le copie sono solo di **file pubblici**: i dati personali restano nel `localStorage` (o nella cassaforte cifrata).
+- Funziona su https (il sito pubblicato) e su `localhost`; il workflow copia `sw.js` nel sito.
 
 ## Come viene pubblicato il sito
 

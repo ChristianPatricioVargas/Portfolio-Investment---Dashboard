@@ -196,6 +196,7 @@ jobs:
           cp -r agenti _site/agenti
           cp -r icone _site/icone           # le icone per la schermata Home
           cp manifest.webmanifest _site/    # nome e icone della dashboard per Android
+          cp sw.js _site/                   # il servizio offline: tiene le copie per usare la pagina senza internet
           cp -r librerie _site/librerie   # la libreria dei grafici (Lightweight Charts)
           cp -r data _site/data
           # I grafici dei titoli anche in un unico pacchetto: serve solo al prossimo giro per recuperarli

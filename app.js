@@ -1568,6 +1568,27 @@ function applicaTema(tema) {
   if (typeof aggiornaTemaGrafici === "function") aggiornaTemaGrafici();
 }
 
+// ---------- Senza internet ----------
+// Il servizio offline (sw.js) tiene una copia di tutti i file pubblici: senza internet la pagina si apre
+// con gli ultimi dati scaricati. Qui lo registriamo e mostriamo l'avviso "sei offline".
+
+function aggiornaAvvisoOffline() {
+  const avviso = $("avviso-offline");
+  avviso.hidden = navigator.onLine;
+  if (navigator.onLine) return;
+  avviso.textContent = "Sei offline: vedi gli ultimi dati salvati su questo dispositivo" +
+    (controllatiIl ? ` (prezzi controllati ${momento(controllatiIl)})` : "") +
+    ". Appena torna internet, ricarica la pagina per avere quelli nuovi.";
+}
+
+function collegaOffline() {
+  window.addEventListener("online", aggiornaAvvisoOffline);
+  window.addEventListener("offline", aggiornaAvvisoOffline);
+  aggiornaAvvisoOffline();
+  // Il servizio offline funziona solo su https (o sul computer, localhost): altrove non c'è e pazienza
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* niente offline */ });
+}
+
 // ---------- Avvio ----------
 
 async function avvia() {
@@ -1715,6 +1736,7 @@ async function avvia() {
   }
   // Quando cambia l'indirizzo (tocchi un titolo, o "indietro") cambiamo vista
   window.addEventListener("hashchange", mostraVista);
+  collegaOffline();
 
   disegna();
   mostraVista();

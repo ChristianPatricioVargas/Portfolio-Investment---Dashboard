@@ -1971,3 +1971,9 @@ body.bloccata { padding: 0; }
 .tasto-rapido[aria-pressed="true"] { background: var(--carta-2); color: var(--accento); }
 .tasto-rapido[aria-pressed="true"] .occhio-aperto { display: none; }
 .tasto-rapido[aria-pressed="true"] .occhio-chiuso { display: block; }
+
+/* ---------- L'avviso "sei offline" (app.js, sw.js) ---------- */
+.avviso-offline {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--ambra-sfondo); color: var(--testo); border-left: 3px solid var(--ambra);
+}
