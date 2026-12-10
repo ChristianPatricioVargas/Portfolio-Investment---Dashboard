@@ -1173,6 +1173,7 @@
       <section class="riquadro" id="sezione-altre-pagine">
         <h2>Altre pagine</h2>
         <nav class="elenco-pagine" aria-label="Altre pagine">
+          <a href="#impara"><b>Impara</b><span>Un mini-corso in 6 lezioni brevi: ETF, azioni, analisi tecnica, rischio, tasse, disciplina</span></a>
           <a href="#stato"><b>Stato del sistema</b><span>Quando si sono aggiornati prezzi e agenti, e se le fonti rispondono</span></a>
           <a href="#progetto"><b>Il progetto</b><span>Cos'è questa dashboard, com'è fatta, e il pulsante per lasciare un feedback</span></a>
         </nav>
@@ -1182,6 +1183,46 @@
       <footer>
         <p>Password, dati e backup restano su questo dispositivo: la pagina non li manda da nessuna parte.</p>
       </footer>
+    </div>
+
+    <!-- ===== VISTA "Impara": il mini-corso (le lezioni sono scritte in agenti/impara.js) ===== -->
+    <div id="vista-impara" hidden>
+      <!-- L'elenco delle lezioni e il glossario completo -->
+      <div id="impara-elenco">
+        <a class="link indietro" href="#altro">‹ Altro</a>
+        <header class="testata-pagina">
+          <h1 class="titolo-pagina">Impara</h1>
+          <span class="etichetta-alta">6 lezioni · 5 minuti l'una</span>
+        </header>
+        <p class="suggerimento">Le basi per capire i numeri della dashboard, in parole semplici. Ogni parola con la <span class="tasto-info finto">i</span>
+          apre la sua spiegazione. È materiale per capire, <strong>non consulenza</strong>: nessuna lezione dice cosa comprare o vendere.</p>
+        <nav class="elenco-lezioni" id="elenco-lezioni" aria-label="Lezioni"></nav>
+        <section class="riquadro">
+          <h2>Il glossario completo</h2>
+          <p class="suggerimento">Tutte le parole spiegate nella dashboard, in ordine alfabetico.</p>
+          <dl class="glossario-completo" id="glossario-completo"></dl>
+        </section>
+      </div>
+
+      <!-- Una lezione -->
+      <article id="impara-lezione" hidden>
+        <a class="link indietro" href="#impara">‹ Tutte le lezioni</a>
+        <header class="testata-lezione">
+          <span class="etichetta-alta" id="etichetta-lezione"></span>
+          <h1 class="titolo-pagina" id="titolo-lezione"></h1>
+        </header>
+        <div class="riquadro corpo-lezione" id="corpo-lezione"></div>
+        <section class="riquadro prova-lezione">
+          <h2>Mettiti alla prova</h2>
+          <p class="domanda-lezione" id="domanda-lezione"></p>
+          <div class="risposte-lezione" id="risposte-lezione"></div>
+          <p id="esito-lezione" role="status" hidden></p>
+        </section>
+        <nav class="naviga-lezioni" aria-label="Altre lezioni">
+          <a id="lezione-prima" href="#impara"></a>
+          <a id="lezione-dopo" href="#impara"></a>
+        </nav>
+      </article>
     </div>
 
     <!-- ===== VISTA "Il progetto": la presentazione della dashboard, per chi la vede la prima volta (e per il CV).
@@ -1205,7 +1246,7 @@
         <h2>Cosa fa</h2>
         <div class="griglia-funzioni">
           <div><b>Oggi</b><span>Il riepilogo della giornata: valore, guadagno, mercato, campanelli d'allarme, occasioni, notizie riassunte.</span></div>
-          <div><b>Portafoglio</b><span>Acquisti e vendite, rendimento nel tempo, "se vendo oggi" con tasse e commissioni.</span></div>
+          <div><b>Portafoglio</b><span>Acquisti e vendite, rendimento nel tempo, quanto resta vendendo oggi dopo tasse e commissioni.</span></div>
           <div><b>Occasioni</b><span>Un "cacciatore" applica 4 criteri a ~90 grandi aziende del mondo e spiega perché ognuna spicca.</span></div>
           <div><b>Mercato</b><span>Mappa dei settori, paura e avidità, tassi e inflazione, nuove quotazioni, criptovalute.</span></div>
           <div><b>Disciplina</b><span>Tesi d'investimento, diario delle operazioni con voto ed errori, punteggio e revisione mensile.</span></div>
@@ -1245,7 +1286,7 @@
           <section class="riquadro">
             <h2>Principi</h2>
             <ul class="elenco-progetto">
-              <li>Spiegare ogni numero in parole semplici, con un glossario e un mini-corso ("Impara").</li>
+              <li>Spiegare ogni numero in parole semplici, con un glossario e un <a href="#impara">mini-corso ("Impara")</a>.</li>
               <li>Mai consigli di acquisto o vendita: dati, regole trasparenti e domande scomode (l'avvocato del diavolo).</li>
               <li>Solo fonti gratuite, nessuna chiave segreta nel codice, privacy prima di tutto.</li>
             </ul>
@@ -1760,6 +1801,7 @@
   <script src="agenti/cripto.js"></script>
   <script src="agenti/stato.js"></script>
   <script src="agenti/progetto.js"></script>
+  <script src="agenti/impara.js"></script>
   <script src="agenti/esporta.js"></script>
   <script src="agenti/importa.js"></script>
   <script src="agenti/ospite.js"></script>

@@ -454,6 +454,7 @@ function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, cla
 //   .../#altro            sicurezza (password, Face ID), backup e le pagine di servizio (agenti/altro.js)
 //   .../#stato            lo stato del sistema: aggiornamenti e fonti (agenti/stato.js)
 //   .../#progetto         la presentazione del progetto e il feedback (agenti/progetto.js)
+//   .../#impara           il mini-corso; #impara=etf apre una lezione (agenti/impara.js)
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
@@ -462,9 +463,9 @@ let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in
 let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
 
 // Le pagine che si aprono solo con il loro nome nell'indirizzo (oltre a "oggi", la pagina iniziale)
-const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato", "progetto"];
+const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato", "progetto", "impara"];
 // Le pagine di servizio che si aprono dalla pagina Altro: nel menu resta acceso "Altro"
-const VISTE_DI_ALTRO = ["stato", "progetto"];
+const VISTE_DI_ALTRO = ["stato", "progetto", "impara"];
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;
@@ -488,6 +489,8 @@ function disegnaVista() {
   else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
   else if (vistaAperta === "altro") disegnaAltro();       // agenti/altro.js
   else if (vistaAperta === "stato") disegnaStato();       // agenti/stato.js
+  else if (vistaAperta === "progetto") { /* testo fisso: niente da disegnare (agenti/progetto.js) */ }
+  else if (vistaAperta === "impara") disegnaImpara();     // agenti/impara.js
   else disegnaGrafico();
 }
 
@@ -506,7 +509,10 @@ function mostraVista() {
   if (ticker && !esiste && mappa === null) caricaMappa().then(() => { if (datiMappa(ticker)) mostraVista(); });
   if (!esiste) arrivatoDaDentro = false;
   tickerAperto = esiste ? ticker : null;
-  vistaAperta = tickerAperto ? "titolo" : VISTE_SEMPLICI.includes(indirizzo) ? indirizzo : "oggi";
+  // Le lezioni: #impara = l'elenco, #impara=etf = una lezione (agenti/impara.js)
+  const lezione = indirizzo.match(/^impara(?:=([a-z]+))?$/);
+  lezioneAperta = lezione ? lezione[1] || null : null;
+  vistaAperta = tickerAperto ? "titolo" : lezione ? "impara" : VISTE_SEMPLICI.includes(indirizzo) ? indirizzo : "oggi";
 
   chiudiModulo();
   $("modulo-tesi").hidden = true;

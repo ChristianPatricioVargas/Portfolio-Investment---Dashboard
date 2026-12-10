@@ -912,7 +912,7 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo, Altro e Titolo, la schermata di sblocco |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta); `agenti/cassaforte.js` è il "portinaio" dei dati personali (in chiaro, cifrati con la password o finti della modalità ospite) e `agenti/altro.js` la pagina Altro |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta); `agenti/cassaforte.js` è il "portinaio" dei dati personali (in chiaro, cifrati con la password o finti della modalità ospite) `agenti/altro.js` la pagina Altro, con le pagine di servizio: `agenti/stato.js` (Stato del sistema e avviso "Prezzi fermi"), `agenti/ospite.js` (modalità ospite), `agenti/progetto.js` (Il progetto e feedback), `agenti/impara.js` (il mini-corso); `agenti/esporta.js` e `agenti/importa.js` esportano in CSV/PDF e importano da Trade Republic |
 | `sw.js` | Il servizio offline (*service worker*): tiene una copia dei file pubblici per aprire la pagina senza internet |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
@@ -930,6 +930,25 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
+
+## Impara: il mini-corso
+
+**Altro → Impara** (`#impara`, una lezione si apre con `#impara=etf`, `azioni`, `tecnica`, `rischio`, `tasse`,
+`disciplina`). Sei lezioni da circa 5 minuti, scritte come dati in `agenti/impara.js`:
+
+1. **Gli ETF**: indice, TER, accumulazione e distribuzione, UCITS, rischio di cambio.
+2. **Le azioni e il P/E**: utili, dividendi, come leggere il P/E e i suoi limiti.
+3. **L'analisi tecnica**: candele, medie mobili, RSI, supporti e resistenze; perché descrivono il passato.
+4. **Rischio e diversificazione**: calo massimo, volatilità, beta, correlazione, piano di accumulo.
+5. **Tasse e commissioni**: 26% e 12,5%, cripto 33% dal 2026, perdite compensabili per 4 anni (ma non con i guadagni
+   degli ETF), bollo/IVAFE 0,2%, regime amministrato, commissioni, spread, effetto dei costi nel tempo.
+6. **Psicologia e disciplina**: gli errori più comuni; tesi, regole scritte prima, diario.
+
+Ogni lezione ha un esempio, il rimando alla pagina della dashboard dove si usa quel concetto e una domanda
+"Mettiti alla prova" con la spiegazione. Le parole tecniche hanno la "i" del **glossario** (`agenti/glossario.js`,
+ora 50 voci); al contrario, il riquadro del glossario ha il link "Leggi la lezione" (terzo valore della voce).
+In fondo all'elenco c'è il glossario completo in ordine alfabetico. Le regole fiscali sono quelle italiane note a fine
+2026 e la lezione lo dice: vanno ricontrollate quando cambiano. Nessuna lezione dice cosa comprare o vendere.
 
 ## Il progetto e il feedback
 

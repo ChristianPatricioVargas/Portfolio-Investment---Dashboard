@@ -2056,3 +2056,51 @@ a.indietro { display: inline-block; margin-bottom: 8px; text-decoration: none; f
 .griglia-funzioni span { font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
 .elenco-progetto { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
 .elenco-progetto li + li { margin-top: 6px; }
+
+/* ---------- La pagina "Impara" (agenti/impara.js) ---------- */
+.tasto-info.finto { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 11px; vertical-align: middle; cursor: default; }
+.elenco-lezioni { display: grid; gap: 10px; margin: 12px 0; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.scheda-lezione {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 14px; border: 1px solid var(--bordo);
+  border-radius: 10px; background: var(--carta); color: var(--testo); text-decoration: none;
+}
+.scheda-lezione:hover { border-color: var(--accento); }
+.numero-lezione {
+  grid-row: span 3; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: 50%; background: color-mix(in srgb, var(--accento) 15%, var(--carta)); color: var(--accento); font-weight: 700;
+}
+.riassunto-lezione { font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.durata-lezione { font-size: 12px; }
+.testata-lezione { margin: 4px 0 12px; }
+.testata-lezione .titolo-pagina { margin-top: 4px; }
+.corpo-lezione { font-size: 15px; line-height: 1.65; max-width: 46em; }
+.corpo-lezione h3 { margin: 18px 0 4px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--testo); }
+.corpo-lezione p { margin: 8px 0; }
+.corpo-lezione > :first-child { margin-top: 0; }
+.punti-lezione { margin: 8px 0; padding-left: 20px; }
+.punti-lezione li + li { margin-top: 6px; }
+.termine-lezione { font-weight: 600; }
+.corpo-lezione .tasto-glossario { width: 20px; height: 20px; font-size: 11px; vertical-align: 1px; }
+.esempio-lezione, .avviso-lezione, .dove-lezione { padding: 10px 12px; border-radius: 6px; border-left: 3px solid; font-size: 14px; }
+.esempio-lezione { background: color-mix(in srgb, var(--accento) 10%, var(--carta)); border-color: var(--accento); }
+.avviso-lezione { background: var(--ambra-sfondo); border-color: var(--ambra); }
+.dove-lezione { background: var(--carta-2); border-color: var(--bordo); color: var(--testo-tenue); margin-top: 18px !important; }
+.domanda-lezione { margin: 0 0 10px; font-weight: 600; line-height: 1.5; }
+.risposte-lezione { display: grid; gap: 8px; }
+.risposta-lezione {
+  text-align: left; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; background: var(--carta-2);
+  color: var(--testo); font: inherit; font-size: 14px; cursor: pointer;
+}
+.risposta-lezione:disabled { cursor: default; opacity: 0.75; }
+.risposta-lezione.giusta { border-color: var(--verde); background: var(--verde-sfondo); opacity: 1; }
+.risposta-lezione.sbagliata { border-color: var(--rosso); background: var(--rosso-sfondo); opacity: 1; }
+.esito-lezione { margin: 10px 0 0; font-size: 14px; line-height: 1.5; }
+.naviga-lezioni { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; }
+.naviga-lezioni a { text-decoration: none; }
+#lezione-dopo { margin-left: auto; text-align: right; }
+.glossario-completo { margin: 0; display: grid; gap: 10px; }
+@media (min-width: 900px) { .glossario-completo { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+.voce-glossario dt { font-weight: 600; font-size: 14px; }
+.voce-glossario dd { margin: 2px 0 0; font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.voce-glossario dd a, .fumetto-glossario .link-lezione { white-space: nowrap; }
+.fumetto-glossario .link-lezione { display: inline-block; margin-top: 6px; font-size: 13px; }
