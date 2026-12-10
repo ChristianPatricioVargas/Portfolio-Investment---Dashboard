@@ -123,4 +123,5 @@ function collegaAltro() {
   collegaBloccoAutomatico();   // agenti/cassaforte.js
   collegaEsporta();            // agenti/esporta.js
   collegaImporta();            // agenti/importa.js
+  collegaOspite();             // agenti/ospite.js
 }

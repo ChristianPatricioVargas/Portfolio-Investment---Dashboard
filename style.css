@@ -2035,3 +2035,12 @@ body.bloccata { padding: 0; }
 .elenco-pagine a span { font-size: 12px; color: var(--testo-tenue); }
 .elenco-pagine a:hover { border-color: var(--accento); }
 a.indietro { display: inline-block; margin-bottom: 8px; text-decoration: none; font-size: 14px; }
+
+/* ---------- La modalità ospite (agenti/ospite.js): barra viola sempre visibile ---------- */
+.barra-ospite {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: color-mix(in srgb, var(--linea-mm200) 18%, var(--carta)); border-left: 3px solid var(--linea-mm200);
+  position: sticky; top: calc(var(--sotto-striscia) + 6px); z-index: 15;
+}
+.azioni-blocco .link { font-size: 13px; }

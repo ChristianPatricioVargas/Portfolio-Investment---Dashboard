@@ -53,6 +53,7 @@
       <p class="errore" id="errore-sblocco" role="alert" hidden></p>
       <p class="azioni-blocco">
         <button type="button" class="link pericolo" id="dimenticata">Ho dimenticato la password</button>
+        <button type="button" class="link" id="ospite-da-blocco">Entra come ospite (portafoglio finto)</button>
       </p>
     </div>
   </div>
@@ -122,6 +123,11 @@
   <main>
     <!-- La scritta della Demo: compare (con la cornice rossa) nella pagina Demo e nella pagina demo di un titolo -->
     <div class="etichetta-demo" id="etichetta-demo" hidden>DEMO · soldi finti</div>
+    <!-- La barra della modalità ospite (agenti/ospite.js): sempre visibile finché sei ospite -->
+    <div class="barra-ospite" id="barra-ospite" role="status" hidden>
+      <span><b>Modalità ospite</b>: portafoglio finto, si cancella quando esci.</span>
+      <button type="button" class="pulsante piccolo" id="esci-ospite">Esci</button>
+    </div>
     <!-- Senza internet la pagina usa le copie salvate dal servizio offline (sw.js): lo diciamo chiaramente -->
     <p class="avviso-offline" id="avviso-offline" role="status" hidden></p>
     <!-- Se i prezzi sono fermi da troppo tempo (agenti/stato.js): tocchi e vai allo stato del sistema -->
@@ -135,7 +141,8 @@
       </header>
 
       <p class="avviso" id="oggi-vuoto" hidden>Non hai ancora inserito acquisti: vai su <strong>Portafoglio</strong> e tocca <strong>+ Aggiungi</strong>.
-        Intanto qui sotto trovi le occasioni del cacciatore.</p>
+        Intanto qui sotto trovi le occasioni del cacciatore. Vuoi solo dare un'occhiata? <a href="#altro">Prova con un portafoglio finto</a>
+        (modalità ospite, nella pagina Altro).</p>
 
       <!-- 1. I tre numeri chiave del portafoglio. Sotto il valore: quanto resterebbe in tasca
            vendendo tutto oggi (ETF compresi), dopo tasse (26%) e commissioni -->
@@ -325,7 +332,7 @@
       <footer>
         <p id="aggiornamento"></p>
         <p>Quote, capitale investito e tesi restano salvati solo su questo dispositivo.</p>
-        <p>
+        <p id="piede-backup">
           <button class="link" id="backup" type="button">Copia backup</button> ·
           <button class="link" id="ripristina" type="button">Ripristina backup</button>
         </p>
@@ -1122,14 +1129,32 @@
             <button type="button" class="pulsante secondario" id="interruttore-privacy">Nascondi gli importi</button>
           </section>
 
+          <!-- La modalità ospite: un portafoglio finto, per far provare la dashboard (agenti/ospite.js) -->
+          <section class="riquadro" id="sezione-ospite">
+            <h2>Modalità ospite</h2>
+            <div id="ospite-spento">
+              <p class="suggerimento">Vuoi far provare la dashboard a qualcuno, o mostrarla senza i tuoi numeri? Con la modalità ospite
+                vedi un <strong>portafoglio finto</strong> (qualche ETF e azione comprati nei mesi scorsi ai prezzi veri), che si può
+                modificare. I tuoi dati veri non vengono né mostrati né toccati. Quando esci, o chiudi la scheda, il portafoglio
+                finto si cancella.</p>
+              <button type="button" class="pulsante secondario" id="entra-ospite">Prova con un portafoglio finto</button>
+            </div>
+            <div id="ospite-attivo" hidden>
+              <p class="suggerimento">Sei in modalità ospite: quello che vedi è finto. Uscendo torni ai tuoi dati.</p>
+              <button type="button" class="pulsante" id="esci-ospite-altro">Esci dalla modalità ospite</button>
+            </div>
+          </section>
+
           <!-- 2. I tuoi dati: backup -->
           <section class="riquadro" id="sezione-miei-dati">
             <h2>I miei dati</h2>
-            <p class="suggerimento">Il backup è un testo con tutti i tuoi dati personali: incollalo in Note per tenerlo al sicuro.
-              <span id="nota-backup-cifrato"></span></p>
-            <div class="pulsanti-riga">
-              <button type="button" class="pulsante" id="backup-altro">Copia backup</button>
-              <button type="button" class="pulsante secondario" id="ripristina-altro">Ripristina backup</button>
+            <div id="sezione-backup">
+              <p class="suggerimento">Il backup è un testo con tutti i tuoi dati personali: incollalo in Note per tenerlo al sicuro.
+                <span id="nota-backup-cifrato"></span></p>
+              <div class="pulsanti-riga">
+                <button type="button" class="pulsante" id="backup-altro">Copia backup</button>
+                <button type="button" class="pulsante secondario" id="ripristina-altro">Ripristina backup</button>
+              </div>
             </div>
             <!-- Esportare per Excel/Numbers (CSV) o per conservare/stampare (PDF): agenti/esporta.js -->
             <h3>Esporta</h3>
@@ -1649,6 +1674,7 @@
   <script src="agenti/stato.js"></script>
   <script src="agenti/esporta.js"></script>
   <script src="agenti/importa.js"></script>
+  <script src="agenti/ospite.js"></script>
   <script src="agenti/altro.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>

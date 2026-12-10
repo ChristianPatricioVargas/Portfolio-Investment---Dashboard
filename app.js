@@ -1032,6 +1032,7 @@ function datiPersonali() {
 }
 
 async function copiaBackup() {
+  if (modoMemoria === "ospite") return alert("Sei in modalità ospite: il backup riguarda i dati veri. Esci prima dalla modalità ospite.");
   const chiaro = JSON.stringify(datiPersonali());
   const cifrato = modoMemoria === "cifrata";
   const messaggio = cifrato
@@ -1053,6 +1054,7 @@ async function copiaBackup() {
 }
 
 async function ripristinaBackup() {
+  if (modoMemoria === "ospite") return alert("Sei in modalità ospite: il backup riguarda i dati veri. Esci prima dalla modalità ospite.");
   const testo = prompt("Incolla qui il testo del backup:");
   if (!testo) return;
   let dati;

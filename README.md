@@ -931,6 +931,20 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
+## Modalità ospite (portafoglio finto)
+
+Per far provare o mostrare la dashboard senza i propri numeri: **Altro → Modalità ospite → Prova con un portafoglio finto**
+(anche dalla schermata di sblocco, "Entra come ospite", e dal messaggio di Oggi quando il portafoglio è vuoto).
+Codice in `agenti/ospite.js`. Si chiama "ospite" e non "demo" per non confonderla con la pagina Demo (conto con soldi finti).
+
+- Il portafoglio finto: 4 rate di VWCE, SAP e Airbus comprati nell'ultimo anno **ai prezzi veri di quei giorni**
+  (dallo storico), un ETF già venduto (nel diario), due tesi. Si può modificare tutto: acquisti, vendite, tesi, conto demo.
+- **I dati veri non vengono mai toccati**: finché sei ospite il "portinaio" (`agenti/cassaforte.js`) legge e scrive solo
+  nel `sessionStorage` della scheda (`ospite-v1`), non nel `localStorage` né nella cassaforte cifrata. Da ospite non ci
+  sono password, backup e ripristino.
+- Una barra viola in alto (che resta visibile scorrendo) ricorda che è finto. **Esci** (o chiudere la scheda) cancella il
+  portafoglio finto e riporta ai dati veri (o alla schermata di sblocco). Ricaricando la pagina si resta ospite.
+
 ## Stato del sistema
 
 Dalla pagina **Altro → Stato del sistema** (`#stato`, codice in `agenti/stato.js`) si vede se GitHub sta lavorando bene:

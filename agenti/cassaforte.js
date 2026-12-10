@@ -369,6 +369,9 @@ function mostraSblocco(pronta) {
     location.reload();
   };
 
+  // Chi vuole solo dare un'occhiata entra come ospite, con il portafoglio finto (agenti/ospite.js)
+  $("ospite-da-blocco").onclick = () => entraComeOspite();
+
   // Se c'è Face ID proviamo subito (come fanno le app delle banche); altrimenti il cursore va sulla password
   if (conFaceId) $("sblocca-face-id").click();
   else $("campo-password-sblocco").focus();
