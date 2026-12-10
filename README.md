@@ -931,6 +931,18 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
+## Il progetto e il feedback
+
+**Altro → Il progetto** (`#progetto`) è la pagina di presentazione, pensata per chi vede la dashboard la prima volta
+(e utile per il CV): cosa fa ogni pagina, com'è fatta (sito statico, agenti su GitHub Actions, dati personali cifrati
+solo sul dispositivo), tecnologie, fonti gratuite e principi. Ha il pulsante "Prova con un portafoglio finto" (modalità
+ospite) e il collegamento al codice su GitHub, ricavato dall'indirizzo del sito (nessun nome scritto nel codice).
+
+**Lascia un feedback** (nella pagina del progetto e in Altro, codice in `agenti/progetto.js`) apre su GitHub un nuovo
+messaggio (issue) già impostato con tre domande guida. Gratuito, senza chiavi; chi scrive deve avere un account GitHub,
+e nel repository devono essere attive le Issues. Nel messaggio la pagina aggiunge solo la pagina di provenienza e il tipo
+di dispositivo, **mai dati del portafoglio**. Dal computer (localhost) il pulsante avvisa che funziona solo sul sito pubblicato.
+
 ## Modalità ospite (portafoglio finto)
 
 Per far provare o mostrare la dashboard senza i propri numeri: **Altro → Modalità ospite → Prova con un portafoglio finto**

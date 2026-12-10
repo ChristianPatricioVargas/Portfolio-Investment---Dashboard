@@ -142,7 +142,7 @@
 
       <p class="avviso" id="oggi-vuoto" hidden>Non hai ancora inserito acquisti: vai su <strong>Portafoglio</strong> e tocca <strong>+ Aggiungi</strong>.
         Intanto qui sotto trovi le occasioni del cacciatore. Vuoi solo dare un'occhiata? <a href="#altro">Prova con un portafoglio finto</a>
-        (modalità ospite, nella pagina Altro).</p>
+        (modalità ospite, nella pagina Altro). Prima volta qui? <a href="#progetto">Cos'è questo progetto</a>.</p>
 
       <!-- 1. I tre numeri chiave del portafoglio. Sotto il valore: quanto resterebbe in tasca
            vendendo tutto oggi (ETF compresi), dopo tasse (26%) e commissioni -->
@@ -1174,11 +1174,98 @@
         <h2>Altre pagine</h2>
         <nav class="elenco-pagine" aria-label="Altre pagine">
           <a href="#stato"><b>Stato del sistema</b><span>Quando si sono aggiornati prezzi e agenti, e se le fonti rispondono</span></a>
+          <a href="#progetto"><b>Il progetto</b><span>Cos'è questa dashboard, com'è fatta, e il pulsante per lasciare un feedback</span></a>
         </nav>
+        <p class="nota-riquadro">Hai un'idea o hai trovato un errore? <button type="button" class="link" id="feedback-altro">Lascia un feedback</button></p>
       </section>
 
       <footer>
         <p>Password, dati e backup restano su questo dispositivo: la pagina non li manda da nessuna parte.</p>
+      </footer>
+    </div>
+
+    <!-- ===== VISTA "Il progetto": la presentazione della dashboard, per chi la vede la prima volta (e per il CV).
+         Testo fisso qui; i collegamenti (GitHub, feedback) li prepara agenti/progetto.js ===== -->
+    <div id="vista-progetto" hidden>
+      <a class="link indietro" href="#altro">‹ Altro</a>
+      <header class="presentazione">
+        <p class="etichetta-alta">Progetto personale · open source</p>
+        <h1>Una dashboard di investimento che aiuta a ragionare, non a scommettere</h1>
+        <p class="sottotitolo-progetto">Segue un piccolo portafoglio di ETF e azioni: una squadra di "agenti" raccoglie ogni giorno
+          dati pubblici, li analizza da punti di vista diversi e li spiega in italiano semplice. Gli agenti segnalano e spiegano,
+          <strong>non dicono mai "compra" o "vendi"</strong>: la decisione resta a chi investe.</p>
+        <div class="pulsanti-riga">
+          <button type="button" class="pulsante" id="prova-progetto">Prova con un portafoglio finto</button>
+          <a class="pulsante secondario" id="codice-progetto" target="_blank" rel="noopener" hidden>Il codice su GitHub</a>
+          <button type="button" class="pulsante secondario" id="feedback-progetto">Lascia un feedback</button>
+        </div>
+      </header>
+
+      <section class="riquadro">
+        <h2>Cosa fa</h2>
+        <div class="griglia-funzioni">
+          <div><b>Oggi</b><span>Il riepilogo della giornata: valore, guadagno, mercato, campanelli d'allarme, occasioni, notizie riassunte.</span></div>
+          <div><b>Portafoglio</b><span>Acquisti e vendite, rendimento nel tempo, "se vendo oggi" con tasse e commissioni.</span></div>
+          <div><b>Occasioni</b><span>Un "cacciatore" applica 4 criteri a ~90 grandi aziende del mondo e spiega perché ognuna spicca.</span></div>
+          <div><b>Mercato</b><span>Mappa dei settori, paura e avidità, tassi e inflazione, nuove quotazioni, criptovalute.</span></div>
+          <div><b>Disciplina</b><span>Tesi d'investimento, diario delle operazioni con voto ed errori, punteggio e revisione mensile.</span></div>
+          <div><b>Strumenti</b><span>Simulazioni: crisi del passato, piano di accumulo, confronto con l'indice mondiale, inflazione, strategie provate sul passato.</span></div>
+          <div><b>Demo</b><span>Un conto con soldi finti e prezzi veri per provare un'idea prima di usare soldi veri.</span></div>
+          <div><b>Sicurezza</b><span>Dati personali solo sul dispositivo, cifrati con password o Face ID; modalità privacy; funziona anche offline.</span></div>
+        </div>
+      </section>
+
+      <div class="griglia-oggi">
+        <div class="colonna-oggi">
+          <section class="riquadro">
+            <h2>Come è fatto</h2>
+            <ul class="elenco-progetto">
+              <li><b>Nessun server, nessun database.</b> È un sito statico su GitHub Pages: costa zero e non c'è niente da mantenere.</li>
+              <li><b>Gli agenti lavorano su GitHub Actions.</b> Programmi Python girano ogni 30 minuti (prezzi) e due volte al giorno
+                (analisi): scaricano i dati, fanno i calcoli e pubblicano file JSON che la pagina legge.</li>
+              <li><b>I dati personali non escono mai dal dispositivo.</b> Acquisti, tesi e diario stanno nel browser, e possono
+                essere cifrati (AES-GCM, chiave dalla password con PBKDF2 o da Face ID con WebAuthn PRF). Gli agenti vedono solo dati pubblici.</li>
+              <li><b>Se una fonte non risponde, niente si rompe.</b> Ogni passo è indipendente, restano i dati del giorno prima,
+                e la pagina "Stato del sistema" dice cosa è successo.</li>
+              <li><b>Prove automatiche</b> controllano i calcoli degli agenti con dati finti a ogni modifica.</li>
+            </ul>
+          </section>
+        </div>
+        <div class="colonna-oggi">
+          <section class="riquadro">
+            <h2>Tecnologie e fonti</h2>
+            <ul class="elenco-progetto">
+              <li><b>Pagina:</b> HTML, CSS e JavaScript senza framework né passaggi di compilazione; grafici con Lightweight Charts
+                di TradingView; Service Worker per l'uso offline; WebCrypto e WebAuthn per la cifratura.</li>
+              <li><b>Agenti:</b> Python con la sola libreria standard; GitHub Actions per i giri automatici e GitHub Pages per la pubblicazione.</li>
+              <li><b>Dati, tutti gratuiti:</b> Yahoo Finance (prezzi), Finnhub (conti delle aziende), CoinGecko (criptovalute),
+                BCE, Fed, Eurostat e BLS (economia), Wikipedia (profili), Google News e Bing (notizie), Groq (riassunti con AI).</li>
+            </ul>
+          </section>
+          <section class="riquadro">
+            <h2>Principi</h2>
+            <ul class="elenco-progetto">
+              <li>Spiegare ogni numero in parole semplici, con un glossario e un mini-corso ("Impara").</li>
+              <li>Mai consigli di acquisto o vendita: dati, regole trasparenti e domande scomode (l'avvocato del diavolo).</li>
+              <li>Solo fonti gratuite, nessuna chiave segreta nel codice, privacy prima di tutto.</li>
+            </ul>
+          </section>
+        </div>
+      </div>
+
+      <section class="riquadro">
+        <h2>Feedback</h2>
+        <p class="suggerimento">Hai provato la dashboard? Cosa non hai capito, cosa ti è piaciuto, cosa cambieresti? Il pulsante apre
+          un messaggio già impostato sulla pagina GitHub del progetto (serve un account GitHub, gratuito). Non vengono inviati
+          dati del portafoglio: solo quello che scrivi tu.</p>
+        <button type="button" class="pulsante secondario" id="feedback-progetto-2">Lascia un feedback</button>
+        <p class="nota-riquadro tenue" id="feedback-locale" hidden>Il pulsante funziona sul sito pubblicato (qui sul computer non si sa
+          qual è la pagina GitHub del progetto).</p>
+      </section>
+
+      <footer>
+        <p>Progetto personale, sviluppato con l'aiuto di Claude Code (un assistente di programmazione con AI).
+          <strong>Non è consulenza finanziaria</strong>: dati di terzi e regole meccaniche, che possono essere sbagliati o in ritardo.</p>
       </footer>
     </div>
 
@@ -1672,6 +1759,7 @@
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
   <script src="agenti/stato.js"></script>
+  <script src="agenti/progetto.js"></script>
   <script src="agenti/esporta.js"></script>
   <script src="agenti/importa.js"></script>
   <script src="agenti/ospite.js"></script>

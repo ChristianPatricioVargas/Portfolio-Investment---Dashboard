@@ -124,4 +124,5 @@ function collegaAltro() {
   collegaEsporta();            // agenti/esporta.js
   collegaImporta();            // agenti/importa.js
   collegaOspite();             // agenti/ospite.js
+  collegaProgetto();           // agenti/progetto.js
 }

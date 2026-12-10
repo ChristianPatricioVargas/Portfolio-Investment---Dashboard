@@ -453,6 +453,7 @@ function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, cla
 //                         analisi degli agenti, la posizione del conto demo, i soli pallini demo
 //   .../#altro            sicurezza (password, Face ID), backup e le pagine di servizio (agenti/altro.js)
 //   .../#stato            lo stato del sistema: aggiornamenti e fonti (agenti/stato.js)
+//   .../#progetto         la presentazione del progetto e il feedback (agenti/progetto.js)
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
@@ -461,9 +462,9 @@ let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in
 let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
 
 // Le pagine che si aprono solo con il loro nome nell'indirizzo (oltre a "oggi", la pagina iniziale)
-const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato"];
+const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato", "progetto"];
 // Le pagine di servizio che si aprono dalla pagina Altro: nel menu resta acceso "Altro"
-const VISTE_DI_ALTRO = ["stato"];
+const VISTE_DI_ALTRO = ["stato", "progetto"];
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;

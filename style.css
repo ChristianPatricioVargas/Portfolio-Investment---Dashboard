@@ -2044,3 +2044,15 @@ a.indietro { display: inline-block; margin-bottom: 8px; text-decoration: none; f
   position: sticky; top: calc(var(--sotto-striscia) + 6px); z-index: 15;
 }
 .azioni-blocco .link { font-size: 13px; }
+
+/* ---------- La pagina "Il progetto" (agenti/progetto.js) ---------- */
+.presentazione { margin: 4px 0 12px; padding: 22px 18px; border: 1px solid var(--bordo); border-radius: 10px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accento) 14%, var(--carta)), var(--carta)); }
+.presentazione h1 { margin: 6px 0 10px; font-size: clamp(1.35rem, 4vw, 1.9rem); line-height: 1.2; letter-spacing: -0.01em; }
+.sottotitolo-progetto { margin: 0 0 14px; font-size: 15px; line-height: 1.55; max-width: 60em; }
+.presentazione .pulsante { text-decoration: none; display: inline-block; }
+.griglia-funzioni { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.griglia-funzioni div { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; }
+.griglia-funzioni span { font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.elenco-progetto { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.elenco-progetto li + li { margin-top: 6px; }
