@@ -917,18 +917,37 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `stato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
 | `scripts/aggiorna_cripto.py` | Il direttore delle criptovalute: prezzi di CoinGecko e le due strategie con soldi finti a ogni giro (anche nel fine settimana); una volta al giorno grafici e analisi tecnica delle dieci schede, e "Le informazioni" due schede per giro |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
+| `scripts/stato_sistema.py` | Il quaderno di bordo: alla fine di ogni giro scrive `data/stato.json` (esito di ogni passo, ora dei dati, ultimi 30 giri) per la pagina "Stato del sistema" |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
 | `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
+
+## Stato del sistema
+
+Dalla pagina **Altro → Stato del sistema** (`#stato`, codice in `agenti/stato.js`) si vede se GitHub sta lavorando bene:
+
+- **I dati**: per prezzi, notizie, analisi degli agenti, riassunti, pagina Mercato e criptovalute, l'ora dell'ultimo
+  aggiornamento e un pallino: verde = ok, giallo = **in ritardo** (doveva arrivarne uno più recente), grigio = manca.
+  "In ritardo" segue gli orari dei giri: prezzi, notizie e mercato ai minuti 7 e 37 dalle 7 alle 20 UTC nei giorni feriali
+  (margine 90 minuti, perché GitHub a volte parte tardi); agenti alle 11:53 e 21:23 UTC (margine 3 ore); cripto ogni
+  mezz'ora, tutti i giorni (margine 2 ore).
+- **Il lavoro su GitHub**: l'esito di ogni passo dell'ultimo giro in cui ha lavorato (prezzi e notizie, agenti, profili,
+  mercato, cripto) con le sue fonti: ok, errore, interrotto; quando è andato bene l'ultima volta o male l'ultima volta.
+- Servizi facoltativi (Groq, AI), gli **ultimi giri** con un pallino per passo, gli avvisi lasciati dagli agenti e il
+  collegamento ad Actions (ricavato dall'indirizzo del sito, senza nomi scritti nel codice).
+- **Avviso in cima a ogni pagina**: se i prezzi sono fermi oltre il margine, compare il riquadro rosso "Prezzi fermi"
+  (toccandolo si apre lo stato del sistema). Senza internet c'è invece l'avviso "Sei offline".
+- Da dove arriva: alla fine di ogni giro `scripts/stato_sistema.py` scrive `data/stato.json` (gli esiti dei passi arrivano
+  dal workflow, `steps.<passo>.outcome`; tiene gli ultimi 30 giri). Come gli altri file dei dati, non è nel repository.
 
 ## Esportare portafoglio e diario (CSV e PDF)
 

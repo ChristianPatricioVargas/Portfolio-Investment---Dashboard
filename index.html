@@ -124,6 +124,8 @@
     <div class="etichetta-demo" id="etichetta-demo" hidden>DEMO · soldi finti</div>
     <!-- Senza internet la pagina usa le copie salvate dal servizio offline (sw.js): lo diciamo chiaramente -->
     <p class="avviso-offline" id="avviso-offline" role="status" hidden></p>
+    <!-- Se i prezzi sono fermi da troppo tempo (agenti/stato.js): tocchi e vai allo stato del sistema -->
+    <a class="avviso-fermo" id="avviso-fermo" href="#stato" role="status" hidden></a>
 
     <!-- ===== VISTA "Oggi": il riepilogo di tutti gli agenti (la riempie agenti/oggi.js) ===== -->
     <div id="vista-oggi" hidden>
@@ -1142,8 +1144,64 @@
         </div>
       </div>
 
+      <!-- Le pagine di servizio: si aprono da qui -->
+      <section class="riquadro" id="sezione-altre-pagine">
+        <h2>Altre pagine</h2>
+        <nav class="elenco-pagine" aria-label="Altre pagine">
+          <a href="#stato"><b>Stato del sistema</b><span>Quando si sono aggiornati prezzi e agenti, e se le fonti rispondono</span></a>
+        </nav>
+      </section>
+
       <footer>
         <p>Password, dati e backup restano su questo dispositivo: la pagina non li manda da nessuna parte.</p>
+      </footer>
+    </div>
+
+    <!-- ===== VISTA "Stato del sistema": come sta lavorando GitHub (la riempie agenti/stato.js) ===== -->
+    <div id="vista-stato" hidden>
+      <a class="link indietro" href="#altro">‹ Altro</a>
+      <header class="testata-pagina">
+        <h1 class="titolo-pagina">Stato del sistema</h1>
+        <span class="etichetta-alta">il lavoro di GitHub</span>
+      </header>
+      <p class="frase-stato" id="frase-stato" role="status"></p>
+
+      <div class="griglia-oggi">
+        <div class="colonna-oggi">
+          <section class="riquadro">
+            <h2>I dati</h2>
+            <p class="suggerimento">Quando è arrivato l'ultimo aggiornamento di ogni parte. Giallo = doveva arrivarne uno più recente.</p>
+            <div class="tabella-scorre"><table class="tabella tabella-stato"><tbody id="tabella-dati-stato"></tbody></table></div>
+          </section>
+          <section class="riquadro">
+            <h2>Il lavoro su GitHub</h2>
+            <p class="suggerimento">L'esito di ogni passo nell'ultimo giro in cui ha lavorato. Rosso = una fonte non ha risposto:
+              restano i dati di prima e il giro dopo riprova.</p>
+            <div class="tabella-scorre"><table class="tabella tabella-stato"><tbody id="tabella-passi-stato"></tbody></table></div>
+            <p class="vuoto" id="passi-vuoti" hidden>Il riepilogo dei giri arriva dopo il prossimo giro di GitHub.</p>
+          </section>
+        </div>
+        <div class="colonna-oggi">
+          <section class="riquadro">
+            <h2>Servizi facoltativi</h2>
+            <ul class="elenco-stato" id="servizi-stato"></ul>
+          </section>
+          <section class="riquadro">
+            <h2>Ultimi giri</h2>
+            <p class="suggerimento">Un pallino per passo: prezzi, agenti, profili, mercato, cripto (grigio = non toccava a lui).</p>
+            <ul class="elenco-giri" id="giri-stato"></ul>
+            <p class="vuoto" id="giri-vuoti" hidden>Ancora nessun giro registrato.</p>
+          </section>
+          <section class="riquadro" id="sezione-avvisi-stato" hidden>
+            <h2>Avvisi degli agenti</h2>
+            <p class="suggerimento">Piccoli problemi che non fermano niente (es. un titolo senza un dato).</p>
+            <ul class="elenco-stato" id="avvisi-stato"></ul>
+          </section>
+        </div>
+      </div>
+
+      <footer>
+        <p id="dove-guardare"></p>
       </footer>
     </div>
 
@@ -1588,6 +1646,7 @@
   <script src="agenti/strategie.js"></script>
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
+  <script src="agenti/stato.js"></script>
   <script src="agenti/esporta.js"></script>
   <script src="agenti/importa.js"></script>
   <script src="agenti/altro.js"></script>

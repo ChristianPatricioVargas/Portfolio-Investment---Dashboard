@@ -2003,3 +2003,35 @@ body.bloccata { padding: 0; }
 .anteprima-import .menu-import { padding: 6px 8px; font-size: 14px; min-width: 9rem; }
 .tabella-scorre { overflow-x: auto; }
 #esito-import { color: var(--testo); }
+
+/* ---------- Lo stato del sistema e l'avviso "prezzi fermi" (agenti/stato.js) ---------- */
+.avviso-fermo {
+  display: block; margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--rosso-sfondo); color: var(--testo); border-left: 3px solid var(--rosso); text-decoration: none;
+}
+.avviso-fermo .link-avviso { color: var(--accento); white-space: nowrap; }
+.frase-stato { margin: 0 0 4px; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.45; border-left: 3px solid; }
+.frase-stato.verde { background: var(--verde-sfondo); border-color: var(--verde); }
+.frase-stato.giallo { background: var(--ambra-sfondo); border-color: var(--ambra); }
+.frase-stato.rosso { background: var(--rosso-sfondo); border-color: var(--rosso); }
+.tabella-stato td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
+.tabella-stato td.numero, .tabella-stato td.tenue { font-size: 12px; white-space: normal; }
+.stato-riga { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
+.pallino-stato { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--testo-tenue); flex: none; }
+.verde > .pallino-stato, .pallino-stato.verde { background: var(--verde); }
+.giallo > .pallino-stato, .pallino-stato.giallo { background: var(--ambra); }
+.rosso > .pallino-stato, .pallino-stato.rosso { background: var(--rosso); }
+.grigio > .pallino-stato, .pallino-stato.grigio { background: var(--bordo); }
+.elenco-stato { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.elenco-stato li + li { margin-top: 4px; }
+#avvisi-stato { font-size: 12px; color: var(--testo-tenue); word-break: break-word; }
+.elenco-giri { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.giro-stato { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--bordo); }
+.pallini-giro { display: inline-flex; gap: 4px; }
+/* L'elenco delle altre pagine nella pagina Altro */
+.elenco-pagine { display: grid; gap: 8px; }
+@media (min-width: 700px) { .elenco-pagine { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.elenco-pagine a { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; color: var(--testo); text-decoration: none; }
+.elenco-pagine a span { font-size: 12px; color: var(--testo-tenue); }
+.elenco-pagine a:hover { border-color: var(--accento); }
+a.indietro { display: inline-block; margin-bottom: 8px; text-decoration: none; font-size: 14px; }

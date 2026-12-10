@@ -399,6 +399,7 @@ function disegna() {
   $("fonte-prezzi").textContent = Object.keys(prezzi).length ? testoFonte(tuoi) : "";
 
   disegnaStriscia();
+  aggiornaAvvisoFermo();   // l'avviso "prezzi fermi" in cima (agenti/stato.js)
   // Disegniamo il resto della vista che stai guardando
   disegnaVista();
 }
@@ -451,6 +452,7 @@ function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, cla
 //   .../#demo-titolo=SAP.DE  la pagina di un titolo nella versione DEMO (con la cornice rossa):
 //                         analisi degli agenti, la posizione del conto demo, i soli pallini demo
 //   .../#altro            sicurezza (password, Face ID), backup e le pagine di servizio (agenti/altro.js)
+//   .../#stato            lo stato del sistema: aggiornamenti e fonti (agenti/stato.js)
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
@@ -459,7 +461,9 @@ let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in
 let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
 
 // Le pagine che si aprono solo con il loro nome nell'indirizzo (oltre a "oggi", la pagina iniziale)
-const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro"];
+const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato"];
+// Le pagine di servizio che si aprono dalla pagina Altro: nel menu resta acceso "Altro"
+const VISTE_DI_ALTRO = ["stato"];
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;
@@ -482,6 +486,7 @@ function disegnaVista() {
   else if (vistaAperta === "strumenti") disegnaStrumenti();
   else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
   else if (vistaAperta === "altro") disegnaAltro();       // agenti/altro.js
+  else if (vistaAperta === "stato") disegnaStato();       // agenti/stato.js
   else disegnaGrafico();
 }
 
@@ -513,13 +518,14 @@ function mostraVista() {
   $("vista-strumenti").hidden = vistaAperta !== "strumenti";
   $("vista-demo").hidden = vistaAperta !== "demo";
   $("vista-altro").hidden = vistaAperta !== "altro";
+  for (const vista of VISTE_DI_ALTRO) $("vista-" + vista).hidden = vistaAperta !== vista;
   $("vista-titolo").hidden = vistaAperta !== "titolo";
   if (vistaAperta !== "titolo") document.body.classList.remove("dettaglio");   // pagina di nuovo stretta
   // La cornice rossa "DEMO": nella pagina Demo e nella pagina demo di un titolo, così non ti confondi mai
   const inDemo = vistaAperta === "demo" || titoloDemo;
   document.body.classList.toggle("in-demo", inDemo);
   $("etichetta-demo").hidden = !inDemo;
-  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === (titoloDemo ? "demo" : vistaAperta)));
+  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === (titoloDemo ? "demo" : VISTE_DI_ALTRO.includes(vistaAperta) ? "altro" : vistaAperta)));
   disegnaVista();
   window.scrollTo(0, 0);
 }
@@ -1582,8 +1588,9 @@ function aggiornaAvvisoOffline() {
 }
 
 function collegaOffline() {
-  window.addEventListener("online", aggiornaAvvisoOffline);
-  window.addEventListener("offline", aggiornaAvvisoOffline);
+  for (const evento of ["online", "offline"]) {
+    window.addEventListener(evento, () => { aggiornaAvvisoOffline(); aggiornaAvvisoFermo(); });
+  }
   aggiornaAvvisoOffline();
   // Il servizio offline funziona solo su https (o sul computer, localhost): altrove non c'è e pazienza
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* niente offline */ });
