@@ -102,7 +102,7 @@ function righeDati() {
     ["Notizie", d.notizie || notizieAggiornateIl, "prezzi", "con i prezzi"],
     ["Analisi degli agenti", d.analisi || analisi.aggiornato, "agenti", "verso le 13 e le 22, lun-ven"],
     ["Riassunti delle notizie", d.riassunti || (riassunti && riassunti.aggiornato), "agenti", "con gli agenti (se Groq è acceso)"],
-    ["Pagina Mercato", d.mercato, "prezzi", "con i prezzi"],
+    ["Pagina Mercato", d.mercato || (datiMercato && datiMercato.aggiornato), "prezzi", "con i prezzi"],
     ["Criptovalute", d.cripto || (datiCripto && datiCripto.aggiornato), "cripto", "ogni 30 minuti, tutti i giorni"],
   ];
 }
@@ -113,6 +113,8 @@ const ESITI_STATO = {
 
 async function disegnaStato() {
   if (!statoSistema) await caricaStato();
+  // Se stato.json non c'è ancora, le date le prendiamo dai file che la pagina sa già leggere (qui: data/mercato.json)
+  await caricaDatiMercato();
 
   // ---- I dati: quando sono arrivati e se sono in ritardo ----
   const dati = $("tabella-dati-stato");
