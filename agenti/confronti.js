@@ -108,7 +108,7 @@ async function disegnaConfrontoMercato() {
   const frase = $("frase-confronto");
   const grafico = $("grafico-confronto");
   const area = $("tabella-confronto");
-  const azioni = posizioni.filter((p) => infoTitolo(p.ticker).tipo !== "ETF");
+  const azioni = posizioni.filter((p) => infoTitolo(p.ticker).tipo !== "ETF" && !eCripto(p.ticker));
   if (azioni.length === 0) {
     frase.textContent = "Non hai ancora azioni nel portafoglio: quando ne avrai, qui vedrai se fanno meglio o peggio del FTSE All-World.";
     grafico.innerHTML = area.innerHTML = "";

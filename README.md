@@ -244,6 +244,13 @@ Per **comprare** un titolo della watchlist e seguirlo nel Portafoglio va aggiunt
 di Xetra in euro (es. `NKE.DE`) e, nel campo `usa`, la sigla americana (es. `NKE`):
 così i prezzi sono in euro e i fondamentali arrivano da Finnhub.
 
+**Criptovalute nel portafoglio vero** (Bitcoin è già nell'elenco): in `data/titoli.json` con la sigla di Yahoo in euro
+(`BTC-EUR`, `ETH-EUR`...) e `"tipo": "Criptovaluta"`. GitHub ne scarica prezzi, storico e notizie con gli altri titoli;
+la pagina poi usa il prezzo di CoinGecko (`data/cripto.json`) quando è più recente, così il valore si aggiorna anche nel
+fine settimana, e "oggi" vuol dire "ultime 24 ore". "Se vendo oggi" e "netto se vendo tutto" usano il **33%** di tasse
+(26% per azioni ed ETF). La pagina della criptovaluta mostra "Le informazioni" della pagina Mercato al posto delle
+parti delle aziende (conti, concorrenti, dividendi). L'import di Trade Republic la riconosce dal nome o dalla sigla (`BTC`).
+
 ### L'avvocato del diavolo
 
 Campanelli d'allarme, in due livelli (**attenzione** e **da tenere d'occhio**):

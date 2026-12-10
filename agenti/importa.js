@@ -115,7 +115,7 @@ function titoloDaMovimento(isin, simbolo, nome) {
     if (t) return t.ticker;
   }
   if (simbolo) {
-    const t = titoli.find((x) => x.ticker.split(".")[0].toUpperCase() === simbolo.toUpperCase());
+    const t = titoli.find((x) => x.ticker.split(/[.-]/)[0].toUpperCase() === simbolo.toUpperCase());
     if (t) return t.ticker;
   }
   const n = nomeColonna(nome);

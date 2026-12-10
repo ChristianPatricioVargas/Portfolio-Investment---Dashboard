@@ -125,7 +125,8 @@ function dividiInRiquadri(voci, x, y, w, h) {
 
 // ---------- Quali aziende e quanto pesano ----------
 
-const siglaCorta = (ticker) => ticker.split(".")[0];
+// La sigla senza la borsa: "SAP.DE" → "SAP", e per le criptovalute "BTC-EUR" → "BTC"
+const siglaCorta = (ticker) => ticker.split(".")[0].replace(/-EUR$/, "");
 
 // Le aziende dell'indice scelto, ognuna con il suo peso (la grandezza del riquadro)
 function aziendeDellaMappa() {

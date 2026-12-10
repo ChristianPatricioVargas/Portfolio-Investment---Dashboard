@@ -2,5 +2,6 @@
   {"ticker": "VWCE.DE", "nome": "Vanguard FTSE All-World (Acc)", "tipo": "ETF", "isin": "IE00BK5BQT80", "descrizione": "ETF che segue l'indice FTSE All-World: migliaia di aziende grandi e medie di circa 50 paesi, sviluppati ed emergenti (gli Stati Uniti pesano circa il 60%). È ad accumulazione: i dividendi delle aziende vengono reinvestiti nel fondo, non pagati a te.", "notizie": "\"FTSE All-World\" OR \"MSCI World\" OR \"borse mondiali\"", "notizie_en": "MSCI World"},
   {"ticker": "IUSN.DE", "nome": "iShares MSCI World Small Cap (Acc)", "tipo": "ETF", "isin": "IE00BF4RFH31", "descrizione": "ETF che segue l'indice MSCI World Small Cap: migliaia di aziende piccole dei 23 paesi sviluppati (gli Stati Uniti pesano circa il 60%). È ad accumulazione: i dividendi delle aziende vengono reinvestiti nel fondo, non pagati a te.", "notizie": "\"MSCI World Small Cap\" OR \"small cap\" borsa", "notizie_en": "MSCI World Small Cap"},
   {"ticker": "AIR.DE", "nome": "Airbus", "tipo": "Azione", "isin": "NL0000235190", "usa": "EADSY", "notizie": "Airbus", "notizie_en": "Airbus"},
-  {"ticker": "SAP.DE", "nome": "SAP", "tipo": "Azione", "isin": "DE0007164600", "usa": "SAP", "notizie": "\"SAP SE\" OR \"titolo SAP\" OR \"azioni SAP\"", "notizie_en": "SAP SE"}
+  {"ticker": "SAP.DE", "nome": "SAP", "tipo": "Azione", "isin": "DE0007164600", "usa": "SAP", "notizie": "\"SAP SE\" OR \"titolo SAP\" OR \"azioni SAP\"", "notizie_en": "SAP SE"},
+  {"ticker": "BTC-EUR", "nome": "Bitcoin", "tipo": "Criptovaluta", "notizie": "Bitcoin OR BTC criptovaluta", "notizie_en": "Bitcoin"}
 ]

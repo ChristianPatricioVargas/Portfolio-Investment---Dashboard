@@ -297,6 +297,11 @@ function calcola(posizione) {
   return { prezzo: p.prezzo, valore, gp, gpPerc, oggi };
 }
 
+// È una criptovaluta? ("Criptovaluta" in data/titoli.json, "Cripto" per le schede della pagina Mercato)
+function eCripto(ticker) {
+  return /^cripto/i.test(infoTitolo(ticker).tipo || "");
+}
+
 function infoTitolo(ticker) {
   const indice = titoli.findIndex((t) => t.ticker === ticker);
   // Se non è tra i titoli del portafoglio, può essere uno della watchlist (lo conoscono gli agenti)
@@ -365,7 +370,7 @@ function disegna() {
     if (testoCampanelli(posizione.ticker)) riga2 += " · " + testoCampanelli(posizione.ticker);
 
     contenitore.appendChild(creaScheda({
-      sigla: info.ticker.split(".")[0], colori: info.colori, nome: info.nome, tipo: info.tipo, riga1, riga2,
+      sigla: siglaCorta(info.ticker), colori: info.colori, nome: info.nome, tipo: info.tipo, riga1, riga2,
       valore: r ? euro(r.valore) : "–", chip: r ? percentuale(r.gpPerc) : "in attesa", classeChip: r ? classeColore(r.gp) : "",
       tocco: () => vaiAlTitolo(posizione.ticker),
     }));
@@ -561,7 +566,7 @@ function disegnaParti() {
 
   // ---- In alto: sigla e nome ----
   const sigla = $("sigla-titolo");
-  sigla.textContent = info.ticker.split(".")[0].slice(0, 6);
+  sigla.textContent = siglaCorta(info.ticker).slice(0, 6);
   sigla.style.background = info.colori[0];
   sigla.style.color = info.colori[1];
   $("nome-titolo").textContent = info.nome;
@@ -1679,6 +1684,7 @@ async function avvia() {
     // Le criptovalute con la loro scheda entrano nell'analisi (agenti/cripto.js): così si apre la loro pagina
     await caricaCripto();
     unisciSchedeCripto();
+    aggiornaPrezziCripto();   // le cripto che possiedi: il prezzo più recente, anche nel fine settimana
   } catch (errore) {
     /* niente grafici, pazienza */
   }
