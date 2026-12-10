@@ -17,14 +17,14 @@ function pulisciWatchlist(dati) {
 
 function caricaWatchlist() {
   try {
-    return pulisciWatchlist(JSON.parse(localStorage.getItem(CHIAVE_WATCHLIST) || "{}"));
+    return pulisciWatchlist(JSON.parse(memoria.leggi(CHIAVE_WATCHLIST) || "{}"));
   } catch (errore) {
     return { nascosti: [] };
   }
 }
 
 function salvaWatchlist() {
-  try { localStorage.setItem(CHIAVE_WATCHLIST, JSON.stringify(watchlistLocale)); } catch (errore) { /* pazienza */ }
+  try { memoria.scrivi(CHIAVE_WATCHLIST, JSON.stringify(watchlistLocale)); } catch (errore) { /* pazienza */ }
 }
 
 const nascosto = (ticker) => watchlistLocale.nascosti.includes(ticker);

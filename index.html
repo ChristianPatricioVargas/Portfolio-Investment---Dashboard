@@ -36,6 +36,27 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- La schermata di sblocco: compare solo se hai protetto i dati con una password (agenti/cassaforte.js).
+       Finché non sblocchi, il resto della pagina non c'è e i tuoi dati restano cifrati. -->
+  <div class="schermata-blocco" id="schermata-blocco" hidden>
+    <div class="scatola-blocco">
+      <svg class="lucchetto" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"></rect><path d="M8 10.5 V7.5 a4 4 0 0 1 8 0 V10.5"></path></svg>
+      <h1>I tuoi dati sono protetti</h1>
+      <p class="suggerimento">Sblocca per vedere portafoglio, tesi, diario e conto demo.</p>
+      <button type="button" class="pulsante" id="sblocca-face-id" hidden>Sblocca con Face ID</button>
+      <form id="modulo-sblocco" class="modulo-sblocco">
+        <label>Password
+          <input id="campo-password-sblocco" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="pulsante" id="pulsante-sblocco">Sblocca</button>
+      </form>
+      <p class="errore" id="errore-sblocco" role="alert" hidden></p>
+      <p class="azioni-blocco">
+        <button type="button" class="link pericolo" id="dimenticata">Ho dimenticato la password</button>
+      </p>
+    </div>
+  </div>
+
   <!-- Il menu: una colonna di icone a sinistra sull'iPad, una barra in basso sul telefono -->
   <nav class="navigazione" id="navigazione" aria-label="Pagine">
     <span class="logo" aria-hidden="true">
@@ -79,6 +100,11 @@
       <!-- Un'ampolla da laboratorio: qui si fanno prove con soldi finti -->
       <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 2.5 h4 M8.7 2.5 v5 L4 15.6 a1.3 1.3 0 0 0 1.1 1.9 h9.8 a1.3 1.3 0 0 0 1.1 -1.9 L11.3 7.5 v-5"></path><path d="M6 12.5 h8"></path></svg>
       <span>Demo</span>
+    </a>
+    <a href="#altro" data-vista="altro">
+      <!-- Tre cursori: impostazioni, sicurezza, i tuoi dati e le pagine di servizio -->
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5 h14 M3 10 h14 M3 14.5 h14"></path><circle cx="7" cy="5.5" r="1.8"></circle><circle cx="13" cy="10" r="1.8"></circle><circle cx="8.5" cy="14.5" r="1.8"></circle></svg>
+      <span>Altro</span>
     </a>
   </nav>
 
@@ -1001,6 +1027,75 @@
       </footer>
     </div>
 
+    <!-- ===== VISTA "Altro": sicurezza, i tuoi dati e le pagine di servizio (la riempie agenti/altro.js) ===== -->
+    <div id="vista-altro" hidden>
+      <header class="testata-pagina">
+        <h1 class="titolo-pagina">Altro</h1>
+        <span class="etichetta-alta">sicurezza e dati</span>
+      </header>
+
+      <div class="griglia-oggi">
+        <div class="colonna-oggi">
+          <!-- 1. La password che cifra i dati personali (agenti/cassaforte.js) -->
+          <section class="riquadro" id="sezione-sicurezza">
+            <h2>Proteggi i tuoi dati</h2>
+            <div id="sicurezza-spenta">
+              <p class="suggerimento">Con una password, acquisti, tesi, diario, conto demo e strategie restano <strong>cifrati</strong>
+                su questo dispositivo: senza password sono lettere senza senso. Quando apri la pagina la sblocchi con la
+                password (o con Face ID, se lo aggiungi dopo). Dopo 5 minuti in secondo piano si richiude da sola.
+                Anche il backup diventa cifrato con la stessa password.</p>
+              <p class="avviso-pericolo"><strong>Attenzione: se dimentichi la password i dati non si recuperano.</strong>
+                Nessuno può aprirli, nemmeno chi ha scritto questo codice. Prima di accendere la protezione fai un
+                <strong>backup</strong> (riquadro "I miei dati") e scrivi la password in un posto sicuro.</p>
+              <form class="modulo-sicurezza" id="modulo-protezione">
+                <label>Password nuova (almeno 8 caratteri)
+                  <input id="password-nuova" type="password" autocomplete="new-password" required>
+                </label>
+                <label>Ripeti la password
+                  <input id="password-ripetuta" type="password" autocomplete="new-password" required>
+                </label>
+                <label class="riga-spunta"><input type="checkbox" id="capito-password" required>
+                  <span>Ho capito: se dimentico la password, i miei dati sono persi.</span></label>
+                <p class="errore" id="errore-protezione" role="alert" hidden></p>
+                <button type="submit" class="pulsante" id="attiva-protezione">Proteggi con la password</button>
+              </form>
+            </div>
+            <div id="sicurezza-accesa" hidden>
+              <p class="stato-protezione"><span class="pallino-ok" aria-hidden="true"></span> <strong>Protezione accesa.</strong>
+                I dati sono cifrati su questo dispositivo.</p>
+              <p class="suggerimento" id="testo-face-id"></p>
+              <div class="pulsanti-riga">
+                <button type="button" class="pulsante" id="aggiungi-face-id">Aggiungi Face ID</button>
+                <button type="button" class="pulsante secondario" id="togli-face-id" hidden>Togli Face ID</button>
+                <button type="button" class="pulsante secondario" id="cambia-password">Cambia password</button>
+                <button type="button" class="pulsante secondario" id="blocca-ora">Blocca ora</button>
+              </div>
+              <p class="errore" id="errore-sicurezza" role="alert" hidden></p>
+              <p class="nota-riquadro"><button type="button" class="link pericolo" id="togli-protezione">Togli la protezione</button></p>
+            </div>
+            <p class="avvertenza">La cifratura avviene nel browser (AES-GCM a 256 bit, password trasformata con PBKDF2): niente esce dal dispositivo.</p>
+          </section>
+        </div>
+
+        <div class="colonna-oggi">
+          <!-- 2. I tuoi dati: backup -->
+          <section class="riquadro" id="sezione-miei-dati">
+            <h2>I miei dati</h2>
+            <p class="suggerimento">Il backup è un testo con tutti i tuoi dati personali: incollalo in Note per tenerlo al sicuro.
+              <span id="nota-backup-cifrato"></span></p>
+            <div class="pulsanti-riga">
+              <button type="button" class="pulsante" id="backup-altro">Copia backup</button>
+              <button type="button" class="pulsante secondario" id="ripristina-altro">Ripristina backup</button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <footer>
+        <p>Password, dati e backup restano su questo dispositivo: la pagina non li manda da nessuna parte.</p>
+      </footer>
+    </div>
+
     <!-- ===== VISTA 2: la pagina di un singolo titolo ===== -->
     <div id="vista-titolo" hidden>
       <button type="button" class="link indietro" id="indietro">‹ Indietro</button>
@@ -1393,10 +1488,31 @@
     </form>
   </dialog>
 
+  <!-- La finestra che chiede una password (agenti/cassaforte.js): i caratteri restano nascosti dai pallini -->
+  <dialog id="finestra-password">
+    <form id="modulo-finestra-password">
+      <h3 id="titolo-finestra-password">Password</h3>
+      <p class="suggerimento" id="testo-finestra-password"></p>
+      <label>Password
+        <input id="campo-finestra-password" type="password" autocomplete="current-password">
+      </label>
+      <label id="riga-finestra-ripeti">Ripeti la password
+        <input id="campo-finestra-ripeti" type="password" autocomplete="new-password">
+      </label>
+      <p class="errore" id="errore-finestra-password" role="alert" hidden></p>
+      <div class="pulsanti-modulo">
+        <button type="button" class="pulsante secondario" id="annulla-finestra-password">Annulla</button>
+        <button type="submit" class="pulsante">OK</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Lightweight Charts di TradingView: la libreria gratuita (licenza Apache 2.0) che disegna
        il grafico del prezzo. È salvata qui, nella cartella librerie/: non dipende da altri siti. -->
   <script src="librerie/lightweight-charts-5.2.1.js"></script>
   <!-- Gli "agenti": ogni file aggiunge alla pagina le funzioni di un agente -->
+  <!-- La cassaforte per prima: tutti gli altri file le chiedono i dati personali -->
+  <script src="agenti/cassaforte.js"></script>
   <script src="agenti/glossario.js"></script>
   <script src="agenti/fondamentale.js"></script>
   <script src="agenti/profilo.js"></script>
@@ -1417,6 +1533,7 @@
   <script src="agenti/strategie.js"></script>
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
+  <script src="agenti/altro.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>
 </body>

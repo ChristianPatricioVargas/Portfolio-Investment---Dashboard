@@ -222,7 +222,7 @@ function serveTesi(ticker) {
 
 function caricaTesi() {
   try {
-    return pulisciTesi(JSON.parse(localStorage.getItem(CHIAVE_TESI) || "{}"));
+    return pulisciTesi(JSON.parse(memoria.leggi(CHIAVE_TESI) || "{}"));
   } catch (errore) {
     return {};
   }
@@ -230,7 +230,7 @@ function caricaTesi() {
 
 function salvaTesi() {
   try {
-    localStorage.setItem(CHIAVE_TESI, JSON.stringify(tesi));
+    memoria.scrivi(CHIAVE_TESI, JSON.stringify(tesi));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }

@@ -91,9 +91,11 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
 - **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
   (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
-- **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
+- **Demo**: un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
   per provare un'operazione prima di farla davvero, con la cornice rossa "DEMO" (dettagli più sotto, in "La pagina Demo").
   È una simulazione.
+- **Altro** (ultima voce del menu): la **password che cifra i dati** (con Face ID), il backup e le pagine di servizio
+  (dettagli più sotto, in "Sicurezza: password e Face ID").
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -866,19 +868,41 @@ Per ricontrollare le fonti: **Actions → Prova agenti → Run workflow**. La ta
 Il codice è pubblico, ma **quote, capitale investito, prezzi d'acquisto e tesi non sono nel codice**:
 ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`localStorage`).
 Chi apre il link vede una dashboard vuota e può usarla per sé.
-Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
+Il backup ("Copia backup" nella pagina Portafoglio o nella pagina Altro) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
 linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
 trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
 con soldi finti della pagina Demo (dalla versione 7 del backup) e le strategie (dalla versione 8). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+Con la protezione accesa (vedi sotto) il backup è **cifrato**.
+
+## Sicurezza: password e Face ID
+
+Nella pagina **Altro** si può proteggere tutto ciò che è personale (acquisti e vendite, tesi, diario e revisioni,
+conto demo, strategie, importi degli strumenti, disegni, watchlist) con una **password**. Il codice è in `agenti/cassaforte.js`.
+
+- **Cosa succede**: i dati vengono cifrati nel browser e nel `localStorage` resta solo il pacchetto `cassaforte-v1`,
+  illeggibile senza la chiave; i cassetti in chiaro vengono cancellati (solo dopo aver controllato di riuscire a rileggere
+  il pacchetto). Le preferenze (tema, periodi dei grafici, filtri) restano in chiaro: non sono dati personali.
+- **Come**: una chiave casuale AES-GCM a 256 bit cifra i dati; la chiave è chiusa con la password (PBKDF2-SHA256,
+  600.000 passaggi, sale casuale) e, se aggiunto, con **Face ID / impronta**: una passkey del dispositivo con l'estensione
+  **PRF** di WebAuthn, che dopo il riconoscimento restituisce un segreto da cui nasce un'altra chiave (HKDF). Tutto con
+  WebCrypto, già dentro il browser: niente server, niente librerie. Face ID richiede iOS/iPadOS 18 o un browser recente;
+  dove non c'è, si usa la password.
+- **Sblocco**: all'apertura la pagina mostra solo la schermata di sblocco (prova subito Face ID, se attivo). Dopo
+  **5 minuti in secondo piano** si richiude da sola; "Blocca ora" la richiude subito.
+- **Backup cifrato**: con la protezione accesa, "Copia backup" dà un testo cifrato (con dentro la chiave chiusa con la
+  password di quel momento). Per ripristinarlo serve quella password, anche se poi l'hai cambiata.
+- **Se dimentichi la password i dati non si recuperano**: nessuno può aprirli. Sulla schermata di sblocco c'è solo
+  "Ho dimenticato la password", che cancella i dati del dispositivo (con due conferme) per ripartire, magari da un backup.
+- Togliere la protezione chiede la password e rimette i dati in chiaro.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo, Altro e Titolo, la schermata di sblocco |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta); `agenti/cassaforte.js` è il "portinaio" dei dati personali (in chiaro, cifrati con la password o finti della modalità ospite) e `agenti/altro.js` la pagina Altro |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |

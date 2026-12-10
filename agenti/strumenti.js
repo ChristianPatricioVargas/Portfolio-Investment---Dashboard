@@ -62,14 +62,14 @@ function pulisciStrumenti(dati) {
 
 function caricaStrumenti() {
   try {
-    return pulisciStrumenti(JSON.parse(localStorage.getItem(CHIAVE_STRUMENTI) || "{}"));
+    return pulisciStrumenti(JSON.parse(memoria.leggi(CHIAVE_STRUMENTI) || "{}"));
   } catch (errore) {
     return pulisciStrumenti({});
   }
 }
 
 function salvaStrumenti() {
-  try { localStorage.setItem(CHIAVE_STRUMENTI, JSON.stringify(strumenti)); } catch (errore) { /* pazienza */ }
+  try { memoria.scrivi(CHIAVE_STRUMENTI, JSON.stringify(strumenti)); } catch (errore) { /* pazienza */ }
 }
 
 // ---------- La pagina e i pulsanti degli strumenti ----------

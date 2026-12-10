@@ -94,6 +94,8 @@ function leggiNumero(testo) {
 // ---------- Salvataggio sul dispositivo ----------
 // localStorage è un piccolo "cassetto" del browser: ciò che ci metti
 // resta su questo iPad, anche se chiudi Safari.
+// I dati personali non si leggono direttamente dal cassetto ma da memoria.leggi/scrivi (agenti/cassaforte.js):
+// se hai messo una password, lì dentro sono cifrati.
 
 // Accetta sia il formato nuovo (con "acquisti") sia quello vecchio
 // ({ ticker, quote, investito, dataAcquisto }) e restituisce sempre quello nuovo.
@@ -139,10 +141,10 @@ function pulisciVendite(lista) {
 
 function caricaPosizioni() {
   try {
-    const nuovo = localStorage.getItem(CHIAVE_SALVATAGGIO);
+    const nuovo = memoria.leggi(CHIAVE_SALVATAGGIO);
     if (nuovo) return normalizza(JSON.parse(nuovo));
     // Prima volta con la versione nuova: convertiamo i dati vecchi (che restano anche lì, per sicurezza)
-    const vecchio = localStorage.getItem(CHIAVE_VECCHIA);
+    const vecchio = memoria.leggi(CHIAVE_VECCHIA);
     if (vecchio) {
       posizioni = normalizza(JSON.parse(vecchio));
       salvaPosizioni();
@@ -156,7 +158,7 @@ function caricaPosizioni() {
 
 function salvaPosizioni() {
   try {
-    localStorage.setItem(CHIAVE_SALVATAGGIO, JSON.stringify(posizioni));
+    memoria.scrivi(CHIAVE_SALVATAGGIO, JSON.stringify(posizioni));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
@@ -194,7 +196,7 @@ function pulisciChiuse(dati) {
 
 function caricaChiuse() {
   try {
-    return pulisciChiuse(JSON.parse(localStorage.getItem(CHIAVE_CHIUSE) || "[]"));
+    return pulisciChiuse(JSON.parse(memoria.leggi(CHIAVE_CHIUSE) || "[]"));
   } catch (errore) {
     return [];
   }
@@ -202,7 +204,7 @@ function caricaChiuse() {
 
 function salvaChiuse() {
   try {
-    localStorage.setItem(CHIAVE_CHIUSE, JSON.stringify(chiuse));
+    memoria.scrivi(CHIAVE_CHIUSE, JSON.stringify(chiuse));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
@@ -415,12 +417,16 @@ function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, cla
 //   .../#titolo=SAP.DE    la pagina di un titolo (tuo, oppure della watchlist)
 //   .../#demo-titolo=SAP.DE  la pagina di un titolo nella versione DEMO (con la cornice rossa):
 //                         analisi degli agenti, la posizione del conto demo, i soli pallini demo
+//   .../#altro            sicurezza (password, Face ID), backup e le pagine di servizio (agenti/altro.js)
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
-let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo" o "titolo"
+let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro" o "titolo"
 let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in un'altra pagina
 let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
+
+// Le pagine che si aprono solo con il loro nome nell'indirizzo (oltre a "oggi", la pagina iniziale)
+const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro"];
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;
@@ -442,6 +448,7 @@ function disegnaVista() {
   else if (vistaAperta === "disciplina") disegnaDisciplina();
   else if (vistaAperta === "strumenti") disegnaStrumenti();
   else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
+  else if (vistaAperta === "altro") disegnaAltro();       // agenti/altro.js
   else disegnaGrafico();
 }
 
@@ -460,7 +467,7 @@ function mostraVista() {
   if (ticker && !esiste && mappa === null) caricaMappa().then(() => { if (datiMappa(ticker)) mostraVista(); });
   if (!esiste) arrivatoDaDentro = false;
   tickerAperto = esiste ? ticker : null;
-  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo"].includes(indirizzo) ? indirizzo : "oggi";
+  vistaAperta = tickerAperto ? "titolo" : VISTE_SEMPLICI.includes(indirizzo) ? indirizzo : "oggi";
 
   chiudiModulo();
   $("modulo-tesi").hidden = true;
@@ -472,6 +479,7 @@ function mostraVista() {
   $("vista-disciplina").hidden = vistaAperta !== "disciplina";
   $("vista-strumenti").hidden = vistaAperta !== "strumenti";
   $("vista-demo").hidden = vistaAperta !== "demo";
+  $("vista-altro").hidden = vistaAperta !== "altro";
   $("vista-titolo").hidden = vistaAperta !== "titolo";
   if (vistaAperta !== "titolo") document.body.classList.remove("dettaglio");   // pagina di nuovo stretta
   // La cornice rossa "DEMO": nella pagina Demo e nella pagina demo di un titolo, così non ti confondi mai
@@ -977,26 +985,56 @@ function chiudiPosizione(posizione) {
 // linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina), gli importi
 // della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni) e il conto con soldi finti
 // della pagina Demo (dalla versione 7), le tue strategie della pagina Strumenti (dalla versione 8).
+// Se hai protetto i dati con una password (pagina Altro), il backup è CIFRATO con la chiave dei dati,
+// a sua volta chiusa con la password: per ripristinarlo serve la password di quel momento.
 
 function datiPersonali() {
   return { versione: 8, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo, strategie };
 }
 
 async function copiaBackup() {
-  const testo = JSON.stringify(datiPersonali());
+  const chiaro = JSON.stringify(datiPersonali());
+  const cifrato = modoMemoria === "cifrata";
+  const messaggio = cifrato
+    ? "Backup CIFRATO copiato! Incollalo in Note. Per ripristinarlo servirà la password che hai adesso."
+    : "Backup copiato! Incollalo in Note per conservarlo.";
+  // Safari copia solo se la copia parte subito dal tocco: la cifratura richiede un attimo, quindi gli passiamo
+  // una "promessa" del testo (ClipboardItem), che lui aspetta. Se non funziona, il testo compare da copiare a mano.
+  const testo = cifrato ? backupCifrato(chiaro) : Promise.resolve(chiaro);
   try {
-    await navigator.clipboard.writeText(testo);
-    alert("Backup copiato! Incollalo in Note per conservarlo.");
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": testo.then((t) => new Blob([t], { type: "text/plain" })) })]);
+    } else {
+      await navigator.clipboard.writeText(await testo);
+    }
+    alert(messaggio);
   } catch (errore) {
-    prompt("Copia questo testo e conservalo:", testo);
+    prompt("Copia questo testo e conservalo:", await testo);
   }
 }
 
-function ripristinaBackup() {
+async function ripristinaBackup() {
   const testo = prompt("Incolla qui il testo del backup:");
   if (!testo) return;
+  let dati;
   try {
-    const dati = JSON.parse(testo);
+    dati = JSON.parse(testo);
+  } catch (errore) {
+    alert("Il testo incollato non è un backup valido.");
+    return;
+  }
+  // Un backup cifrato: chiediamo la password che avevi quando l'hai fatto
+  if (dati && dati.cifrato) {
+    const password = await chiediPassword({ titolo: "Backup cifrato", testo: "Scrivi la password che avevi quando hai fatto questo backup." });
+    if (!password) return;
+    try {
+      dati = JSON.parse(await apriBackupCifrato(dati, password));
+    } catch (errore) {
+      alert("Password sbagliata, oppure il backup è incompleto: non ho cambiato niente.");
+      return;
+    }
+  }
+  try {
     // I backup vecchi erano solo la lista degli acquisti: vanno ancora bene
     const vecchioFormato = Array.isArray(dati);
     posizioni = normalizza(vecchioFormato ? dati : dati.posizioni);
@@ -1499,6 +1537,8 @@ function applicaTema(tema) {
 // ---------- Avvio ----------
 
 async function avvia() {
+  // Se i dati sono protetti da password, qui la pagina aspetta che tu la sblocchi (agenti/cassaforte.js)
+  await preparaMemoria();
   posizioni = caricaPosizioni();
   chiuse = caricaChiuse();
   disciplina = caricaDisciplina();
@@ -1620,6 +1660,7 @@ async function avvia() {
   collegaDemo();
   collegaStrategie();
   collegaGlossario();
+  collegaAltro();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applicaTema(temaScelto()));
