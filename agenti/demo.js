@@ -354,6 +354,7 @@ function disegnaSchedeDemo(v) {
 
 // 0.001234 → "0,001234"; 12.5 → "12,5": quante quote, senza zeri inutili
 function quantitaDemo(n) {
+  if (privacy) return NASCOSTO;   // modalità privacy (app.js)
   const cifre = n >= 100 ? 2 : n >= 1 ? 4 : 6;
   return n.toLocaleString("it-IT", { maximumFractionDigits: cifre });
 }

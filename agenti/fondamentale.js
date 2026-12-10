@@ -25,11 +25,19 @@ function numeroIt(numero, decimali = 1) {
 
 // Un prezzo nella valuta del titolo: (182.5, "USD") → "182,50 USD". Per gli euro usa "€".
 // Sotto 1 (qualche criptovaluta) servono più cifre: 0,06015 €, non 0,06 €.
+// Un importo TUO (es. il dividendo che incasseresti con le tue quote): come prezzoIn, ma con la modalità
+// privacy accesa (app.js) diventa "••• €"
+function importoMio(numero, valuta) {
+  if (privacy) return NASCOSTO + " " + (!valuta || valuta === "EUR" ? "€" : valuta);
+  return prezzoIn(numero, valuta);
+}
+
 function prezzoIn(numero, valuta) {
   if (typeof numero === "number" && Math.abs(numero) > 0 && Math.abs(numero) < 1) {
     return numero.toLocaleString("it-IT", { maximumSignificantDigits: 4 }) + " " + (!valuta || valuta === "EUR" ? "€" : valuta);
   }
-  if (!valuta || valuta === "EUR") return euro(numero);
+  // I prezzi di Borsa sono pubblici: si vedono anche con la modalità privacy (per questo non usiamo euro())
+  if (!valuta || valuta === "EUR") return formatoEuro.format(numero);
   return numeroIt(numero, numero >= 1000 ? 0 : 2) + " " + valuta;
 }
 
@@ -372,7 +380,7 @@ function disegnaTesi() {
     estremi.innerHTML = "<span></span><span></span><span></span>";
     const [sinistra, centro, destra] = estremi.children;
     sinistra.textContent = "Prezzo medio " + euro(a.medio);
-    centro.textContent = "Ora " + euro(a.prezzo);
+    centro.textContent = "Ora " + formatoEuro.format(a.prezzo);   // prezzo di Borsa: pubblico
     destra.textContent = "Target " + euro(a.target);
     const frase = document.createElement("p");
     frase.className = "testo-tesi";

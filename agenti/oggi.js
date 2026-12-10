@@ -148,7 +148,7 @@ function disegnaGraficoOggi() {
   const riga = $("oggi-riga-grafico");
   riga.innerHTML = "";
   riga.append(crea("b", "", infoTitolo(tickerGraficoOggi).nome));
-  if (p) riga.append(crea("span", "numero", euro(p.prezzo)));
+  if (p) riga.append(crea("span", "numero", formatoEuro.format(p.prezzo)));   // prezzo di Borsa: pubblico, visibile anche con la privacy
   if (p && p.chiusuraIeri) riga.append(crea("span", "numero " + classeColore(p.prezzo / p.chiusuraIeri - 1), testoVariazione(p.prezzo / p.chiusuraIeri - 1)));
   if (t) riga.append(crea("span", "tenue", `RSI ${numeroIt(t.rsi ?? 0, 0)} · ${percUno(t.dalMassimo, true)} dal massimo dell'anno`));
   // Per aprire la pagina completa del titolo (tesi, conti, notizie, rischi)
@@ -368,7 +368,7 @@ function disegnaOggi() {
     riga.append(nome,
       crea("td", "destra numero", c ? numeroIt(c.prezzo, 2) : "–"),
       crea("td", "destra numero " + (c && c.oggi !== null ? classeColore(c.oggi) : ""), c && c.oggi !== null ? percentuale(c.oggi) : "–"),
-      crea("td", "destra numero", c ? numeroIt(c.valore, 2) : "–"),
+      crea("td", "destra numero", c ? (privacy ? NASCOSTO : numeroIt(c.valore, 2)) : "–"),   // il valore è tuo: con la privacy si nasconde
       crea("td", "destra numero " + (c ? classeColore(c.gp) : ""), c ? percentuale(c.gpPerc) : "–"),
       cellaTesi(ticker));
   }
@@ -585,7 +585,7 @@ function testoPerAnalisi() {
 }
 
 async function copiaPerAnalisi() {
-  const testo = testoPerAnalisi();
+  const testo = senzaPrivacy(testoPerAnalisi);   // con i numeri veri anche se la privacy è accesa
   const esito = $("esito-copia");
   try {
     await navigator.clipboard.writeText(testo);

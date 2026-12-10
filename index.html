@@ -110,6 +110,14 @@
 
   <!-- La striscia dei prezzi in alto: i tuoi titoli e gli indici di mercato (la riempie agenti/oggi.js) -->
   <div class="striscia" id="striscia" aria-label="Prezzi di oggi"></div>
+  <!-- L'occhio della modalità privacy, sempre a portata di dito in alto a destra (app.js):
+       un tocco nasconde tutti gli importi, un altro li rimostra -->
+  <div class="tasti-rapidi">
+    <button type="button" class="tasto-rapido" id="tasto-privacy" aria-pressed="false" aria-label="Nascondi gli importi" title="Nascondi gli importi">
+      <svg class="occhio-aperto" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <svg class="occhio-chiuso" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12 C5 7 8.5 5 12 5 C15.5 5 19 7 21.5 12 C19 17 15.5 19 12 19 C8.5 19 5 17 2.5 12 Z"></path><path d="M4 20 L20 4"></path></svg>
+    </button>
+  </div>
 
   <main>
     <!-- La scritta della Demo: compare (con la cornice rossa) nella pagina Demo e nella pagina demo di un titolo -->
@@ -1078,6 +1086,15 @@
         </div>
 
         <div class="colonna-oggi">
+          <!-- La modalità privacy: lo stesso interruttore dell'occhio in alto a destra (app.js) -->
+          <section class="riquadro" id="sezione-privacy">
+            <h2>Modalità privacy</h2>
+            <p class="suggerimento">Nasconde con "•••" tutti i tuoi importi e le quote, in ogni pagina: utile se qualcuno guarda
+              lo schermo o se mandi una foto. Restano le percentuali e i prezzi di Borsa. Si accende e si spegne anche
+              con l'<strong>occhio in alto a destra</strong>. "Copia per l'analisi" copia comunque i numeri veri.</p>
+            <button type="button" class="pulsante secondario" id="interruttore-privacy">Nascondi gli importi</button>
+          </section>
+
           <!-- 2. I tuoi dati: backup -->
           <section class="riquadro" id="sezione-miei-dati">
             <h2>I miei dati</h2>

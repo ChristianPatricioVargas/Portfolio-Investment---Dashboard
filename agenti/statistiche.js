@@ -194,8 +194,8 @@ function disegnaDividendi() {
     aggiungiDato(griglia, "Importo previsto", prezzoIn(d.prossimo.importo, valuta), "", "per azione, prima delle tasse · stima");
     const incasso = incassoDividendo(tickerAperto);
     if (incasso) {
-      aggiungiDato(griglia, "Con le tue quote", prezzoIn(incasso.netto, valuta), "positivo",
-        `netto: ${numeroIt(incasso.quote, incasso.quote % 1 ? 2 : 0)} quote × ${prezzoIn(d.prossimo.importo, valuta)} = ${prezzoIn(incasso.lordo, valuta)} lordi, meno il 26% di tasse`);
+      aggiungiDato(griglia, "Con le tue quote", importoMio(incasso.netto, valuta), "positivo",
+        `netto: ${privacy ? NASCOSTO : numeroIt(incasso.quote, incasso.quote % 1 ? 2 : 0)} quote × ${prezzoIn(d.prossimo.importo, valuta)} = ${importoMio(incasso.lordo, valuta)} lordi, meno il 26% di tasse`);
     }
     corpo.appendChild(griglia);
     corpo.append(crea("p", "suggerimento", `Data e importo sono stimati dalla storia (${d.prossimo.come.replace(/(\d{4}-\d{2}-\d{2})/, (x) => dataBreve(x))}): ` +
@@ -256,7 +256,7 @@ function disegnaAvvisoDividendi() {
     const voce = crea("span", "voce-mercato");
     voce.append(crea("b", "", nomeCorto(ticker)),
       crea("span", "tenue", `circa ${dataBreve(d.data).replace(/ \d{4}$/, "")} (${giorni === 0 ? "oggi" : giorni === 1 ? "domani" : "tra " + giorni + " giorni"})` +
-        (incasso ? ` · netto stimato ${prezzoIn(incasso.netto, incasso.valuta)}` : "")));
+        (incasso ? ` · netto stimato ${importoMio(incasso.netto, incasso.valuta)}` : "")));
     voce.onclick = (evento) => { evento.preventDefault(); vaiAlTitolo(ticker); };
     voci.appendChild(voce);
   }

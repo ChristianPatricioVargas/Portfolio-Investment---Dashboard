@@ -50,9 +50,41 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- Formattazione dei numeri all'italiana ----------
 
+// ---------- La modalità privacy ----------
+// Un tocco sull'occhio in alto a destra nasconde tutti gli importi in euro e le quote: al loro posto "•••".
+// Restano visibili le percentuali (dicono come va, non quanto hai) e i prezzi dei grafici di Borsa.
+// Utile se qualcuno guarda lo schermo o se condividi una foto della pagina.
+// Tutti gli importi passano da euro(), euroTondo e quote(): basta che loro guardino questo interruttore.
+// La scelta resta salvata su questo dispositivo (non è un dato personale).
+let privacy = false;
+const NASCOSTO = "•••";
+
+// Fa un lavoro con gli importi VISIBILI anche se la privacy è accesa: serve ai testi da copiare
+// ("Copia per l'analisi"), che finiscono in una chat e devono avere i numeri veri.
+function senzaPrivacy(lavoro) {
+  const prima = privacy;
+  privacy = false;
+  try { return lavoro(); } finally { privacy = prima; }
+}
+
+function applicaPrivacy(accesa) {
+  privacy = accesa;
+  document.body.classList.toggle("privacy", accesa);
+  const tasto = $("tasto-privacy");
+  tasto.setAttribute("aria-pressed", String(accesa));
+  const testo = accesa ? "Mostra gli importi" : "Nascondi gli importi";
+  tasto.setAttribute("aria-label", testo);
+  tasto.title = testo;
+  try {
+    if (accesa) localStorage.setItem("privacy", "1");
+    else localStorage.removeItem("privacy");
+  } catch (errore) { /* non importa */ }
+}
+
 // Trasforma 1234.5 in "1.234,50 €"
 const formatoEuro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 function euro(numero, conSegno = false) {
+  if (privacy) return NASCOSTO + " €";
   const testo = formatoEuro.format(numero);
   return conSegno && numero > 0 ? "+" + testo : testo;
 }
@@ -65,6 +97,7 @@ function percentuale(numero) {
 
 // Mostra le quote con tutti i decimali necessari (es. 1,234567)
 function quote(numero) {
+  if (privacy) return NASCOSTO;
   return numero.toLocaleString("it-IT", { maximumFractionDigits: 6 });
 }
 
@@ -563,7 +596,7 @@ function disegnaPosizione(posizione) {
     ["Quote", quote(t.quote)],
     ["Investito", euro(t.investito)],
     ["Prezzo medio", euro(t.prezzoMedio)],
-    ["Prezzo attuale", r ? euro(r.prezzo) : "–"],
+    ["Prezzo attuale", r ? formatoEuro.format(r.prezzo) : "–"],   // prezzo di Borsa: si vede anche con la privacy
     ["Oggi", r && r.oggi !== null ? percentuale(r.oggi) : "–"],
     ["Acquisti", String(posizione.acquisti.length)],
   ];
@@ -1124,7 +1157,8 @@ function etichettaLunga(chiave) {
   return conOra(chiave) ? `${giorno}, ${chiave.slice(11, 16)}` : giorno;
 }
 
-const euroTondo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const formatoEuroTondo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const euroTondo = { format: (numero) => (privacy ? NASCOSTO + " €" : formatoEuroTondo.format(numero)) };   // con la privacy: "••• €"
 const percTonda = (n) => (n > 0 ? "+" : "") + (n * 100).toFixed(1).replace(".", ",") + "%";
 
 // Tutti gli acquisti (di un titolo, o di tutti) in un'unica lista.
@@ -1667,6 +1701,9 @@ async function avvia() {
   applicaTema(temaScelto());
   $("backup").onclick = copiaBackup;
   $("ripristina").onclick = ripristinaBackup;
+  // L'occhio della privacy: accende o spegne, e ridisegna la pagina con o senza importi
+  try { applicaPrivacy(localStorage.getItem("privacy") === "1"); } catch (errore) { applicaPrivacy(false); }
+  $("tasto-privacy").onclick = () => { applicaPrivacy(!privacy); disegna(); };
 
   // Se giri l'iPad, ridisegniamo i grafici con la nuova larghezza
   window.addEventListener("resize", ridisegnaGrafici);

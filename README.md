@@ -895,6 +895,16 @@ conto demo, strategie, importi degli strumenti, disegni, watchlist) con una **pa
   "Ho dimenticato la password", che cancella i dati del dispositivo (con due conferme) per ripartire, magari da un backup.
 - Togliere la protezione chiede la password e rimette i dati in chiaro.
 
+### Modalità privacy
+
+L'**occhio in alto a destra** (sempre visibile, accanto alla striscia dei prezzi) nasconde con "•••" tutti gli importi
+personali e le quote, in ogni pagina: valore, investito, guadagni in euro, "Se vendo oggi", dividendi che incasseresti,
+conto demo, importi degli strumenti, assi in euro dei grafici. Restano visibili le **percentuali** e i **prezzi di Borsa**
+(sono pubblici e servono a leggere le analisi). Un altro tocco li rimostra; la scelta resta salvata sul dispositivo.
+"Copia per l'analisi" copia comunque i numeri veri. Lo stesso interruttore è anche nella pagina Altro.
+Come funziona: tutti gli importi passano da `euro()`, `euroTondo` e `quote()` (app.js), che guardano l'interruttore;
+i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
+
 ## Com'è fatto
 
 | File | A cosa serve |

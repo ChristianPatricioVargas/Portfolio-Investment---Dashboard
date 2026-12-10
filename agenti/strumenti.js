@@ -671,6 +671,6 @@ function collegaStrumenti() {
     const conosciuto = suggerimentiProgramma().find((v) => v.nome.toLowerCase() === $("programma-nome").value.trim().toLowerCase());
     if (conosciuto) $("programma-tipo").value = conosciuto.tipo;
   });
-  $("copia-investire").onclick = () => copiaTestoStrumento(testoInvestire(), "esito-copia-investire", "testo-investire");
+  $("copia-investire").onclick = () => copiaTestoStrumento(senzaPrivacy(testoInvestire), "esito-copia-investire", "testo-investire");
   collegaSimulazioni();   // agenti/simulazioni.js
 }

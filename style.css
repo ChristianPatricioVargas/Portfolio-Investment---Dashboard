@@ -1952,3 +1952,22 @@ body.bloccata { padding: 0; }
 .pallino-ok { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--verde); vertical-align: 1px; }
 #vista-altro .riquadro .suggerimento { font-size: 13px; line-height: 1.45; }
 #finestra-password .suggerimento { margin: 0; font-size: 13px; }
+
+/* ---------- La modalità privacy (app.js): l'occhio in alto a destra ---------- */
+/* Sta sopra la striscia dei prezzi, alla sua destra; la striscia lascia libero lo spazio */
+.tasti-rapidi {
+  position: fixed; z-index: 31; top: var(--barra-di-stato); right: 0;
+  height: var(--altezza-striscia); display: flex; align-items: center; gap: 2px;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 8px;
+  background: var(--sfondo); border-bottom: 1px solid var(--bordo); border-left: 1px solid var(--bordo);
+}
+.striscia { padding-right: calc(52px + env(safe-area-inset-right)); }
+.tasto-rapido {
+  width: 34px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: none; border-radius: 6px; background: none; color: var(--testo-tenue); cursor: pointer;
+}
+.tasto-rapido svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tasto-rapido .occhio-chiuso { display: none; }
+.tasto-rapido[aria-pressed="true"] { background: var(--carta-2); color: var(--accento); }
+.tasto-rapido[aria-pressed="true"] .occhio-aperto { display: none; }
+.tasto-rapido[aria-pressed="true"] .occhio-chiuso { display: block; }

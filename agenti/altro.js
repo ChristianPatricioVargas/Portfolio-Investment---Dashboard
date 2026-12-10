@@ -4,6 +4,7 @@
 
 function disegnaAltro() {
   disegnaSicurezza();
+  $("interruttore-privacy").textContent = privacy ? "Mostra gli importi" : "Nascondi gli importi";
 }
 
 // ---------- 1. Proteggi i tuoi dati ----------
@@ -116,6 +117,7 @@ function collegaAltro() {
   $("cambia-password").onclick = quandoCambiaPassword;
   $("blocca-ora").onclick = bloccaOra;
   $("togli-protezione").onclick = quandoTogliProtezione;
+  $("interruttore-privacy").onclick = () => { applicaPrivacy(!privacy); disegna(); };   // disegna() ridisegna anche questa pagina
   $("backup-altro").onclick = copiaBackup;
   $("ripristina-altro").onclick = ripristinaBackup;
   collegaBloccoAutomatico();   // agenti/cassaforte.js
