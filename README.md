@@ -944,6 +944,27 @@ Nella pagina **Altro → I miei dati → Esporta** (codice in `agenti/esporta.js
   stampa del dispositivo e si sceglie "Salva come PDF" (su iPad/iPhone: Condividi → Salva in File).
 - I file hanno i numeri veri anche con la modalità privacy accesa, e restano sul dispositivo finché non li mandi tu.
 
+## Importare i movimenti da Trade Republic
+
+Nella pagina **Altro → Importa da Trade Republic** (codice in `agenti/importa.js`) si carica il file dei movimenti
+invece di scrivere a mano ogni acquisto.
+
+- **Che file serve**: il **CSV** dell'"Esportazione transazioni" dell'app di Trade Republic (disponibile dall'aprile 2026,
+  solo nell'app per telefono: Profilo → Estratti conto / Documenti → Esportazione transazioni → periodo → crea).
+  Gli estratti conto in PDF **non** vanno bene: solo il CSV.
+- **Cosa si prende**: acquisti, vendite e rate dei piani di accumulo (categoria `TRADING`, tipi `BUY`/`SELL`/piano;
+  anche le varianti tedesche e italiane, es. `Kauf`/`Verkauf`) dei titoli di `data/titoli.json`, riconosciuti da ISIN,
+  sigla o nome. Si saltano dividendi, interessi, carta, bonifici e ordini annullati, e la pagina dice quanti.
+- **Gli importi**: acquisto = importo + commissione (come "Importo pagato"); vendita = importo − commissione, tasse
+  escluse (come "Incassato"). Motivo: "Importato da Trade Republic".
+- **Prudenza**: Trade Republic non pubblica il formato esatto, che può cambiare. Le colonne si riconoscono dal nome
+  (inglese, tedesco o italiano), con virgola o punto e virgola, decimali col punto o con la virgola. Prima di aggiungere
+  c'è sempre un'**anteprima** (con un menu per scegliere il titolo giusto); i movimenti già presenti (stesso titolo,
+  giorno e quote) non si doppiano; vendite di quote comprate prima del periodo esportato fanno saltare quel titolo;
+  "Annulla l'importazione" rimette tutto com'era finché non ricarichi la pagina. Se il file non è riconosciuto, la pagina
+  elenca le colonne trovate.
+- Il file si legge sul dispositivo: non viene mandato da nessuna parte.
+
 ## Senza internet
 
 La dashboard funziona anche **offline**, con gli ultimi dati scaricati. Lo fa `sw.js`, un *service worker*: un piccolo

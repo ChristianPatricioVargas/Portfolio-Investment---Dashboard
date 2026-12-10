@@ -1085,6 +1085,29 @@
             </div>
             <p class="avvertenza">La cifratura avviene nel browser (AES-GCM a 256 bit, password trasformata con PBKDF2): niente esce dal dispositivo.</p>
           </section>
+
+          <!-- Importare acquisti e vendite dal file CSV di Trade Republic (agenti/importa.js) -->
+          <section class="riquadro" id="sezione-importa">
+            <h2>Importa da Trade Republic</h2>
+            <p class="suggerimento">Invece di scrivere a mano ogni acquisto, puoi caricare il file dei movimenti di Trade Republic.
+              Nell'app: <strong>Profilo → Estratti conto (Documenti) → Esportazione transazioni</strong>, scegli il periodo
+              (il più lungo possibile) e crea il file <strong>CSV</strong>; poi salvalo in File. I nomi dei menu possono
+              cambiare un po' tra le versioni dell'app.</p>
+            <p class="suggerimento">Vengono presi solo acquisti, vendite e piani di accumulo dei titoli della dashboard. Prima di
+              aggiungere qualcosa vedi l'anteprima; i movimenti già presenti non si doppiano. Il file si legge su questo
+              dispositivo e non va da nessuna parte.</p>
+            <label>File CSV di Trade Republic
+              <input id="file-import" type="file" accept=".csv,text/csv,text/plain">
+            </label>
+            <div class="anteprima-import" id="anteprima-import" hidden></div>
+            <div class="pulsanti-riga">
+              <button type="button" class="pulsante" id="conferma-import" hidden>Importa i movimenti</button>
+              <button type="button" class="pulsante secondario" id="annulla-import" hidden>Annulla l'importazione</button>
+            </div>
+            <p class="nota-riquadro" id="esito-import" role="status" hidden></p>
+            <p class="avvertenza">Consiglio: fai prima un backup. Il formato del file non è documentato da Trade Republic: se la pagina
+              non lo riconosce, ti dice quali colonne ha trovato.</p>
+          </section>
         </div>
 
         <div class="colonna-oggi">
@@ -1566,6 +1589,7 @@
   <script src="agenti/demo.js"></script>
   <script src="agenti/cripto.js"></script>
   <script src="agenti/esporta.js"></script>
+  <script src="agenti/importa.js"></script>
   <script src="agenti/altro.js"></script>
   <!-- Carichiamo il "cervello" della pagina per ultimo, quando l'HTML è pronto -->
   <script src="app.js"></script>

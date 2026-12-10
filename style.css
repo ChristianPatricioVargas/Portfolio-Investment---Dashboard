@@ -1996,3 +1996,10 @@ body.bloccata { padding: 0; }
   .tabella-rapporto tr { break-inside: avoid; }
   .rapporto-stampa .piede-rapporto { margin-top: 14pt; }
 }
+
+/* ---------- L'importazione da Trade Republic (agenti/importa.js) ---------- */
+#file-import { padding: 8px; font-size: 14px; }
+.anteprima-import { margin-top: 10px; }
+.anteprima-import .menu-import { padding: 6px 8px; font-size: 14px; min-width: 9rem; }
+.tabella-scorre { overflow-x: auto; }
+#esito-import { color: var(--testo); }

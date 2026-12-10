@@ -122,4 +122,5 @@ function collegaAltro() {
   $("ripristina-altro").onclick = ripristinaBackup;
   collegaBloccoAutomatico();   // agenti/cassaforte.js
   collegaEsporta();            // agenti/esporta.js
+  collegaImporta();            // agenti/importa.js
 }
