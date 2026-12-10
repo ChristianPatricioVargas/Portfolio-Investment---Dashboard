@@ -91,9 +91,11 @@ si ingrandisce con due dita, si trascina nel tempo, ha candele o linea per ogni 
   statistiche sugli errori e titoli venduti del tutto (dettagli più sotto, in "Disciplina e tesi").
 - **Strumenti** (ultima voce del menu): simulazioni e confronti sul mio portafoglio, uno strumento alla volta
   (dettagli più sotto, in "La pagina Strumenti"). Sono calcoli su ipotesi, non previsioni.
-- **Demo** (ultima voce del menu): un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
+- **Demo**: un **conto con soldi finti e prezzi veri** (paper trading), separato dal portafoglio vero,
   per provare un'operazione prima di farla davvero, con la cornice rossa "DEMO" (dettagli più sotto, in "La pagina Demo").
   È una simulazione.
+- **Altro** (ultima voce del menu): la **password che cifra i dati** (con Face ID), il backup e le pagine di servizio
+  (dettagli più sotto, in "Sicurezza: password e Face ID").
 - **Pagina di un titolo** (mio o della watchlist): profilo dell'azienda, analista tecnico, come si muove (statistico),
   analista fondamentale, concorrenti, criteri del cacciatore, avvocato del diavolo, notizie (dettagli più sotto, in "La pagina del titolo"). Per i miei titoli anche acquisti e vendite, rendimento, **scheda tesi** (solo azioni)
   e **Se vendo oggi**.
@@ -241,6 +243,13 @@ una tabella con quelle che Yahoo riconosce, la borsa e la valuta. Così si è sc
 Per **comprare** un titolo della watchlist e seguirlo nel Portafoglio va aggiunto a `data/titoli.json` con la sigla
 di Xetra in euro (es. `NKE.DE`) e, nel campo `usa`, la sigla americana (es. `NKE`):
 così i prezzi sono in euro e i fondamentali arrivano da Finnhub.
+
+**Criptovalute nel portafoglio vero** (Bitcoin è già nell'elenco): in `data/titoli.json` con la sigla di Yahoo in euro
+(`BTC-EUR`, `ETH-EUR`...) e `"tipo": "Criptovaluta"`. GitHub ne scarica prezzi, storico e notizie con gli altri titoli;
+la pagina poi usa il prezzo di CoinGecko (`data/cripto.json`) quando è più recente, così il valore si aggiorna anche nel
+fine settimana, e "oggi" vuol dire "ultime 24 ore". "Se vendo oggi" e "netto se vendo tutto" usano il **33%** di tasse
+(26% per azioni ed ETF). La pagina della criptovaluta mostra "Le informazioni" della pagina Mercato al posto delle
+parti delle aziende (conti, concorrenti, dividendi). L'import di Trade Republic la riconosce dal nome o dalla sigla (`BTC`).
 
 ### L'avvocato del diavolo
 
@@ -866,34 +875,179 @@ Per ricontrollare le fonti: **Actions → Prova agenti → Run workflow**. La ta
 Il codice è pubblico, ma **quote, capitale investito, prezzi d'acquisto e tesi non sono nel codice**:
 ognuno li inserisce dalla pagina e restano salvati solo nel proprio browser (`localStorage`).
 Chi apre il link vede una dashboard vuota e può usarla per sé.
-Il backup ("Copia backup" nella pagina Portafoglio) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
+Il backup ("Copia backup" nella pagina Portafoglio o nella pagina Altro) contiene acquisti e vendite, tesi, titoli tolti dalla watchlist,
 linee disegnate sui grafici, titoli venduti del tutto, i dati della pagina Disciplina (revisioni mensili, date delle
 trimestrali viste), quelli della pagina Strumenti (importi, acquisti in programma, impostazioni delle simulazioni) e il conto
 con soldi finti della pagina Demo (dalla versione 7 del backup) e le strategie (dalla versione 8). Un backup più vecchio si può ancora ripristinare: le parti che non conteneva restano come sono.
+Con la protezione accesa (vedi sotto) il backup è **cifrato**.
+
+## Sicurezza: password e Face ID
+
+Nella pagina **Altro** si può proteggere tutto ciò che è personale (acquisti e vendite, tesi, diario e revisioni,
+conto demo, strategie, importi degli strumenti, disegni, watchlist) con una **password**. Il codice è in `agenti/cassaforte.js`.
+
+- **Cosa succede**: i dati vengono cifrati nel browser e nel `localStorage` resta solo il pacchetto `cassaforte-v1`,
+  illeggibile senza la chiave; i cassetti in chiaro vengono cancellati (solo dopo aver controllato di riuscire a rileggere
+  il pacchetto). Le preferenze (tema, periodi dei grafici, filtri) restano in chiaro: non sono dati personali.
+- **Come**: una chiave casuale AES-GCM a 256 bit cifra i dati; la chiave è chiusa con la password (PBKDF2-SHA256,
+  600.000 passaggi, sale casuale) e, se aggiunto, con **Face ID / impronta**: una passkey del dispositivo con l'estensione
+  **PRF** di WebAuthn, che dopo il riconoscimento restituisce un segreto da cui nasce un'altra chiave (HKDF). Tutto con
+  WebCrypto, già dentro il browser: niente server, niente librerie. Face ID richiede iOS/iPadOS 18 o un browser recente;
+  dove non c'è, si usa la password.
+- **Sblocco**: all'apertura la pagina mostra solo la schermata di sblocco (prova subito Face ID, se attivo). Dopo
+  **5 minuti in secondo piano** si richiude da sola; "Blocca ora" la richiude subito.
+- **Backup cifrato**: con la protezione accesa, "Copia backup" dà un testo cifrato (con dentro la chiave chiusa con la
+  password di quel momento). Per ripristinarlo serve quella password, anche se poi l'hai cambiata.
+- **Se dimentichi la password i dati non si recuperano**: nessuno può aprirli. Sulla schermata di sblocco c'è solo
+  "Ho dimenticato la password", che cancella i dati del dispositivo (con due conferme) per ripartire, magari da un backup.
+- Togliere la protezione chiede la password e rimette i dati in chiaro.
+
+### Modalità privacy
+
+L'**occhio in alto a destra** (sempre visibile, accanto alla striscia dei prezzi) nasconde con "•••" tutti gli importi
+personali e le quote, in ogni pagina: valore, investito, guadagni in euro, "Se vendo oggi", dividendi che incasseresti,
+conto demo, importi degli strumenti, assi in euro dei grafici. Restano visibili le **percentuali** e i **prezzi di Borsa**
+(sono pubblici e servono a leggere le analisi). Un altro tocco li rimostra; la scelta resta salvata sul dispositivo.
+"Copia per l'analisi" copia comunque i numeri veri. Lo stesso interruttore è anche nella pagina Altro.
+Come funziona: tutti gli importi passano da `euro()`, `euroTondo` e `quote()` (app.js), che guardano l'interruttore;
+i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 
 ## Com'è fatto
 
 | File | A cosa serve |
 |---|---|
-| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo e Titolo |
+| `index.html` | Lo scheletro della pagina: le viste Oggi, Portafoglio, Occasioni, Mercato, Disciplina, Strumenti, Demo, Altro e Titolo, la schermata di sblocco |
 | `style.css` | L'aspetto: colori, spazi, tema chiaro e scuro (automatico in base al dispositivo, o scelto dal selettore in fondo alla pagina). I caratteri (IBM Plex Sans e Mono) sono caricati da Google Fonts |
 | `app.js` | Il cervello: legge i dati, fa i calcoli del portafoglio, salva sul dispositivo, cambia pagina |
-| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta) |
+| `agenti/*.js` | La parte di pagina di ogni agente (vedi tabella sopra); `agenti/glossario.js` è il glossario con la "i"; `agenti/grafico.js` è il grafico del prezzo; `agenti/disciplina.js` è la pagina Disciplina (solo dati personali, niente agenti su GitHub); `agenti/mercato.js` è la pagina Mercato; `agenti/strumenti.js` è la pagina Strumenti (con `agenti/simulazioni.js`, `agenti/confronti.js`, `agenti/calendario.js`, `agenti/backtest.js` e `agenti/strategie.js`); `agenti/demo.js` è la pagina Demo (il conto con soldi finti), e `agenti/cripto.js` (il blocco "Criptovalute" di Mercato, la scheda di ogni criptovaluta); `agenti/cassaforte.js` è il "portinaio" dei dati personali (in chiaro, cifrati con la password o finti della modalità ospite) `agenti/altro.js` la pagina Altro, con le pagine di servizio: `agenti/stato.js` (Stato del sistema e avviso "Prezzi fermi"), `agenti/ospite.js` (modalità ospite), `agenti/progetto.js` (Il progetto e feedback), `agenti/impara.js` (il mini-corso); `agenti/esporta.js` e `agenti/importa.js` esportano in CSV/PDF e importano da Trade Republic |
+| `sw.js` | Il servizio offline (*service worker*): tiene una copia dei file pubblici per aprire la pagina senza internet |
 | `librerie/` | Lightweight Charts di TradingView (la libreria del grafico del prezzo) e la sua licenza |
 | `data/titoli.json` | I titoli del portafoglio, con le parole da cercare nelle notizie (e, per gli ETF, la descrizione del profilo) |
 | `data/watchlist.json` | Le grandi aziende che il cacciatore tiene d'occhio |
-| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
+| `data/prezzi.json`, `storico.json`, `intraday.json`, `notizie.json`, `allarmi.json`, `analisi.json`, `serie.json`, `ai.json`, `riassunti.json`, `mappa.json`, `anagrafica.json`, `mercato.json`, `cripto.json`, `stato.json`, `grafici/` | **Non sono nel repository**: li crea GitHub Actions e stanno solo nel sito pubblicato (prezzi, storico, notizie, allarmi inviati, lavoro degli agenti, linee dei grafici tecnici, analisi dell'AI, candele di 5 anni di ogni titolo, criptovalute e strategie con soldi finti) |
 | `scripts/aggiorna_prezzi.py` | Scarica prezzi, storico e notizie e manda gli allarmi (ogni 30 minuti) |
 | `scripts/aggiorna_analisi.py` | Il direttore degli agenti (due volte al giorno) |
 | `scripts/aggiorna_mercato.py` | Il direttore della pagina Mercato: prezzi della mappa, paura e avidità delle azioni, cambio, petrolio e oro a ogni giro; elenchi degli indici, profili Finnhub, tassi, inflazione, paura delle cripto e nuove quotazioni due volte al giorno |
 | `scripts/aggiorna_cripto.py` | Il direttore delle criptovalute: prezzi di CoinGecko e le due strategie con soldi finti a ogni giro (anche nel fine settimana); una volta al giorno grafici e analisi tecnica delle dieci schede, e "Le informazioni" due schede per giro |
 | `scripts/agenti/*.py` | I calcoli di ogni agente |
+| `scripts/stato_sistema.py` | Il quaderno di bordo: alla fine di ogni giro scrive `data/stato.json` (esito di ogni passo, ora dei dati, ultimi 30 giri) per la pagina "Stato del sistema" |
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
 | `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
+
+## Impara: il mini-corso
+
+**Altro → Impara** (`#impara`, una lezione si apre con `#impara=etf`, `azioni`, `tecnica`, `rischio`, `tasse`,
+`disciplina`). Sei lezioni da circa 5 minuti, scritte come dati in `agenti/impara.js`:
+
+1. **Gli ETF**: indice, TER, accumulazione e distribuzione, UCITS, rischio di cambio.
+2. **Le azioni e il P/E**: utili, dividendi, come leggere il P/E e i suoi limiti.
+3. **L'analisi tecnica**: candele, medie mobili, RSI, supporti e resistenze; perché descrivono il passato.
+4. **Rischio e diversificazione**: calo massimo, volatilità, beta, correlazione, piano di accumulo.
+5. **Tasse e commissioni**: 26% e 12,5%, cripto 33% dal 2026, perdite compensabili per 4 anni (ma non con i guadagni
+   degli ETF), bollo/IVAFE 0,2%, regime amministrato, commissioni, spread, effetto dei costi nel tempo.
+6. **Psicologia e disciplina**: gli errori più comuni; tesi, regole scritte prima, diario.
+
+Ogni lezione ha un esempio, il rimando alla pagina della dashboard dove si usa quel concetto e una domanda
+"Mettiti alla prova" con la spiegazione. Le parole tecniche hanno la "i" del **glossario** (`agenti/glossario.js`,
+ora 50 voci); al contrario, il riquadro del glossario ha il link "Leggi la lezione" (terzo valore della voce).
+In fondo all'elenco c'è il glossario completo in ordine alfabetico. Le regole fiscali sono quelle italiane note a fine
+2026 e la lezione lo dice: vanno ricontrollate quando cambiano. Nessuna lezione dice cosa comprare o vendere.
+
+## Il progetto e il feedback
+
+**Altro → Il progetto** (`#progetto`) è la pagina di presentazione, pensata per chi vede la dashboard la prima volta
+(e utile per il CV): cosa fa ogni pagina, com'è fatta (sito statico, agenti su GitHub Actions, dati personali cifrati
+solo sul dispositivo), tecnologie, fonti gratuite e principi. Ha il pulsante "Prova con un portafoglio finto" (modalità
+ospite) e il collegamento al codice su GitHub, ricavato dall'indirizzo del sito (nessun nome scritto nel codice).
+
+**Lascia un feedback** (nella pagina del progetto e in Altro, codice in `agenti/progetto.js`) apre su GitHub un nuovo
+messaggio (issue) già impostato con tre domande guida. Gratuito, senza chiavi; chi scrive deve avere un account GitHub,
+e nel repository devono essere attive le Issues. Nel messaggio la pagina aggiunge solo la pagina di provenienza e il tipo
+di dispositivo, **mai dati del portafoglio**. Dal computer (localhost) il pulsante avvisa che funziona solo sul sito pubblicato.
+
+## Modalità ospite (portafoglio finto)
+
+Per far provare o mostrare la dashboard senza i propri numeri: **Altro → Modalità ospite → Prova con un portafoglio finto**
+(anche dalla schermata di sblocco, "Entra come ospite", e dal messaggio di Oggi quando il portafoglio è vuoto).
+Codice in `agenti/ospite.js`. Si chiama "ospite" e non "demo" per non confonderla con la pagina Demo (conto con soldi finti).
+
+- Il portafoglio finto: 4 rate di VWCE, SAP e Airbus comprati nell'ultimo anno **ai prezzi veri di quei giorni**
+  (dallo storico), un ETF già venduto (nel diario), due tesi. Si può modificare tutto: acquisti, vendite, tesi, conto demo.
+- **I dati veri non vengono mai toccati**: finché sei ospite il "portinaio" (`agenti/cassaforte.js`) legge e scrive solo
+  nel `sessionStorage` della scheda (`ospite-v1`), non nel `localStorage` né nella cassaforte cifrata. Da ospite non ci
+  sono password, backup e ripristino.
+- Una barra viola in alto (che resta visibile scorrendo) ricorda che è finto. **Esci** (o chiudere la scheda) cancella il
+  portafoglio finto e riporta ai dati veri (o alla schermata di sblocco). Ricaricando la pagina si resta ospite.
+
+## Stato del sistema
+
+Dalla pagina **Altro → Stato del sistema** (`#stato`, codice in `agenti/stato.js`) si vede se GitHub sta lavorando bene:
+
+- **I dati**: per prezzi, notizie, analisi degli agenti, riassunti, pagina Mercato e criptovalute, l'ora dell'ultimo
+  aggiornamento e un pallino: verde = ok, giallo = **in ritardo** (doveva arrivarne uno più recente), grigio = manca.
+  "In ritardo" segue gli orari dei giri: prezzi, notizie e mercato ai minuti 7 e 37 dalle 7 alle 20 UTC nei giorni feriali
+  (margine 90 minuti, perché GitHub a volte parte tardi); agenti alle 11:53 e 21:23 UTC (margine 3 ore); cripto ogni
+  mezz'ora, tutti i giorni (margine 2 ore).
+- **Il lavoro su GitHub**: l'esito di ogni passo dell'ultimo giro in cui ha lavorato (prezzi e notizie, agenti, profili,
+  mercato, cripto) con le sue fonti: ok, errore, interrotto; quando è andato bene l'ultima volta o male l'ultima volta.
+- Servizi facoltativi (Groq, AI), gli **ultimi giri** con un pallino per passo, gli avvisi lasciati dagli agenti e il
+  collegamento ad Actions (ricavato dall'indirizzo del sito, senza nomi scritti nel codice).
+- **Avviso in cima a ogni pagina**: se i prezzi sono fermi oltre il margine, compare il riquadro rosso "Prezzi fermi"
+  (toccandolo si apre lo stato del sistema). Senza internet c'è invece l'avviso "Sei offline".
+- Da dove arriva: alla fine di ogni giro `scripts/stato_sistema.py` scrive `data/stato.json` (gli esiti dei passi arrivano
+  dal workflow, `steps.<passo>.outcome`; tiene gli ultimi 30 giri). Come gli altri file dei dati, non è nel repository.
+
+## Esportare portafoglio e diario (CSV e PDF)
+
+Nella pagina **Altro → I miei dati → Esporta** (codice in `agenti/esporta.js`):
+
+- **Portafoglio (CSV)**: una riga per titolo (nome, sigla, ISIN, tipo, quote, investito, prezzo medio, prezzo, valore,
+  guadagno in € e %, già incassato da vendite).
+- **Diario (CSV)**: una riga per ogni acquisto e vendita, anche dei titoli venduti del tutto, dalla più vecchia: quote,
+  importo, prezzo per quota, guadagno delle vendite, motivo, voto sulla tesi ed errore principale.
+- I CSV sono "all'italiana" (punto e virgola, virgola nei decimali, UTF-8 con BOM): Excel e Numbers li aprono già in colonne.
+  Sull'iPad/iPhone con la dashboard aperta dalla schermata Home si apre **Condividi** (Salva in File, Mail…).
+- **Portafoglio e diario (PDF)**: un rapporto nero su bianco (riepilogo, titoli, diario). Niente librerie: si apre la
+  stampa del dispositivo e si sceglie "Salva come PDF" (su iPad/iPhone: Condividi → Salva in File).
+- I file hanno i numeri veri anche con la modalità privacy accesa, e restano sul dispositivo finché non li mandi tu.
+
+## Importare i movimenti da Trade Republic
+
+Nella pagina **Altro → Importa da Trade Republic** (codice in `agenti/importa.js`) si carica il file dei movimenti
+invece di scrivere a mano ogni acquisto.
+
+- **Che file serve**: il **CSV** dell'"Esportazione transazioni" dell'app di Trade Republic (disponibile dall'aprile 2026,
+  solo nell'app per telefono: Profilo → Estratti conto / Documenti → Esportazione transazioni → periodo → crea).
+  Gli estratti conto in PDF **non** vanno bene: solo il CSV.
+- **Cosa si prende**: acquisti, vendite e rate dei piani di accumulo (categoria `TRADING`, tipi `BUY`/`SELL`/piano;
+  anche le varianti tedesche e italiane, es. `Kauf`/`Verkauf`) dei titoli di `data/titoli.json`, riconosciuti da ISIN,
+  sigla o nome. Si saltano dividendi, interessi, carta, bonifici e ordini annullati, e la pagina dice quanti.
+- **Gli importi**: acquisto = importo + commissione (come "Importo pagato"); vendita = importo − commissione, tasse
+  escluse (come "Incassato"). Motivo: "Importato da Trade Republic".
+- **Prudenza**: Trade Republic non pubblica il formato esatto, che può cambiare. Le colonne si riconoscono dal nome
+  (inglese, tedesco o italiano), con virgola o punto e virgola, decimali col punto o con la virgola. Prima di aggiungere
+  c'è sempre un'**anteprima** (con un menu per scegliere il titolo giusto); i movimenti già presenti (stesso titolo,
+  giorno e quote) non si doppiano; vendite di quote comprate prima del periodo esportato fanno saltare quel titolo;
+  "Annulla l'importazione" rimette tutto com'era finché non ricarichi la pagina. Se il file non è riconosciuto, la pagina
+  elenca le colonne trovate.
+- Il file si legge sul dispositivo: non viene mandato da nessuna parte.
+
+## Senza internet
+
+La dashboard funziona anche **offline**, con gli ultimi dati scaricati. Lo fa `sw.js`, un *service worker*: un piccolo
+programma che il browser tiene accanto alla pagina e che salva una copia di ogni file pubblico scaricato (codice, stile,
+`data/*.json`, grafici dei titoli già aperti, caratteri).
+
+- **Con internet** chiede sempre prima il file nuovo al sito ("prima la rete") e aggiorna la copia: la pagina è sempre
+  l'ultima versione (niente `app.js` vecchi tenuti in memoria). Delle versioni dello stesso file (`app.js?v=…`) tiene solo l'ultima.
+- **Senza internet** passa le copie salvate; in cima alla pagina compare l'avviso giallo "Sei offline", con l'ora dei prezzi.
+  Le pagine e i grafici mai aperti prima non ci sono, finché non torna la rete.
+- Le copie sono solo di **file pubblici**: i dati personali restano nel `localStorage` (o nella cassaforte cifrata).
+- Funziona su https (il sito pubblicato) e su `localhost`; il workflow copia `sw.js` nel sito.
 
 ## Come viene pubblicato il sito
 

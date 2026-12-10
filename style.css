@@ -1916,3 +1916,191 @@ body.in-demo main {
 .barra-soldi-demo .pezzo-strategie, .soldi-strategie dt::before { background: var(--ambra); }
 #numeri-soldi-demo dt::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 .barra-soldi-demo .pezzo-attesa, .soldi-attesa dt::before { background: var(--ambra-sfondo); outline: 1px solid var(--ambra); outline-offset: -1px; }
+
+/* ---------- La pagina Altro e la cassaforte dei dati (agenti/altro.js, agenti/cassaforte.js) ---------- */
+
+/* Mentre la pagina è bloccata si vede SOLO la schermata di sblocco: menu, striscia e pagine spariscono */
+body.bloccata > :not(.schermata-blocco):not(dialog) { display: none !important; }
+body.bloccata { padding: 0; }
+.schermata-blocco {
+  min-height: 100vh; display: grid; place-items: center;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+}
+.scatola-blocco {
+  width: min(380px, 100%); display: grid; gap: 12px; text-align: center;
+  background: var(--carta); border: 1px solid var(--bordo); border-radius: 12px; padding: 28px 20px 18px;
+}
+.scatola-blocco h1 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.scatola-blocco .suggerimento { margin: 0; font-size: 13px; }
+.scatola-blocco .lucchetto { width: 44px; height: 44px; margin: 0 auto; fill: none; stroke: var(--accento); stroke-width: 1.6; stroke-linejoin: round; }
+.scatola-blocco .pulsante { padding: 11px 16px; font-size: 15px; }
+.modulo-sblocco { padding: 0; gap: 10px; text-align: left; }
+.azioni-blocco { margin: 4px 0 0; display: flex; flex-direction: column; gap: 10px; align-items: center; font-size: 13px; }
+
+/* L'avviso rosso "se dimentichi la password i dati sono persi" */
+.avviso-pericolo {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--rosso-sfondo); color: var(--testo); border-left: 3px solid var(--rosso);
+}
+.modulo-sicurezza { padding: 0; gap: 10px; }
+.modulo-sicurezza .pulsante { justify-self: start; }
+/* Una casella da spuntare con la sua frase accanto */
+.riga-spunta { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--testo); }
+.riga-spunta input { width: 18px; height: 18px; flex: none; margin: 1px 0 0; padding: 0; accent-color: var(--accento); }
+.pulsanti-riga { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.stato-protezione { margin: 0 0 8px; font-size: 14px; }
+.pallino-ok { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--verde); vertical-align: 1px; }
+#vista-altro .riquadro .suggerimento { font-size: 13px; line-height: 1.45; }
+#finestra-password .suggerimento { margin: 0; font-size: 13px; }
+
+/* ---------- La modalità privacy (app.js): l'occhio in alto a destra ---------- */
+/* Sta sopra la striscia dei prezzi, alla sua destra; la striscia lascia libero lo spazio */
+.tasti-rapidi {
+  position: fixed; z-index: 31; top: var(--barra-di-stato); right: 0;
+  height: var(--altezza-striscia); display: flex; align-items: center; gap: 2px;
+  padding: 0 max(8px, env(safe-area-inset-right)) 0 8px;
+  background: var(--sfondo); border-bottom: 1px solid var(--bordo); border-left: 1px solid var(--bordo);
+}
+.striscia { padding-right: calc(52px + env(safe-area-inset-right)); }
+.tasto-rapido {
+  width: 34px; height: 30px; display: grid; place-items: center; padding: 0;
+  border: none; border-radius: 6px; background: none; color: var(--testo-tenue); cursor: pointer;
+}
+.tasto-rapido svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tasto-rapido .occhio-chiuso { display: none; }
+.tasto-rapido[aria-pressed="true"] { background: var(--carta-2); color: var(--accento); }
+.tasto-rapido[aria-pressed="true"] .occhio-aperto { display: none; }
+.tasto-rapido[aria-pressed="true"] .occhio-chiuso { display: block; }
+
+/* ---------- L'avviso "sei offline" (app.js, sw.js) ---------- */
+.avviso-offline {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--ambra-sfondo); color: var(--testo); border-left: 3px solid var(--ambra);
+}
+
+/* ---------- Il rapporto da stampare o salvare in PDF (agenti/esporta.js) ---------- */
+/* Sullo schermo non si vede mai; nella stampa si vede SOLO lui, nero su bianco */
+.rapporto-stampa { display: none; }
+@media print {
+  body.in-stampa { background: #fff; color: #000; padding: 0; }
+  body.in-stampa > :not(.rapporto-stampa) { display: none !important; }
+  body.in-stampa .rapporto-stampa { display: block; font-family: var(--carattere); font-size: 10pt; color: #000; }
+  .rapporto-stampa h1 { font-size: 18pt; margin: 0 0 4pt; }
+  .rapporto-stampa h2 { font-size: 11pt; color: #000; letter-spacing: 0.04em; margin: 16pt 0 6pt; }
+  .rapporto-stampa .sotto-rapporto, .rapporto-stampa .piede-rapporto { color: #555; font-size: 9pt; margin: 0 0 8pt; }
+  .rapporto-stampa .riepilogo-rapporto { font-size: 12pt; font-weight: 600; margin: 8pt 0; }
+  .tabella-rapporto { width: 100%; border-collapse: collapse; font-size: 9pt; }
+  .tabella-rapporto th, .tabella-rapporto td { border-bottom: 1px solid #ccc; padding: 3pt 4pt; text-align: left; vertical-align: top; }
+  .tabella-rapporto th { font-size: 8pt; text-transform: uppercase; color: #333; }
+  .tabella-rapporto .destra { text-align: right; white-space: nowrap; font-family: var(--carattere-numeri); }
+  .tabella-rapporto tr { break-inside: avoid; }
+  .rapporto-stampa .piede-rapporto { margin-top: 14pt; }
+}
+
+/* ---------- L'importazione da Trade Republic (agenti/importa.js) ---------- */
+#file-import { padding: 8px; font-size: 14px; }
+.anteprima-import { margin-top: 10px; }
+.anteprima-import .menu-import { padding: 6px 8px; font-size: 14px; min-width: 9rem; }
+.tabella-scorre { overflow-x: auto; }
+#esito-import { color: var(--testo); }
+
+/* ---------- Lo stato del sistema e l'avviso "prezzi fermi" (agenti/stato.js) ---------- */
+.avviso-fermo {
+  display: block; margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: var(--rosso-sfondo); color: var(--testo); border-left: 3px solid var(--rosso); text-decoration: none;
+}
+.avviso-fermo .link-avviso { color: var(--accento); white-space: nowrap; }
+.frase-stato { margin: 0 0 4px; padding: 10px 12px; border-radius: 6px; font-size: 14px; line-height: 1.45; border-left: 3px solid; }
+.frase-stato.verde { background: var(--verde-sfondo); border-color: var(--verde); }
+.frase-stato.giallo { background: var(--ambra-sfondo); border-color: var(--ambra); }
+.frase-stato.rosso { background: var(--rosso-sfondo); border-color: var(--rosso); }
+.tabella-stato td { vertical-align: top; padding-top: 8px; padding-bottom: 8px; }
+.tabella-stato td.numero, .tabella-stato td.tenue { font-size: 12px; white-space: normal; }
+.stato-riga { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 13px; }
+.pallino-stato { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--testo-tenue); flex: none; }
+.verde > .pallino-stato, .pallino-stato.verde { background: var(--verde); }
+.giallo > .pallino-stato, .pallino-stato.giallo { background: var(--ambra); }
+.rosso > .pallino-stato, .pallino-stato.rosso { background: var(--rosso); }
+.grigio > .pallino-stato, .pallino-stato.grigio { background: var(--bordo); }
+.elenco-stato { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.5; }
+.elenco-stato li + li { margin-top: 4px; }
+#avvisi-stato { font-size: 12px; color: var(--testo-tenue); word-break: break-word; }
+.elenco-giri { list-style: none; margin: 0; padding: 0; font-size: 12px; }
+.giro-stato { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--bordo); }
+.pallini-giro { display: inline-flex; gap: 4px; }
+/* L'elenco delle altre pagine nella pagina Altro */
+.elenco-pagine { display: grid; gap: 8px; }
+@media (min-width: 700px) { .elenco-pagine { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.elenco-pagine a { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; color: var(--testo); text-decoration: none; }
+.elenco-pagine a span { font-size: 12px; color: var(--testo-tenue); }
+.elenco-pagine a:hover { border-color: var(--accento); }
+a.indietro { display: inline-block; margin-bottom: 8px; text-decoration: none; font-size: 14px; }
+
+/* ---------- La modalità ospite (agenti/ospite.js): barra viola sempre visibile ---------- */
+.barra-ospite {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 6px; font-size: 13px; line-height: 1.45;
+  background: color-mix(in srgb, var(--linea-mm200) 18%, var(--carta)); border-left: 3px solid var(--linea-mm200);
+  position: sticky; top: calc(var(--sotto-striscia) + 6px); z-index: 15;
+}
+.azioni-blocco .link { font-size: 13px; }
+
+/* ---------- La pagina "Il progetto" (agenti/progetto.js) ---------- */
+.presentazione { margin: 4px 0 12px; padding: 22px 18px; border: 1px solid var(--bordo); border-radius: 10px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accento) 14%, var(--carta)), var(--carta)); }
+.presentazione h1 { margin: 6px 0 10px; font-size: clamp(1.35rem, 4vw, 1.9rem); line-height: 1.2; letter-spacing: -0.01em; }
+.sottotitolo-progetto { margin: 0 0 14px; font-size: 15px; line-height: 1.55; max-width: 60em; }
+.presentazione .pulsante { text-decoration: none; display: inline-block; }
+.griglia-funzioni { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.griglia-funzioni div { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; }
+.griglia-funzioni span { font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.elenco-progetto { margin: 0; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+.elenco-progetto li + li { margin-top: 6px; }
+
+/* ---------- La pagina "Impara" (agenti/impara.js) ---------- */
+.tasto-info.finto { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; font-size: 11px; vertical-align: middle; cursor: default; }
+.elenco-lezioni { display: grid; gap: 10px; margin: 12px 0; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.scheda-lezione {
+  display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; padding: 14px; border: 1px solid var(--bordo);
+  border-radius: 10px; background: var(--carta); color: var(--testo); text-decoration: none;
+}
+.scheda-lezione:hover { border-color: var(--accento); }
+.numero-lezione {
+  grid-row: span 3; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+  border-radius: 50%; background: color-mix(in srgb, var(--accento) 15%, var(--carta)); color: var(--accento); font-weight: 700;
+}
+.riassunto-lezione { font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.durata-lezione { font-size: 12px; }
+.testata-lezione { margin: 4px 0 12px; }
+.testata-lezione .titolo-pagina { margin-top: 4px; }
+.corpo-lezione { font-size: 15px; line-height: 1.65; max-width: 46em; }
+.corpo-lezione h3 { margin: 18px 0 4px; font-size: 16px; text-transform: none; letter-spacing: 0; color: var(--testo); }
+.corpo-lezione p { margin: 8px 0; }
+.corpo-lezione > :first-child { margin-top: 0; }
+.punti-lezione { margin: 8px 0; padding-left: 20px; }
+.punti-lezione li + li { margin-top: 6px; }
+.termine-lezione { font-weight: 600; }
+.corpo-lezione .tasto-glossario { width: 20px; height: 20px; font-size: 11px; vertical-align: 1px; }
+.esempio-lezione, .avviso-lezione, .dove-lezione { padding: 10px 12px; border-radius: 6px; border-left: 3px solid; font-size: 14px; }
+.esempio-lezione { background: color-mix(in srgb, var(--accento) 10%, var(--carta)); border-color: var(--accento); }
+.avviso-lezione { background: var(--ambra-sfondo); border-color: var(--ambra); }
+.dove-lezione { background: var(--carta-2); border-color: var(--bordo); color: var(--testo-tenue); margin-top: 18px !important; }
+.domanda-lezione { margin: 0 0 10px; font-weight: 600; line-height: 1.5; }
+.risposte-lezione { display: grid; gap: 8px; }
+.risposta-lezione {
+  text-align: left; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 8px; background: var(--carta-2);
+  color: var(--testo); font: inherit; font-size: 14px; cursor: pointer;
+}
+.risposta-lezione:disabled { cursor: default; opacity: 0.75; }
+.risposta-lezione.giusta { border-color: var(--verde); background: var(--verde-sfondo); opacity: 1; }
+.risposta-lezione.sbagliata { border-color: var(--rosso); background: var(--rosso-sfondo); opacity: 1; }
+.esito-lezione { margin: 10px 0 0; font-size: 14px; line-height: 1.5; }
+.naviga-lezioni { display: flex; justify-content: space-between; gap: 12px; margin: 14px 0; }
+.naviga-lezioni a { text-decoration: none; }
+#lezione-dopo { margin-left: auto; text-align: right; }
+.glossario-completo { margin: 0; display: grid; gap: 10px; }
+@media (min-width: 900px) { .glossario-completo { grid-template-columns: 1fr 1fr; column-gap: 24px; } }
+.voce-glossario dt { font-weight: 600; font-size: 14px; }
+.voce-glossario dd { margin: 2px 0 0; font-size: 13px; color: var(--testo-tenue); line-height: 1.45; }
+.voce-glossario dd a, .fumetto-glossario .link-lezione { white-space: nowrap; }
+.fumetto-glossario .link-lezione { display: inline-block; margin-top: 6px; font-size: 13px; }

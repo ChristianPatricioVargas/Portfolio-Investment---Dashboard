@@ -80,14 +80,14 @@ function pulisciDemo(dati) {
 
 function caricaDemo() {
   try {
-    return pulisciDemo(JSON.parse(localStorage.getItem(CHIAVE_DEMO) || "{}"));
+    return pulisciDemo(JSON.parse(memoria.leggi(CHIAVE_DEMO) || "{}"));
   } catch (errore) {
     return pulisciDemo({});
   }
 }
 
 function salvaDemo() {
-  try { localStorage.setItem(CHIAVE_DEMO, JSON.stringify(demo)); } catch (errore) { /* pazienza */ }
+  try { memoria.scrivi(CHIAVE_DEMO, JSON.stringify(demo)); } catch (errore) { /* pazienza */ }
 }
 
 // ---------- Che cosa si può comprare, e a che prezzo (in euro) ----------
@@ -354,6 +354,7 @@ function disegnaSchedeDemo(v) {
 
 // 0.001234 → "0,001234"; 12.5 → "12,5": quante quote, senza zeri inutili
 function quantitaDemo(n) {
+  if (privacy) return NASCOSTO;   // modalità privacy (app.js)
   const cifre = n >= 100 ? 2 : n >= 1 ? 4 : 6;
   return n.toLocaleString("it-IT", { maximumFractionDigits: cifre });
 }

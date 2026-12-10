@@ -42,7 +42,15 @@ function strumentiCripto() {
 // scorrono analisi.titoli guardano il gruppo ("portafoglio", "watchlist"), quindi le cripto non finiscono altrove.
 function unisciSchedeCripto() {
   for (const [sigla, s] of Object.entries((datiCripto || {}).schede || {})) {
-    if (analisi.titoli[sigla] && analisi.titoli[sigla].gruppo !== "cripto") continue;     // mai sopra un titolo vero
+    const vera = analisi.titoli[sigla];
+    // Una criptovaluta del TUO portafoglio (data/titoli.json): la sua scheda degli agenti resta, e in più
+    // riceve le informazioni della pagina Mercato (descrizione, monete in circolazione...)
+    if (vera && vera.gruppo === "portafoglio" && /^cripto/i.test(vera.tipo || "")) {
+      vera.cripto = s;
+      if (!vera.tecnica) vera.tecnica = s.tecnica;
+      continue;
+    }
+    if (vera && vera.gruppo !== "cripto") continue;     // mai sopra un titolo vero
     analisi.titoli[sigla] = { nome: s.nome || sigla, tipo: "Cripto", gruppo: "cripto", tecnica: s.tecnica, cripto: s };
   }
 }
@@ -51,6 +59,25 @@ function unisciSchedeCripto() {
 function mercatoCripto(sigla) {
   const s = ((datiCripto || {}).schede || {})[sigla];
   return s ? ((datiCripto || {}).mercati || []).find((m) => m.id === s.id) || null : null;
+}
+
+// Le criptovalute del TUO portafoglio: GitHub ne scarica il prezzo con quelli delle azioni, ma solo nei giorni
+// di Borsa. Le cripto si scambiano sempre: se il prezzo di CoinGecko (aggiornato ogni 30 minuti, anche nel fine
+// settimana) è più recente, usiamo quello. "chiusuraIeri" diventa il prezzo di 24 ore fa, così "oggi" = ultime 24 ore.
+function aggiornaPrezziCripto() {
+  const d = datiCripto || {};
+  if (!d.mercatiAggiornati) return;
+  for (const t of titoli.filter((x) => eCripto(x.ticker))) {
+    const m = (d.mercati || []).find((x) => `${String(x.sigla).toUpperCase()}-EUR` === t.ticker);
+    const vecchio = prezzi[t.ticker];
+    if (!m || !(m.prezzo > 0) || (vecchio && vecchio.orario && vecchio.orario >= d.mercatiAggiornati)) continue;
+    prezzi[t.ticker] = {
+      prezzo: m.prezzo,
+      chiusuraIeri: typeof m.oggi === "number" && m.oggi > -1 ? m.prezzo / (1 + m.oggi) : (vecchio || {}).chiusuraIeri || m.prezzo,
+      borsa: "CoinGecko",
+      orario: d.mercatiAggiornati,
+    };
+  }
 }
 
 // Dal conto demo alla sigla e ritorno: "cripto:bitcoin" ↔ "BTC-EUR" (null se la cripto non ha una scheda)
@@ -202,10 +229,15 @@ const SEZIONI_SOLO_AZIENDE = ["sezione-profilo", "sezione-statistiche", "sezione
 
 function disegnaSchedaCripto() {
   const voce = analisi.titoli[tickerAperto];
-  const cripto = voce && voce.gruppo === "cripto";
-  $("sezione-info-cripto").hidden = !cripto;
+  const cripto = eCripto(tickerAperto);
+  $("sezione-info-cripto").hidden = !cripto || !voce || !voce.cripto;
   if (!cripto) return;
   for (const id of SEZIONI_SOLO_AZIENDE) $(id).hidden = true;
+  // Se la possiedi, in alto ci sono il TUO valore e i tuoi numeri (app.js): qui aggiungiamo solo "Le informazioni"
+  if (!voce || !voce.cripto || posizioni.some((p) => p.ticker === tickerAperto)) {
+    if (voce && voce.cripto) disegnaInfoCripto(voce.cripto);
+    return;
+  }
   const s = voce.cripto || {};
   const m = mercatoCripto(tickerAperto);
   const d = datiCripto || {};
@@ -228,8 +260,12 @@ function disegnaSchedaCripto() {
 
   // Senza grafico (Yahoo non ha questa moneta) lo diciamo, invece di promettere che arriverà
   if (!voce.tecnica) $("attesa-tecnico").textContent = "Yahoo Finance non ha i prezzi passati di questa criptovaluta: niente grafico e niente analisi tecnica.";
+  disegnaInfoCripto(s);
+}
 
-  // Le informazioni
+// Il riquadro "Le informazioni" di una criptovaluta: descrizione, monete, massimo di sempre
+function disegnaInfoCripto(s) {
+  const info = s.info || {};
   $("descrizione-cripto").textContent = s.descrizione || "La descrizione arriverà con uno dei prossimi giri automatici.";
   const numeri = $("numeri-info-cripto");
   numeri.innerHTML = "";

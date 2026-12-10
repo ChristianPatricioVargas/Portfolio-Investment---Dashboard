@@ -69,7 +69,7 @@ jobs:
           SITO: ${{ steps.pages.outputs.base_url }}
         run: |
           mkdir -p data
-          for nome in prezzi storico intraday allarmi notizie analisi serie ai riassunti mappa anagrafica mercato cripto; do
+          for nome in prezzi storico intraday allarmi notizie analisi serie ai riassunti mappa anagrafica mercato cripto stato; do
             # "?t=..." evita di ricevere una copia vecchia dalla memoria di GitHub
             if curl -fsSL "$SITO/data/$nome.json?t=$(date +%s)" -o "/tmp/$nome.json" \
                && python3 -c "import json, sys; json.load(open(sys.argv[1]))" "/tmp/$nome.json" 2>/dev/null; then
@@ -90,6 +90,7 @@ jobs:
           fi
 
       - name: Scarica prezzi e notizie, controlla gli allarmi
+        id: prezzi
         # Nei giri "solo cripto" (minuti 22 e 52) le azioni non si toccano
         if: github.event.schedule != '22,52 * * * *'
         # Se Yahoo un giorno non risponde, pubblichiamo comunque il sito con gli ultimi dati
@@ -101,6 +102,7 @@ jobs:
           PROVA_NOTIFICA: ${{ inputs.prova_notifica }}
 
       - name: Fai lavorare gli agenti (due volte al giorno)
+        id: agenti
         if: github.event.schedule != '22,52 * * * *'
         # Se una fonte non risponde, il sito esce comunque con le analisi del giorno prima
         continue-on-error: true
@@ -134,6 +136,7 @@ jobs:
           fi
 
       - name: Prepara profili e concorrenti delle aziende (il biografo)
+        id: profili
         if: github.event.schedule != '22,52 * * * *'
         # Nei due giri degli agenti (o con il pulsante "profili"): tutte le aziende il cui profilo ha più di
         # una settimana, in un colpo solo. È un passo a parte con il suo tempo massimo, così non rallenta
@@ -153,6 +156,7 @@ jobs:
           fi
 
       - name: Prepara la pagina Mercato (mappa, paura e avidità, numeri dell'economia)
+        id: mercato
         if: github.event.schedule != '22,52 * * * *'
         # Ogni giro: i prezzi delle ~600 aziende della mappa, a gruppi di 20.
         # Nei due giri degli agenti anche il lavoro lento: elenchi degli indici e loghi/capitalizzazioni da Finnhub.
@@ -170,6 +174,7 @@ jobs:
           fi
 
       - name: Aggiorna le criptovalute (blocco Criptovalute di Mercato, schede e conto demo)
+        id: cripto
         # A ogni giro, anche in quelli "solo cripto". Se CoinGecko o Yahoo non rispondono restano i dati di prima.
         continue-on-error: true
         timeout-minutes: 8    # una volta al giorno rifà anche grafici e analisi delle dieci schede
@@ -178,6 +183,21 @@ jobs:
           # che a volte rifiuta le richieste dai server di GitHub: allora restano i prezzi del giro prima.
           COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
         run: python3 scripts/aggiorna_cripto.py
+
+      - name: Scrivi lo stato del sistema (per la pagina "Stato del sistema")
+        # Annota com'è andato ogni passo di questo giro (ok, errore, saltato) e quando sono stati aggiornati i dati.
+        # "outcome" è l'esito vero, anche per i passi con continue-on-error (che non fermano il giro).
+        if: always()
+        continue-on-error: true
+        env:
+          ESITO_PREZZI: ${{ steps.prezzi.outcome }}
+          ESITO_AGENTI: ${{ steps.agenti.outcome }}
+          ESITO_PROFILI: ${{ steps.profili.outcome }}
+          ESITO_MERCATO: ${{ steps.mercato.outcome }}
+          ESITO_CRIPTO: ${{ steps.cripto.outcome }}
+          EVENTO: ${{ github.event_name }}
+          ORARIO: ${{ github.event.schedule }}
+        run: python3 scripts/stato_sistema.py
 
       - name: Controlla che ci siano i prezzi
         run: |
@@ -196,6 +216,7 @@ jobs:
           cp -r agenti _site/agenti
           cp -r icone _site/icone           # le icone per la schermata Home
           cp manifest.webmanifest _site/    # nome e icone della dashboard per Android
+          cp sw.js _site/                   # il servizio offline: tiene le copie per usare la pagina senza internet
           cp -r librerie _site/librerie   # la libreria dei grafici (Lightweight Charts)
           cp -r data _site/data
           # I grafici dei titoli anche in un unico pacchetto: serve solo al prossimo giro per recuperarli

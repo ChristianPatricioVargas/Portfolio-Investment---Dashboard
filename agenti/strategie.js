@@ -166,14 +166,14 @@ function pulisciStrategie(dati) {
 
 function caricaStrategie() {
   try {
-    return pulisciStrategie(JSON.parse(localStorage.getItem(CHIAVE_STRATEGIE) || "{}"));
+    return pulisciStrategie(JSON.parse(memoria.leggi(CHIAVE_STRATEGIE) || "{}"));
   } catch (errore) {
     return pulisciStrategie({});
   }
 }
 
 function salvaStrategie() {
-  try { localStorage.setItem(CHIAVE_STRATEGIE, JSON.stringify(strategie)); } catch (errore) { /* pazienza */ }
+  try { memoria.scrivi(CHIAVE_STRATEGIE, JSON.stringify(strategie)); } catch (errore) { /* pazienza */ }
 }
 
 // Per cosa è pensata una strategia: azioni ed ETF, criptovalute o tutte e due. Le due cose si muovono in modo molto

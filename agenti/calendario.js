@@ -70,7 +70,7 @@ function eventiCalendario(giorniAvanti) {
       eventi.push({ giorno: d.data, tipo: "dividendo", ticker: p.ticker, indicativo: Boolean(d.stima),
         titolo: `${nomeCorto(p.ticker)} stacca il dividendo`,
         testo: `${d.stima ? "Stima" : "Annunciato"}: ${prezzoIn(d.importo, (scheda.dividendi || {}).valuta)} per azione` +
-          (incasso ? `, per te circa ${prezzoIn(incasso.netto, incasso.valuta)} netti.` : ".") });
+          (incasso ? `, per te circa ${importoMio(incasso.netto, incasso.valuta)} netti.` : ".") });
     }
   }
   // Gli eventi trovati dall'AI nelle notizie dei tuoi titoli (data/riassunti.json)

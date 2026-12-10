@@ -17,6 +17,7 @@ data/mappa.json
 data/anagrafica.json
 data/mercato.json
 data/cripto.json
+data/stato.json
 data/grafici/
 data/grafici.tar.gz
 _site/

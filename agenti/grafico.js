@@ -614,11 +614,11 @@ function pulisciDisegni(dati) {
 }
 
 function caricaDisegni() {
-  try { disegni = pulisciDisegni(JSON.parse(localStorage.getItem(CHIAVE_DISEGNI) || "{}")); } catch (errore) { disegni = {}; }
+  try { disegni = pulisciDisegni(JSON.parse(memoria.leggi(CHIAVE_DISEGNI) || "{}")); } catch (errore) { disegni = {}; }
 }
 
 function salvaDisegni() {
-  try { localStorage.setItem(CHIAVE_DISEGNI, JSON.stringify(disegni)); } catch (errore) { /* memoria piena: pazienza */ }
+  try { memoria.scrivi(CHIAVE_DISEGNI, JSON.stringify(disegni)); } catch (errore) { /* memoria piena: pazienza */ }
 }
 
 // I disegni della pagina vera e quelli della pagina DEMO sono separati:

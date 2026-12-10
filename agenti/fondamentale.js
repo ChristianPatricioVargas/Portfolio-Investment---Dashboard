@@ -7,6 +7,12 @@
 // Questo file contiene solo funzioni: le chiama app.js quando disegna la pagina.
 
 const TASSA_PLUSVALENZE = 0.26;   // in Italia: 26% sul guadagno
+const TASSA_CRIPTO = 0.33;        // sulle criptovalute: 33% dal 2026 (era 26%)
+
+// L'aliquota sul guadagno di un titolo: 33% per le criptovalute, 26% per azioni ed ETF
+function aliquotaPlusvalenza(ticker) {
+  return eCripto(ticker) ? TASSA_CRIPTO : TASSA_PLUSVALENZE;
+}
 const COMMISSIONE_VENDITA = 1;    // Trade Republic: 1 € a operazione
 const VICINO_AL_TARGET = 0.05;    // "vicino al target" = mancano meno del 5%
 
@@ -25,11 +31,19 @@ function numeroIt(numero, decimali = 1) {
 
 // Un prezzo nella valuta del titolo: (182.5, "USD") → "182,50 USD". Per gli euro usa "€".
 // Sotto 1 (qualche criptovaluta) servono più cifre: 0,06015 €, non 0,06 €.
+// Un importo TUO (es. il dividendo che incasseresti con le tue quote): come prezzoIn, ma con la modalità
+// privacy accesa (app.js) diventa "••• €"
+function importoMio(numero, valuta) {
+  if (privacy) return NASCOSTO + " " + (!valuta || valuta === "EUR" ? "€" : valuta);
+  return prezzoIn(numero, valuta);
+}
+
 function prezzoIn(numero, valuta) {
   if (typeof numero === "number" && Math.abs(numero) > 0 && Math.abs(numero) < 1) {
     return numero.toLocaleString("it-IT", { maximumSignificantDigits: 4 }) + " " + (!valuta || valuta === "EUR" ? "€" : valuta);
   }
-  if (!valuta || valuta === "EUR") return euro(numero);
+  // I prezzi di Borsa sono pubblici: si vedono anche con la modalità privacy (per questo non usiamo euro())
+  if (!valuta || valuta === "EUR") return formatoEuro.format(numero);
   return numeroIt(numero, numero >= 1000 ? 0 : 2) + " " + valuta;
 }
 
@@ -159,6 +173,10 @@ function disegnaFondamentali() {
     p.textContent = testo;
     corpo.appendChild(p);
   };
+  if (eCripto(tickerAperto)) {
+    return messaggio("Una criptovaluta non è un'azienda: non ha utili, debiti o trimestrali. Il suo prezzo dipende solo da quanto " +
+      "la gente è disposta a pagarla.");
+  }
   if (info.tipo === "ETF") {
     return messaggio("Un ETF contiene migliaia di aziende: non ha utili, debiti o target suoi. " +
       "Nella tua strategia è un investimento di lungo termine: qui conta l'andamento, non la singola trimestrale.");
@@ -222,7 +240,7 @@ function serveTesi(ticker) {
 
 function caricaTesi() {
   try {
-    return pulisciTesi(JSON.parse(localStorage.getItem(CHIAVE_TESI) || "{}"));
+    return pulisciTesi(JSON.parse(memoria.leggi(CHIAVE_TESI) || "{}"));
   } catch (errore) {
     return {};
   }
@@ -230,7 +248,7 @@ function caricaTesi() {
 
 function salvaTesi() {
   try {
-    localStorage.setItem(CHIAVE_TESI, JSON.stringify(tesi));
+    memoria.scrivi(CHIAVE_TESI, JSON.stringify(tesi));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
@@ -372,7 +390,7 @@ function disegnaTesi() {
     estremi.innerHTML = "<span></span><span></span><span></span>";
     const [sinistra, centro, destra] = estremi.children;
     sinistra.textContent = "Prezzo medio " + euro(a.medio);
-    centro.textContent = "Ora " + euro(a.prezzo);
+    centro.textContent = "Ora " + formatoEuro.format(a.prezzo);   // prezzo di Borsa: pubblico
     destra.textContent = "Target " + euro(a.target);
     const frase = document.createElement("p");
     frase.className = "testo-tesi";
@@ -482,7 +500,7 @@ function eliminaTesi() {
 // ---------- 3. "Se vendo oggi" ----------
 // incasso        = quote × prezzo − 1 € di commissione
 // plusvalenza    = incasso − quanto avevi pagato (commissioni d'acquisto incluse)
-// tasse          = 26% della plusvalenza (zero se sei in perdita)
+// tasse          = 26% della plusvalenza, 33% per le criptovalute (zero se sei in perdita)
 // netto in tasca = incasso − tasse
 
 function calcolaVendita(posizione, prezzo) {
@@ -490,7 +508,7 @@ function calcolaVendita(posizione, prezzo) {
   const lordo = t.quote * prezzo;
   const incasso = lordo - COMMISSIONE_VENDITA;
   const plusvalenza = incasso - t.investito;
-  const tasse = Math.max(0, plusvalenza) * TASSA_PLUSVALENZE;
+  const tasse = Math.max(0, plusvalenza) * aliquotaPlusvalenza(posizione.ticker);
   const netto = incasso - tasse;
   return { lordo, plusvalenza, tasse, netto, guadagnoNetto: netto - t.investito, investito: t.investito };
 }
@@ -516,7 +534,7 @@ function disegnaSeVendo() {
   riga("Valore di oggi", euro(v.lordo));
   riga("Commissione di vendita", euro(-COMMISSIONE_VENDITA));
   riga(v.plusvalenza >= 0 ? "Plusvalenza (guadagno tassabile)" : "Minusvalenza (perdita)", euro(v.plusvalenza, true));
-  riga("Tasse (26%)", v.tasse > 0 ? euro(-v.tasse) : "nessuna");
+  riga(`Tasse (${Math.round(aliquotaPlusvalenza(posizione.ticker) * 100)}%)`, v.tasse > 0 ? euro(-v.tasse) : "nessuna");
   riga("Netto in tasca", euro(v.netto), "totale-riga");
   riga("Guadagno netto", `${euro(v.guadagnoNetto, true)} · ${percentuale(v.guadagnoNetto / v.investito)}`,
     "totale-riga " + classeColore(v.guadagnoNetto));

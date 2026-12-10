@@ -16,7 +16,7 @@ const STRATEGIA = [
   "ETF (FTSE All-World, MSCI World Small Cap): lungo termine, non li vendo per i cali.",
   "Azioni: medio termine. Compro grandi aziende scese molto ma con fondamentali solidi, vendo vicino al target price degli analisti a 12 mesi, poi passo a un'altra azienda simile.",
   "Esco se cambiano i fondamentali (trimestrale debole, utili sotto le attese, problemi gravi), non solo per un calo di prezzo.",
-  "Tasse: 26% sulle plusvalenze, 1 € di commissione per operazione.",
+  "Tasse: 26% sulle plusvalenze (33% sulle criptovalute), 1 € di commissione per operazione.",
 ];
 
 // I numeri di tutto il portafoglio. "completo" è false se manca il prezzo di qualche titolo.
@@ -100,7 +100,7 @@ function disegnaStriscia() {
   const sigle = posizioni.length ? posizioni.map((p) => p.ticker) : titoli.map((t) => t.ticker);
   for (const ticker of sigle) {
     const p = prezzi[ticker];
-    if (p) voce(ticker.split(".")[0], numeroIt(p.prezzo, 2), p.chiusuraIeri ? p.prezzo / p.chiusuraIeri - 1 : null, () => vaiAlTitolo(ticker));
+    if (p) voce(siglaCorta(ticker), numeroIt(p.prezzo, 2), p.chiusuraIeri ? p.prezzo / p.chiusuraIeri - 1 : null, () => vaiAlTitolo(ticker));
   }
   for (const m of mercati) voce(m.nome, numeroIt(m.valore, m.cifre), m.ieri ? m.valore / m.ieri - 1 : null);
   if (controllatiIl) striscia.appendChild(crea("span", "ora-striscia", "aggiornato " + momento(controllatiIl)));
@@ -148,7 +148,7 @@ function disegnaGraficoOggi() {
   const riga = $("oggi-riga-grafico");
   riga.innerHTML = "";
   riga.append(crea("b", "", infoTitolo(tickerGraficoOggi).nome));
-  if (p) riga.append(crea("span", "numero", euro(p.prezzo)));
+  if (p) riga.append(crea("span", "numero", formatoEuro.format(p.prezzo)));   // prezzo di Borsa: pubblico, visibile anche con la privacy
   if (p && p.chiusuraIeri) riga.append(crea("span", "numero " + classeColore(p.prezzo / p.chiusuraIeri - 1), testoVariazione(p.prezzo / p.chiusuraIeri - 1)));
   if (t) riga.append(crea("span", "tenue", `RSI ${numeroIt(t.rsi ?? 0, 0)} · ${percUno(t.dalMassimo, true)} dal massimo dell'anno`));
   // Per aprire la pagina completa del titolo (tesi, conti, notizie, rischi)
@@ -211,7 +211,7 @@ function cellaTesi(ticker) {
   const cella = crea("td", "cella-target");
   // ETF e cripto non hanno la scheda tesi
   if (!serveTesi(ticker)) {
-    cella.appendChild(crea("span", "tenue", infoTitolo(ticker).tipo === "ETF" ? "core · lungo termine" : "senza tesi"));
+    cella.appendChild(crea("span", "tenue", infoTitolo(ticker).tipo === "ETF" ? "core · lungo termine" : eCripto(ticker) ? "criptovaluta" : "senza tesi"));
     return cella;
   }
   const t = tesi[ticker];
@@ -334,7 +334,7 @@ function disegnaOggi() {
       ? posizioni.reduce((somma, p) => somma + calcolaVendita(p, prezzi[p.ticker].prezzo).netto, 0)
       : null;
     $("oggi-netto").textContent = netto === null ? "" : `netto se vendo tutto: ${euro(netto)}`;
-    $("oggi-netto").title = "Dopo tasse (26% sul guadagno) e 1 € di commissione per titolo";
+    $("oggi-netto").title = "Dopo tasse (26% sul guadagno, 33% sulle criptovalute) e 1 € di commissione per titolo";
     $("oggi-fonte").textContent = Object.keys(prezzi).length ? testoFonte(posizioni.map((p) => p.ticker)) : "";
   }
 
@@ -368,7 +368,7 @@ function disegnaOggi() {
     riga.append(nome,
       crea("td", "destra numero", c ? numeroIt(c.prezzo, 2) : "–"),
       crea("td", "destra numero " + (c && c.oggi !== null ? classeColore(c.oggi) : ""), c && c.oggi !== null ? percentuale(c.oggi) : "–"),
-      crea("td", "destra numero", c ? numeroIt(c.valore, 2) : "–"),
+      crea("td", "destra numero", c ? (privacy ? NASCOSTO : numeroIt(c.valore, 2)) : "–"),   // il valore è tuo: con la privacy si nasconde
       crea("td", "destra numero " + (c ? classeColore(c.gp) : ""), c ? percentuale(c.gpPerc) : "–"),
       cellaTesi(ticker));
   }
@@ -585,7 +585,7 @@ function testoPerAnalisi() {
 }
 
 async function copiaPerAnalisi() {
-  const testo = testoPerAnalisi();
+  const testo = senzaPrivacy(testoPerAnalisi);   // con i numeri veri anche se la privacy è accesa
   const esito = $("esito-copia");
   try {
     await navigator.clipboard.writeText(testo);

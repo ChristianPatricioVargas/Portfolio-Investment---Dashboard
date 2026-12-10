@@ -50,9 +50,41 @@ const $ = (id) => document.getElementById(id);
 
 // ---------- Formattazione dei numeri all'italiana ----------
 
+// ---------- La modalità privacy ----------
+// Un tocco sull'occhio in alto a destra nasconde tutti gli importi in euro e le quote: al loro posto "•••".
+// Restano visibili le percentuali (dicono come va, non quanto hai) e i prezzi dei grafici di Borsa.
+// Utile se qualcuno guarda lo schermo o se condividi una foto della pagina.
+// Tutti gli importi passano da euro(), euroTondo e quote(): basta che loro guardino questo interruttore.
+// La scelta resta salvata su questo dispositivo (non è un dato personale).
+let privacy = false;
+const NASCOSTO = "•••";
+
+// Fa un lavoro con gli importi VISIBILI anche se la privacy è accesa: serve ai testi da copiare
+// ("Copia per l'analisi"), che finiscono in una chat e devono avere i numeri veri.
+function senzaPrivacy(lavoro) {
+  const prima = privacy;
+  privacy = false;
+  try { return lavoro(); } finally { privacy = prima; }
+}
+
+function applicaPrivacy(accesa) {
+  privacy = accesa;
+  document.body.classList.toggle("privacy", accesa);
+  const tasto = $("tasto-privacy");
+  tasto.setAttribute("aria-pressed", String(accesa));
+  const testo = accesa ? "Mostra gli importi" : "Nascondi gli importi";
+  tasto.setAttribute("aria-label", testo);
+  tasto.title = testo;
+  try {
+    if (accesa) localStorage.setItem("privacy", "1");
+    else localStorage.removeItem("privacy");
+  } catch (errore) { /* non importa */ }
+}
+
 // Trasforma 1234.5 in "1.234,50 €"
 const formatoEuro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
 function euro(numero, conSegno = false) {
+  if (privacy) return NASCOSTO + " €";
   const testo = formatoEuro.format(numero);
   return conSegno && numero > 0 ? "+" + testo : testo;
 }
@@ -65,6 +97,7 @@ function percentuale(numero) {
 
 // Mostra le quote con tutti i decimali necessari (es. 1,234567)
 function quote(numero) {
+  if (privacy) return NASCOSTO;
   return numero.toLocaleString("it-IT", { maximumFractionDigits: 6 });
 }
 
@@ -94,6 +127,8 @@ function leggiNumero(testo) {
 // ---------- Salvataggio sul dispositivo ----------
 // localStorage è un piccolo "cassetto" del browser: ciò che ci metti
 // resta su questo iPad, anche se chiudi Safari.
+// I dati personali non si leggono direttamente dal cassetto ma da memoria.leggi/scrivi (agenti/cassaforte.js):
+// se hai messo una password, lì dentro sono cifrati.
 
 // Accetta sia il formato nuovo (con "acquisti") sia quello vecchio
 // ({ ticker, quote, investito, dataAcquisto }) e restituisce sempre quello nuovo.
@@ -139,10 +174,10 @@ function pulisciVendite(lista) {
 
 function caricaPosizioni() {
   try {
-    const nuovo = localStorage.getItem(CHIAVE_SALVATAGGIO);
+    const nuovo = memoria.leggi(CHIAVE_SALVATAGGIO);
     if (nuovo) return normalizza(JSON.parse(nuovo));
     // Prima volta con la versione nuova: convertiamo i dati vecchi (che restano anche lì, per sicurezza)
-    const vecchio = localStorage.getItem(CHIAVE_VECCHIA);
+    const vecchio = memoria.leggi(CHIAVE_VECCHIA);
     if (vecchio) {
       posizioni = normalizza(JSON.parse(vecchio));
       salvaPosizioni();
@@ -156,7 +191,7 @@ function caricaPosizioni() {
 
 function salvaPosizioni() {
   try {
-    localStorage.setItem(CHIAVE_SALVATAGGIO, JSON.stringify(posizioni));
+    memoria.scrivi(CHIAVE_SALVATAGGIO, JSON.stringify(posizioni));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
@@ -194,7 +229,7 @@ function pulisciChiuse(dati) {
 
 function caricaChiuse() {
   try {
-    return pulisciChiuse(JSON.parse(localStorage.getItem(CHIAVE_CHIUSE) || "[]"));
+    return pulisciChiuse(JSON.parse(memoria.leggi(CHIAVE_CHIUSE) || "[]"));
   } catch (errore) {
     return [];
   }
@@ -202,7 +237,7 @@ function caricaChiuse() {
 
 function salvaChiuse() {
   try {
-    localStorage.setItem(CHIAVE_CHIUSE, JSON.stringify(chiuse));
+    memoria.scrivi(CHIAVE_CHIUSE, JSON.stringify(chiuse));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
@@ -260,6 +295,11 @@ function calcola(posizione) {
   // Variazione di oggi: prezzo attuale rispetto alla chiusura di ieri
   const oggi = p.chiusuraIeri ? p.prezzo / p.chiusuraIeri - 1 : null;
   return { prezzo: p.prezzo, valore, gp, gpPerc, oggi };
+}
+
+// È una criptovaluta? ("Criptovaluta" in data/titoli.json, "Cripto" per le schede della pagina Mercato)
+function eCripto(ticker) {
+  return /^cripto/i.test(infoTitolo(ticker).tipo || "");
 }
 
 function infoTitolo(ticker) {
@@ -330,7 +370,7 @@ function disegna() {
     if (testoCampanelli(posizione.ticker)) riga2 += " · " + testoCampanelli(posizione.ticker);
 
     contenitore.appendChild(creaScheda({
-      sigla: info.ticker.split(".")[0], colori: info.colori, nome: info.nome, tipo: info.tipo, riga1, riga2,
+      sigla: siglaCorta(info.ticker), colori: info.colori, nome: info.nome, tipo: info.tipo, riga1, riga2,
       valore: r ? euro(r.valore) : "–", chip: r ? percentuale(r.gpPerc) : "in attesa", classeChip: r ? classeColore(r.gp) : "",
       tocco: () => vaiAlTitolo(posizione.ticker),
     }));
@@ -364,6 +404,7 @@ function disegna() {
   $("fonte-prezzi").textContent = Object.keys(prezzi).length ? testoFonte(tuoi) : "";
 
   disegnaStriscia();
+  aggiornaAvvisoFermo();   // l'avviso "prezzi fermi" in cima (agenti/stato.js)
   // Disegniamo il resto della vista che stai guardando
   disegnaVista();
 }
@@ -415,12 +456,21 @@ function creaScheda({ sigla, colori, nome, tipo, riga1, riga2, valore, chip, cla
 //   .../#titolo=SAP.DE    la pagina di un titolo (tuo, oppure della watchlist)
 //   .../#demo-titolo=SAP.DE  la pagina di un titolo nella versione DEMO (con la cornice rossa):
 //                         analisi degli agenti, la posizione del conto demo, i soli pallini demo
+//   .../#altro            sicurezza (password, Face ID), backup e le pagine di servizio (agenti/altro.js)
+//   .../#stato            lo stato del sistema: aggiornamenti e fonti (agenti/stato.js)
+//   .../#progetto         la presentazione del progetto e il feedback (agenti/progetto.js)
+//   .../#impara           il mini-corso; #impara=etf apre una lezione (agenti/impara.js)
 // Così il gesto "indietro" dell'iPad funziona come in un'app.
 
 let tickerAperto = null;          // il titolo di cui stai guardando la pagina (null = nessuno)
-let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo" o "titolo"
+let vistaAperta = "oggi";         // la pagina che stai guardando: "oggi", "portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro" o "titolo"
 let arrivatoDaDentro = false;     // true = sei arrivato al titolo toccandolo in un'altra pagina
 let titoloDemo = false;           // true = la pagina del titolo è quella DEMO (niente dati veri, solo il conto demo)
+
+// Le pagine che si aprono solo con il loro nome nell'indirizzo (oltre a "oggi", la pagina iniziale)
+const VISTE_SEMPLICI = ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo", "altro", "stato", "progetto", "impara"];
+// Le pagine di servizio che si aprono dalla pagina Altro: nel menu resta acceso "Altro"
+const VISTE_DI_ALTRO = ["stato", "progetto", "impara"];
 
 function vaiAlTitolo(ticker) {
   arrivatoDaDentro = true;
@@ -442,6 +492,10 @@ function disegnaVista() {
   else if (vistaAperta === "disciplina") disegnaDisciplina();
   else if (vistaAperta === "strumenti") disegnaStrumenti();
   else if (vistaAperta === "demo") disegnaDemo();         // agenti/demo.js
+  else if (vistaAperta === "altro") disegnaAltro();       // agenti/altro.js
+  else if (vistaAperta === "stato") disegnaStato();       // agenti/stato.js
+  else if (vistaAperta === "progetto") { /* testo fisso: niente da disegnare (agenti/progetto.js) */ }
+  else if (vistaAperta === "impara") disegnaImpara();     // agenti/impara.js
   else disegnaGrafico();
 }
 
@@ -460,7 +514,10 @@ function mostraVista() {
   if (ticker && !esiste && mappa === null) caricaMappa().then(() => { if (datiMappa(ticker)) mostraVista(); });
   if (!esiste) arrivatoDaDentro = false;
   tickerAperto = esiste ? ticker : null;
-  vistaAperta = tickerAperto ? "titolo" : ["portafoglio", "occasioni", "mercato", "disciplina", "strumenti", "demo"].includes(indirizzo) ? indirizzo : "oggi";
+  // Le lezioni: #impara = l'elenco, #impara=etf = una lezione (agenti/impara.js)
+  const lezione = indirizzo.match(/^impara(?:=([a-z]+))?$/);
+  lezioneAperta = lezione ? lezione[1] || null : null;
+  vistaAperta = tickerAperto ? "titolo" : lezione ? "impara" : VISTE_SEMPLICI.includes(indirizzo) ? indirizzo : "oggi";
 
   chiudiModulo();
   $("modulo-tesi").hidden = true;
@@ -472,13 +529,15 @@ function mostraVista() {
   $("vista-disciplina").hidden = vistaAperta !== "disciplina";
   $("vista-strumenti").hidden = vistaAperta !== "strumenti";
   $("vista-demo").hidden = vistaAperta !== "demo";
+  $("vista-altro").hidden = vistaAperta !== "altro";
+  for (const vista of VISTE_DI_ALTRO) $("vista-" + vista).hidden = vistaAperta !== vista;
   $("vista-titolo").hidden = vistaAperta !== "titolo";
   if (vistaAperta !== "titolo") document.body.classList.remove("dettaglio");   // pagina di nuovo stretta
   // La cornice rossa "DEMO": nella pagina Demo e nella pagina demo di un titolo, così non ti confondi mai
   const inDemo = vistaAperta === "demo" || titoloDemo;
   document.body.classList.toggle("in-demo", inDemo);
   $("etichetta-demo").hidden = !inDemo;
-  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === (titoloDemo ? "demo" : vistaAperta)));
+  document.querySelectorAll("#navigazione a").forEach((a) => a.classList.toggle("attivo", a.dataset.vista === (titoloDemo ? "demo" : VISTE_DI_ALTRO.includes(vistaAperta) ? "altro" : vistaAperta)));
   disegnaVista();
   window.scrollTo(0, 0);
 }
@@ -507,7 +566,7 @@ function disegnaParti() {
 
   // ---- In alto: sigla e nome ----
   const sigla = $("sigla-titolo");
-  sigla.textContent = info.ticker.split(".")[0].slice(0, 6);
+  sigla.textContent = siglaCorta(info.ticker).slice(0, 6);
   sigla.style.background = info.colori[0];
   sigla.style.color = info.colori[1];
   $("nome-titolo").textContent = info.nome;
@@ -555,7 +614,7 @@ function disegnaPosizione(posizione) {
     ["Quote", quote(t.quote)],
     ["Investito", euro(t.investito)],
     ["Prezzo medio", euro(t.prezzoMedio)],
-    ["Prezzo attuale", r ? euro(r.prezzo) : "–"],
+    ["Prezzo attuale", r ? formatoEuro.format(r.prezzo) : "–"],   // prezzo di Borsa: si vede anche con la privacy
     ["Oggi", r && r.oggi !== null ? percentuale(r.oggi) : "–"],
     ["Acquisti", String(posizione.acquisti.length)],
   ];
@@ -977,26 +1036,58 @@ function chiudiPosizione(posizione) {
 // linee disegnate sui grafici, operazioni chiuse, revisioni mensili (pagina Disciplina), gli importi
 // della pagina Strumenti (acquisti in programma, ripartizioni, simulazioni) e il conto con soldi finti
 // della pagina Demo (dalla versione 7), le tue strategie della pagina Strumenti (dalla versione 8).
+// Se hai protetto i dati con una password (pagina Altro), il backup è CIFRATO con la chiave dei dati,
+// a sua volta chiusa con la password: per ripristinarlo serve la password di quel momento.
 
 function datiPersonali() {
   return { versione: 8, posizioni, tesi, watchlist: watchlistLocale, disegni, chiuse, disciplina, strumenti, demo, strategie };
 }
 
 async function copiaBackup() {
-  const testo = JSON.stringify(datiPersonali());
+  if (modoMemoria === "ospite") return alert("Sei in modalità ospite: il backup riguarda i dati veri. Esci prima dalla modalità ospite.");
+  const chiaro = JSON.stringify(datiPersonali());
+  const cifrato = modoMemoria === "cifrata";
+  const messaggio = cifrato
+    ? "Backup CIFRATO copiato! Incollalo in Note. Per ripristinarlo servirà la password che hai adesso."
+    : "Backup copiato! Incollalo in Note per conservarlo.";
+  // Safari copia solo se la copia parte subito dal tocco: la cifratura richiede un attimo, quindi gli passiamo
+  // una "promessa" del testo (ClipboardItem), che lui aspetta. Se non funziona, il testo compare da copiare a mano.
+  const testo = cifrato ? backupCifrato(chiaro) : Promise.resolve(chiaro);
   try {
-    await navigator.clipboard.writeText(testo);
-    alert("Backup copiato! Incollalo in Note per conservarlo.");
+    if (window.ClipboardItem && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ "text/plain": testo.then((t) => new Blob([t], { type: "text/plain" })) })]);
+    } else {
+      await navigator.clipboard.writeText(await testo);
+    }
+    alert(messaggio);
   } catch (errore) {
-    prompt("Copia questo testo e conservalo:", testo);
+    prompt("Copia questo testo e conservalo:", await testo);
   }
 }
 
-function ripristinaBackup() {
+async function ripristinaBackup() {
+  if (modoMemoria === "ospite") return alert("Sei in modalità ospite: il backup riguarda i dati veri. Esci prima dalla modalità ospite.");
   const testo = prompt("Incolla qui il testo del backup:");
   if (!testo) return;
+  let dati;
   try {
-    const dati = JSON.parse(testo);
+    dati = JSON.parse(testo);
+  } catch (errore) {
+    alert("Il testo incollato non è un backup valido.");
+    return;
+  }
+  // Un backup cifrato: chiediamo la password che avevi quando l'hai fatto
+  if (dati && dati.cifrato) {
+    const password = await chiediPassword({ titolo: "Backup cifrato", testo: "Scrivi la password che avevi quando hai fatto questo backup." });
+    if (!password) return;
+    try {
+      dati = JSON.parse(await apriBackupCifrato(dati, password));
+    } catch (errore) {
+      alert("Password sbagliata, oppure il backup è incompleto: non ho cambiato niente.");
+      return;
+    }
+  }
+  try {
     // I backup vecchi erano solo la lista degli acquisti: vanno ancora bene
     const vecchioFormato = Array.isArray(dati);
     posizioni = normalizza(vecchioFormato ? dati : dati.posizioni);
@@ -1086,7 +1177,8 @@ function etichettaLunga(chiave) {
   return conOra(chiave) ? `${giorno}, ${chiave.slice(11, 16)}` : giorno;
 }
 
-const euroTondo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const formatoEuroTondo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const euroTondo = { format: (numero) => (privacy ? NASCOSTO + " €" : formatoEuroTondo.format(numero)) };   // con la privacy: "••• €"
 const percTonda = (n) => (n > 0 ? "+" : "") + (n * 100).toFixed(1).replace(".", ",") + "%";
 
 // Tutti gli acquisti (di un titolo, o di tutti) in un'unica lista.
@@ -1496,9 +1588,33 @@ function applicaTema(tema) {
   if (typeof aggiornaTemaGrafici === "function") aggiornaTemaGrafici();
 }
 
+// ---------- Senza internet ----------
+// Il servizio offline (sw.js) tiene una copia di tutti i file pubblici: senza internet la pagina si apre
+// con gli ultimi dati scaricati. Qui lo registriamo e mostriamo l'avviso "sei offline".
+
+function aggiornaAvvisoOffline() {
+  const avviso = $("avviso-offline");
+  avviso.hidden = navigator.onLine;
+  if (navigator.onLine) return;
+  avviso.textContent = "Sei offline: vedi gli ultimi dati salvati su questo dispositivo" +
+    (controllatiIl ? ` (prezzi controllati ${momento(controllatiIl)})` : "") +
+    ". Appena torna internet, ricarica la pagina per avere quelli nuovi.";
+}
+
+function collegaOffline() {
+  for (const evento of ["online", "offline"]) {
+    window.addEventListener(evento, () => { aggiornaAvvisoOffline(); aggiornaAvvisoFermo(); });
+  }
+  aggiornaAvvisoOffline();
+  // Il servizio offline funziona solo su https (o sul computer, localhost): altrove non c'è e pazienza
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => { /* niente offline */ });
+}
+
 // ---------- Avvio ----------
 
 async function avvia() {
+  // Se i dati sono protetti da password, qui la pagina aspetta che tu la sblocchi (agenti/cassaforte.js)
+  await preparaMemoria();
   posizioni = caricaPosizioni();
   chiuse = caricaChiuse();
   disciplina = caricaDisciplina();
@@ -1568,6 +1684,7 @@ async function avvia() {
     // Le criptovalute con la loro scheda entrano nell'analisi (agenti/cripto.js): così si apre la loro pagina
     await caricaCripto();
     unisciSchedeCripto();
+    aggiornaPrezziCripto();   // le cripto che possiedi: il prezzo più recente, anche nel fine settimana
   } catch (errore) {
     /* niente grafici, pazienza */
   }
@@ -1620,12 +1737,16 @@ async function avvia() {
   collegaDemo();
   collegaStrategie();
   collegaGlossario();
+  collegaAltro();
   // Il selettore del tema; se cambi le impostazioni del dispositivo, "Automatico" si adegua subito
   document.querySelectorAll(".scelta-tema button").forEach((b) => (b.onclick = () => applicaTema(b.dataset.tema)));
   window.matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => applicaTema(temaScelto()));
   applicaTema(temaScelto());
   $("backup").onclick = copiaBackup;
   $("ripristina").onclick = ripristinaBackup;
+  // L'occhio della privacy: accende o spegne, e ridisegna la pagina con o senza importi
+  try { applicaPrivacy(localStorage.getItem("privacy") === "1"); } catch (errore) { applicaPrivacy(false); }
+  $("tasto-privacy").onclick = () => { applicaPrivacy(!privacy); disegna(); };
 
   // Se giri l'iPad, ridisegniamo i grafici con la nuova larghezza
   window.addEventListener("resize", ridisegnaGrafici);
@@ -1637,6 +1758,7 @@ async function avvia() {
   }
   // Quando cambia l'indirizzo (tocchi un titolo, o "indietro") cambiamo vista
   window.addEventListener("hashchange", mostraVista);
+  collegaOffline();
 
   disegna();
   mostraVista();

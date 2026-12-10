@@ -1259,6 +1259,35 @@ def prova_cripto_schede():
     assert "la criptovaluta Solana" in domanda
 
 
+def prova_stato_sistema():
+    """Il quaderno di bordo: esiti in italiano, un passo saltato tiene l'esito di prima,
+    ultimo ok / ultimo errore, avvisi degli agenti, storia dei giri (massimo 30)."""
+    import stato_sistema
+    dati = {"prezzi.json": {"aggiornato": "2026-12-10T10:07:00Z"},
+            "cripto.json": {"aggiornato": "2026-12-10T10:22:00Z", "errori": ["grafico HYPE-EUR: 404"]},
+            "riassunti.json": {"attiva": True, "modello": "m", "errore": None}, "ai.json": {"attiva": False}}
+    primo = stato_sistema.calcola_stato(None, {"prezzi": "success", "agenti": "failure", "cripto": "success"},
+                                        dati, "2026-12-10T10:30:00Z", "prezzi")
+    assert primo["passi"]["prezzi"]["esito"] == "ok" and primo["passi"]["prezzi"]["ultimoOk"] == "2026-12-10T10:30:00Z"
+    assert primo["passi"]["agenti"]["esito"] == "errore" and primo["passi"]["agenti"]["ultimoErrore"] == "2026-12-10T10:30:00Z"
+    assert primo["passi"]["mercato"]["esito"] == "saltato" and primo["passi"]["mercato"]["quando"] is None
+    assert primo["dati"]["prezzi"] == "2026-12-10T10:07:00Z" and primo["dati"]["analisi"] is None
+    assert primo["avvisi"] == ["cripto.json: grafico HYPE-EUR: 404"]
+    assert primo["servizi"]["riassunti"]["attiva"] and not primo["servizi"]["avvocatoAi"]["attiva"]
+    # Giro "solo cripto": prezzi e agenti saltati tengono l'esito e l'ora di prima
+    secondo = stato_sistema.calcola_stato(primo, {"cripto": "success"}, dati, "2026-12-10T10:52:00Z", "solo cripto")
+    assert secondo["passi"]["prezzi"]["esito"] == "ok" and secondo["passi"]["prezzi"]["saltatoOra"]
+    assert secondo["passi"]["prezzi"]["quando"] == "2026-12-10T10:30:00Z"
+    assert secondo["passi"]["agenti"]["esito"] == "errore" and secondo["passi"]["cripto"]["quando"] == "2026-12-10T10:52:00Z"
+    assert [g["quando"] for g in secondo["giri"]] == ["2026-12-10T10:52:00Z", "2026-12-10T10:30:00Z"]
+    # La storia non cresce oltre 30 giri; un vecchio stato rotto non fa danni
+    stato = None
+    for i in range(35):
+        stato = stato_sistema.calcola_stato(stato, {"prezzi": "success"}, {}, f"2026-12-10T{i % 24:02d}:00:00Z", "prezzi")
+    assert len(stato["giri"]) == 30
+    assert stato_sistema.calcola_stato({"passi": "rotto", "giri": "rotto"}, {}, {}, "x", "a mano")["giri"][0]["giro"] == "a mano"
+
+
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_tecnico_medie_e_rsi, prova_tecnico_scheda, prova_tecnico_candele, prova_tecnico_storia, prova_tecnico_livelli,
          prova_cacciatore, prova_classifica, prova_watchlist,
@@ -1271,7 +1300,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
          prova_cambi, prova_cripto_mercati, prova_cripto_candele,
          prova_dominanza, prova_correlazione,
-         prova_tecnico_prezzi_piccoli, prova_cripto_schede]
+         prova_tecnico_prezzi_piccoli, prova_cripto_schede, prova_stato_sistema]
 
 
 # ---------- Prova dal vivo (con internet) ----------

@@ -286,7 +286,7 @@ function pulisciDisciplina(dati) {
 
 function caricaDisciplina() {
   try {
-    return pulisciDisciplina(JSON.parse(localStorage.getItem(CHIAVE_DISCIPLINA) || "{}"));
+    return pulisciDisciplina(JSON.parse(memoria.leggi(CHIAVE_DISCIPLINA) || "{}"));
   } catch (errore) {
     return pulisciDisciplina({});
   }
@@ -294,7 +294,7 @@ function caricaDisciplina() {
 
 function salvaDisciplina() {
   try {
-    localStorage.setItem(CHIAVE_DISCIPLINA, JSON.stringify(disciplina));
+    memoria.scrivi(CHIAVE_DISCIPLINA, JSON.stringify(disciplina));
   } catch (errore) {
     alert("Non riesco a salvare su questo dispositivo (navigazione privata?).");
   }
