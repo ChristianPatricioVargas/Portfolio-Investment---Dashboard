@@ -49,7 +49,7 @@ The `anthropic` package is needed to import `avvocato_ai` in tests (`pip install
 ## CI
 
 - `prova-agenti.yml`: runs the offline tests + live source check on PRs touching `scripts/**`, `data/watchlist.json`, `data/titoli.json`; manual run accepts Yahoo tickers to probe.
-- `pubblica-sito.yml`: deploys on push to `main`, on schedule, or manually (options: test ntfy notification, force agents run).
+- `pubblica-sito.yml`: deploys on push to `main`, by cron-job.org via `workflow_dispatch`, by two backup crons, or manually (options: `giro` type, test ntfy notification, profiles)
 - `confronta-borse.yml`: manual price comparison across German exchanges.
 
 Work is merged via PRs from `claude/...` branches into `main`.
