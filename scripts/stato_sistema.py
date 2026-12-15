@@ -119,20 +119,19 @@ def calcola_stato(precedente, esiti, dati, adesso, giro):
     }
 
 
-def che_giro():
-    """Che giro era, da come è partito il workflow (le stesse regole di pubblica-sito.yml)."""
-    evento = os.environ.get("EVENTO", "")
-    orario = os.environ.get("ORARIO", "")
-    if evento == "schedule":
-        if orario == "22,52 * * * *":
-            return "solo cripto"
-        if orario in ("53 11 * * 1-5", "23 21 * * 1-5"):
-            return "agenti"
-        return "prezzi"
+def che_giro(evento, giro):
+    """Che giro era, da come è partito il workflow.
+
+    evento = chi l'ha fatto partire (EVENTO: push, schedule, workflow_dispatch);
+    giro = il tipo deciso in pubblica-sito.yml (GIRO: prezzi, agenti, cripto, riserva).
+    Con il pulsante Run workflow (premuto a mano o dal servizio esterno cron-job.org) conta il tipo scelto.
+    """
     if evento == "push":
         return "modifica al codice"
+    if evento == "schedule":
+        return "riserva agenti"
     if evento == "workflow_dispatch":
-        return "a mano"
+        return {"cripto": "solo cripto", "agenti": "agenti", "prezzi": "prezzi"}.get(giro, "a mano")
     return evento or "sconosciuto"
 
 
@@ -141,7 +140,7 @@ def main():
     esiti = {chiave: os.environ.get(variabile, "") for chiave, (variabile, _, _) in PASSI.items()}
     dati = {nome: leggi_json(CARTELLA / nome) for nome in list(FILE_DATI.values()) + ["ai.json"]}
     precedente = leggi_json(CARTELLA / "stato.json")
-    stato = calcola_stato(precedente, esiti, dati, adesso, che_giro())
+    stato = calcola_stato(precedente, esiti, dati, adesso, che_giro(os.environ.get("EVENTO", ""), os.environ.get("GIRO", "")))
     with open(CARTELLA / "stato.json", "w", encoding="utf-8") as f:
         json.dump(stato, f, ensure_ascii=False, separators=(",", ":"))
     problemi = [p["nome"] for p in stato["passi"].values() if p["esito"] == "errore" and not p.get("saltatoOra")]

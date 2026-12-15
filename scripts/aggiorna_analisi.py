@@ -35,6 +35,7 @@ Nessun dato personale passa di qui: solo dati pubblici.
 
 Opzioni:
   --se-vecchia    lavora solo se l'ultima analisi ha più di 30 ore (o non esiste)
+  --se-vecchia=8  come sopra, ma con un'altra soglia in ore (lo usa il giro di riserva degli agenti)
   --solo-profili  fa lavorare solo il biografo (profili e concorrenti), sull'analisi già salvata
 """
 
@@ -73,8 +74,8 @@ GIORNI_DESCRIZIONE = 90     # la descrizione di un'azienda cambia di rado: la ri
 FORMATO_ORA = "%Y-%m-%dT%H:%M:%SZ"
 
 
-def ancora_fresca(analisi):
-    """Vero se l'analisi salvata è recente: non serve rifarla."""
+def ancora_fresca(analisi, ore=ORE_VALIDITA):
+    """Vero se l'analisi salvata ha meno di "ore" ore: non serve rifarla."""
     try:
         fatta = datetime.strptime(analisi["aggiornato"], FORMATO_ORA).replace(tzinfo=timezone.utc)
     except (KeyError, TypeError, ValueError):
@@ -86,7 +87,7 @@ def ancora_fresca(analisi):
     # Se mancano i file dei grafici (es. la prima volta dopo averli introdotti), conviene rifarla subito
     if not any(CARTELLA_GRAFICI.glob("*.json")):
         return False
-    return datetime.now(timezone.utc) - fatta < timedelta(hours=ORE_VALIDITA)
+    return datetime.now(timezone.utc) - fatta < timedelta(hours=ore)
 
 
 def nomi_cripto():
@@ -503,12 +504,31 @@ def solo_profili():
     print(f"BIOGRAFO: {con_profilo} profili e {con_concorrenti} tabelle di concorrenti su {len(schede)} titoli.")
 
 
+def soglia_se_vecchia(argomenti):
+    """Dall'opzione --se-vecchia, dopo quante ore l'analisi va rifatta (None = rifalla sempre).
+
+    "--se-vecchia" da solo vale ORE_VALIDITA (30 ore); "--se-vecchia=8" vale 8 ore.
+    Un numero sbagliato vale come "--se-vecchia" da solo, così il giro non si rompe per un errore di battitura.
+    """
+    for argomento in argomenti:
+        if argomento == "--se-vecchia":
+            return ORE_VALIDITA
+        if argomento.startswith("--se-vecchia="):
+            try:
+                ore = float(argomento.split("=", 1)[1])
+            except ValueError:
+                return ORE_VALIDITA
+            return ore if ore > 0 else ORE_VALIDITA
+    return None
+
+
 def main():
     if "--solo-profili" in sys.argv:
         solo_profili()
         return
     vecchia = leggi_json(FILE_ANALISI, {})
-    if "--se-vecchia" in sys.argv and ancora_fresca(vecchia):
+    ore = soglia_se_vecchia(sys.argv)
+    if ore is not None and ancora_fresca(vecchia, ore):
         print(f"Analisi ancora fresca (del {vecchia['aggiornato']}): gli agenti oggi hanno già lavorato.")
         return
 

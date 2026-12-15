@@ -1286,6 +1286,23 @@ def prova_stato_sistema():
         stato = stato_sistema.calcola_stato(stato, {"prezzi": "success"}, {}, f"2026-12-10T{i % 24:02d}:00:00Z", "prezzi")
     assert len(stato["giri"]) == 30
     assert stato_sistema.calcola_stato({"passi": "rotto", "giri": "rotto"}, {}, {}, "x", "a mano")["giri"][0]["giro"] == "a mano"
+    # Che giro era: con il pulsante Run workflow (a mano o da cron-job.org) conta il tipo scelto
+    assert stato_sistema.che_giro("workflow_dispatch", "cripto") == "solo cripto"
+    assert stato_sistema.che_giro("workflow_dispatch", "agenti") == "agenti"
+    assert stato_sistema.che_giro("workflow_dispatch", "prezzi") == "prezzi"
+    assert stato_sistema.che_giro("workflow_dispatch", "") == "a mano"
+    assert stato_sistema.che_giro("schedule", "riserva") == "riserva agenti"
+    assert stato_sistema.che_giro("push", "prezzi") == "modifica al codice"
+
+
+def prova_soglia_se_vecchia():
+    """L'opzione --se-vecchia degli agenti: da sola 30 ore, "=8" otto ore, un errore di battitura non rompe niente."""
+    from aggiorna_analisi import soglia_se_vecchia, ORE_VALIDITA
+    assert soglia_se_vecchia(["x.py"]) is None
+    assert soglia_se_vecchia(["x.py", "--se-vecchia"]) == ORE_VALIDITA
+    assert soglia_se_vecchia(["x.py", "--se-vecchia=8"]) == 8
+    assert soglia_se_vecchia(["x.py", "--se-vecchia=otto"]) == ORE_VALIDITA
+    assert soglia_se_vecchia(["x.py", "--se-vecchia=0"]) == ORE_VALIDITA
 
 
 PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
@@ -1300,7 +1317,7 @@ PROVE = [prova_fondamentale, prova_fondamentale_dati_mancanti,
          prova_crisi, prova_crisi_direttore, prova_settori, prova_backtest, prova_backtest_conti,
          prova_cambi, prova_cripto_mercati, prova_cripto_candele,
          prova_dominanza, prova_correlazione,
-         prova_tecnico_prezzi_piccoli, prova_cripto_schede, prova_stato_sistema]
+         prova_tecnico_prezzi_piccoli, prova_cripto_schede, prova_stato_sistema, prova_soglia_se_vecchia]
 
 
 # ---------- Prova dal vivo (con internet) ----------
