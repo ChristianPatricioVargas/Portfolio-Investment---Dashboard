@@ -934,7 +934,7 @@ i prezzi pubblici usano `formatoEuro` / `prezzoIn`, che non si nascondono mai.
 | `scripts/prova_agenti.py` | Le prove automatiche degli agenti |
 | `scripts/trova_sigla.py` | Programma di prova: dice quali sigle riconosce Yahoo Finance |
 | `scripts/confronta_borse.py` | Programma di prova: confronta i prezzi di Xetra, Francoforte, Stoccarda e Monaco |
-| `.github/workflows/pubblica-sito.yml` | Ogni 30 minuti nei giorni di Borsa: prezzi, allarmi, pubblicazione. Due volte al giorno: anche gli agenti. Ai minuti 22 e 52 di ogni ora, tutti i giorni: solo le criptovalute |
+| `.github/workflows/pubblica-sito.yml` | Il giro completo: prezzi, allarmi, agenti, cripto, pubblicazione. Lo fa partire il servizio esterno cron-job.org (vedi "Avvio esterno dei giri"); GitHub tiene solo due orari di riserva per gli agenti |
 | `.github/workflows/prova-agenti.yml` | Le prove automatiche e la prova dal vivo delle fonti |
 | `.github/workflows/confronta-borse.yml` | Il pulsante "Run workflow" per il confronto tra borse |
 
@@ -990,7 +990,7 @@ Dalla pagina **Altro → Stato del sistema** (`#stato`, codice in `agenti/stato.
 - **I dati**: per prezzi, notizie, analisi degli agenti, riassunti, pagina Mercato e criptovalute, l'ora dell'ultimo
   aggiornamento e un pallino: verde = ok, giallo = **in ritardo** (doveva arrivarne uno più recente), grigio = manca.
   "In ritardo" segue gli orari dei giri: prezzi, notizie e mercato ai minuti 7 e 37 dalle 7 alle 20 UTC nei giorni feriali
-  (margine 90 minuti, perché GitHub a volte parte tardi); agenti alle 11:53 e 21:23 UTC (margine 3 ore); cripto ogni
+  (margine 90 minuti, per i ritardi di avvio); agenti alle 11:53 e 21:23 UTC (margine 3 ore); cripto ogni
   mezz'ora, tutti i giorni (margine 2 ore).
 - **Il lavoro su GitHub**: l'esito di ogni passo dell'ultimo giro in cui ha lavorato (prezzi e notizie, agenti, profili,
   mercato, cripto) con le sue fonti: ok, errore, interrotto; quando è andato bene l'ultima volta o male l'ultima volta.
@@ -1056,6 +1056,61 @@ il workflow scarica i prezzi, li mette nei file `data/` **del sito pubblicato** 
 I prezzi quindi non vengono salvati nel repository e la cronologia contiene solo le modifiche al codice.
 Tra un giro e l'altro i dati restano nel sito stesso: a ogni giro vengono riscaricati, aggiornati e ripubblicati.
 I file dei grafici (uno per titolo) viaggiano da un giro all'altro in un unico pacchetto, `data/grafici.tar.gz`.
+
+### Avvio esterno dei giri (cron-job.org)
+
+**Perché.** All'inizio gli orari li teneva GitHub (gli avvii "programmati" di Actions). Dal 12 dicembre 2026 GitHub ha
+cominciato a saltarne quasi tutti: 2-4 giri al giorno invece di 25-30, senza nessun errore. Non è un guasto nostro:
+GitHub non garantisce gli avvii programmati e, quando i suoi server sono carichi, li ritarda o li salta.
+Il pulsante **Run workflow** invece funziona sempre. Così ora a premerlo, agli orari giusti, è un servizio esterno
+gratuito: **cron-job.org**.
+
+**I tipi di giro.** Il pulsante Run workflow ha una scelta "giro":
+
+| giro | cosa fa | quando (ora UTC) |
+|---|---|---|
+| `prezzi` | prezzi, notizie, allarmi, mappa del Mercato, cripto; gli agenti solo se l'analisi ha più di 30 ore | lun-ven, minuti 7 e 37, dalle 7 alle 20 |
+| `agenti` | come `prezzi`, più l'analisi completa degli agenti, i profili delle aziende e il lavoro lento del Mercato | lun-ven alle 11:53 e alle 21:23 |
+| `cripto` | solo le criptovalute (circa un minuto) | tutti i giorni, minuti 22 e 52 |
+
+Una modifica al codice unita in `main` fa un giro `prezzi`. GitHub tiene due soli orari suoi, **di riserva**, alle
+12:23 e alle 21:53 UTC: se il giro `agenti` di mezz'ora prima non è partito (analisi più vecchia di 8 ore) lo rifanno,
+altrimenti aggiornano solo i prezzi. Così, se cron-job.org si ferma, l'analisi arriva lo stesso (quando GitHub ci riesce).
+
+**Come si prepara (una volta sola).**
+
+1. **Il token su GitHub** (la "chiave" che permette a cron-job.org di premere il pulsante):
+   Impostazioni del profilo → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate new token.
+   - Repository access: **Only select repositories** → solo questo repository.
+   - Permissions → Repository permissions → **Actions: Read and write**. Nient'altro.
+   - Scadenza: al massimo un anno. Segnati la data: quando scade, i giri si fermano finché non ne crei uno nuovo.
+
+   Con questo token si può solo far partire (e vedere) i flussi di questo repository: non si legge il codice e non si
+   cambia niente. Se cron-job.org venisse violato, il peggio è che qualcuno faccia partire tanti giri: in quel caso
+   cancella il token su GitHub e il problema finisce lì.
+2. **Su cron-job.org** (account gratuito) crea **quattro** lavori ("cronjob"), tutti uguali tranne orario e giro:
+   - URL: `https://api.github.com/repos/<utente>/<repository>/actions/workflows/pubblica-sito.yml/dispatches`
+     (con il tuo nome utente e il nome di questo repository, come appaiono nell'indirizzo di GitHub)
+   - Schedule: **Custom**, fuso orario **UTC**, con queste espressioni:
+
+     | lavoro | espressione | giro |
+     |---|---|---|
+     | Prezzi | `7,37 7-20 * * 1-5` | `prezzi` |
+     | Agenti pranzo | `53 11 * * 1-5` | `agenti` |
+     | Agenti sera | `23 21 * * 1-5` | `agenti` |
+     | Cripto | `22,52 * * * *` | `cripto` |
+
+   - Advanced → Request method: **POST**
+   - Headers: `Authorization: Bearer <il token>`, `Accept: application/vnd.github+json`,
+     `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
+   - Request body: `{"ref":"main","inputs":{"giro":"prezzi"}}` (con `agenti` o `cripto` al posto di `prezzi`)
+   - Notifications: accendi l'email "se il lavoro fallisce", così sai subito se il token è scaduto.
+3. **Prova**: nella pagina del lavoro, "Test run". La risposta giusta è **204** (vuol dire "fatto"); in
+   Actions deve comparire un giro nuovo. 401 = token sbagliato o scaduto; 403 = al token manca "Actions: Read and
+   write"; 404 = indirizzo sbagliato (o il token non vede questo repository); 422 = testo del body sbagliato.
+
+Per controllare nel tempo: la pagina **Stato del sistema** mostra gli ultimi giri con il loro tipo e segna in giallo
+i dati in ritardo; se i prezzi restano fermi compare il riquadro rosso "Prezzi fermi".
 
 ## Da dove vengono i prezzi
 

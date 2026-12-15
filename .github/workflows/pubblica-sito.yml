@@ -10,30 +10,31 @@
 
 name: Aggiorna prezzi e pubblica sito
 
+# CHI FA PARTIRE I GIRI
+# Gli orari NON li tiene più GitHub: dal 12 dicembre 2026 GitHub saltava quasi tutti gli avvii programmati
+# (2-4 giri al giorno invece di 25-30), e la sua documentazione dice che può farlo quando è carico.
+# Ora li fa partire un servizio esterno gratuito (cron-job.org), che "preme" il pulsante Run workflow
+# con il tipo di giro giusto (vedi il README, "Avvio esterno dei giri"). Gli orari, tutti in ora UTC:
+#  - prezzi: lunedì-venerdì ai minuti 7 e 37, dalle 7 alle 20 (in Italia 8-21 d'inverno, 9-22 d'estate)
+#  - agenti: lunedì-venerdì alle 11:53 (ora di pranzo in Italia) e alle 21:23 (dopo la chiusura di Wall Street)
+#  - cripto: tutti i giorni ai minuti 22 e 52 (un giro LEGGERO, circa un minuto: solo le criptovalute)
 on:
   schedule:
-    # Lunedì-venerdì, ai minuti 7 e 37 di ogni ora dalle 7 alle 20 (ora UTC).
-    # In Italia sono le 8-21 d'inverno e le 9-22 d'estate.
-    - cron: "7,37 7-20 * * 1-5"
-    # Due volte al giorno lavorano anche gli "agenti" (fondamentali, analisi tecnica, occasioni, rischi):
-    #  - 11:53 UTC: in Italia sono le 12:53 d'inverno e le 13:53 d'estate (pronto per quando esci da scuola)
-    #  - 21:23 UTC: la sera, dopo la chiusura di Wall Street
-    - cron: "53 11 * * 1-5"
-    - cron: "23 21 * * 1-5"
-    # Le criptovalute si scambiano sempre, anche di notte e nel fine settimana: ai minuti 22 e 52 di ogni ora,
-    # tutti i giorni, un giro LEGGERO che aggiorna solo la sezione cripto della pagina Demo (circa un minuto).
-    # Nei giorni di Borsa, insieme ai giri dei prezzi, le cripto si aggiornano così ogni 15 minuti circa.
-    - cron: "22,52 * * * *"
+    # RISERVA degli agenti, nel caso il servizio esterno si fermi: mezz'ora dopo i loro giri.
+    # Gli agenti lavorano solo se non l'hanno già fatto nelle ultime 8 ore, quindi niente lavoro doppio.
+    - cron: "23 12 * * 1-5"
+    - cron: "53 21 * * 1-5"
   push:
     branches: [main]   # quando unisci una modifica al codice, il sito si aggiorna subito
-  workflow_dispatch:   # il pulsante "Run workflow" per farlo partire a mano
+  workflow_dispatch:   # il pulsante "Run workflow": lo premi tu a mano, oppure il servizio esterno
     inputs:
+      giro:
+        description: "Che giro fare (prezzi = il normale; agenti = anche l'analisi completa; cripto = solo le criptovalute)"
+        type: choice
+        options: [prezzi, agenti, cripto]
+        default: prezzi
       prova_notifica:
         description: "Manda anche una notifica di prova ntfy (i prezzi si aggiornano comunque)"
-        type: boolean
-        default: false
-      agenti:
-        description: "Fai lavorare subito anche gli agenti, senza aspettare il prossimo giro"
         type: boolean
         default: false
       profili:
@@ -53,6 +54,10 @@ concurrency:
 jobs:
   pubblica:
     runs-on: ubuntu-latest
+    env:
+      # Che giro è: "prezzi", "agenti", "cripto" (scelto da chi preme Run workflow),
+      # "riserva" (gli orari di riserva di GitHub qui sopra) o "prezzi" (una modifica al codice)
+      GIRO: ${{ inputs.giro || (github.event_name == 'schedule' && 'riserva') || 'prezzi' }}
     environment:
       name: github-pages
       url: ${{ steps.pubblicazione.outputs.page_url || steps.pubblicazione2.outputs.page_url }}
@@ -91,8 +96,8 @@ jobs:
 
       - name: Scarica prezzi e notizie, controlla gli allarmi
         id: prezzi
-        # Nei giri "solo cripto" (minuti 22 e 52) le azioni non si toccano
-        if: github.event.schedule != '22,52 * * * *'
+        # Nei giri "solo cripto" le azioni non si toccano
+        if: env.GIRO != 'cripto'
         # Se Yahoo un giorno non risponde, pubblichiamo comunque il sito con gli ultimi dati
         continue-on-error: true
         run: python3 scripts/aggiorna_prezzi.py
@@ -103,12 +108,11 @@ jobs:
 
       - name: Fai lavorare gli agenti (due volte al giorno)
         id: agenti
-        if: github.event.schedule != '22,52 * * * *'
+        if: env.GIRO != 'cripto'
         # Se una fonte non risponde, il sito esce comunque con le analisi del giorno prima
         continue-on-error: true
         timeout-minutes: 25
         env:
-          GIRO_SERALE: ${{ github.event.schedule == '53 11 * * 1-5' || github.event.schedule == '23 21 * * 1-5' || inputs.agenti == true }}
           # La chiave gratuita di Finnhub, da cui arrivano i conti delle aziende: sta nei Secrets, non nel codice
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
           # L'avvocato del diavolo con AI è SPENTO finché non crei il segreto ANTHROPIC_API_KEY.
@@ -127,8 +131,12 @@ jobs:
           if [ -n "$ANTHROPIC_API_KEY" ]; then
             pip install --quiet "anthropic>=2.8,<3"
           fi
-          if [ "$GIRO_SERALE" = "true" ]; then
+          if [ "$GIRO" = "agenti" ]; then
             python3 scripts/aggiorna_analisi.py
+          elif [ "$GIRO" = "riserva" ]; then
+            # Il giro di riserva rifà l'analisi solo se quella salvata ha più di 8 ore,
+            # cioè se il giro degli agenti di mezz'ora prima non è partito
+            python3 scripts/aggiorna_analisi.py --se-vecchia=8
           else
             # Negli altri giri (ogni 30 minuti) gli agenti lavorano solo se l'analisi manca
             # o è vecchia: così non si sprecano minuti di GitHub Actions
@@ -137,7 +145,7 @@ jobs:
 
       - name: Prepara profili e concorrenti delle aziende (il biografo)
         id: profili
-        if: github.event.schedule != '22,52 * * * *'
+        if: env.GIRO != 'cripto'
         # Nei due giri degli agenti (o con il pulsante "profili"): tutte le aziende il cui profilo ha più di
         # una settimana, in un colpo solo. È un passo a parte con il suo tempo massimo, così non rallenta
         # gli altri agenti; di solito ci mette pochi secondi, la prima volta (e una volta a settimana) fino a 15 minuti.
@@ -145,11 +153,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 45
         env:
-          GIRO_SERALE: ${{ github.event.schedule == '53 11 * * 1-5' || github.event.schedule == '23 21 * * 1-5' || inputs.agenti == true }}
           PROFILI: ${{ inputs.profili == true }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
         run: |
-          if [ "$GIRO_SERALE" = "true" ] || [ "$PROFILI" = "true" ]; then
+          # Anche nel giro di riserva: rifà solo i profili con più di una settimana, quindi se il giro
+          # degli agenti è già passato finisce in pochi secondi
+          if [ "$GIRO" = "agenti" ] || [ "$GIRO" = "riserva" ] || [ "$PROFILI" = "true" ]; then
             python3 scripts/aggiorna_analisi.py --solo-profili
           else
             echo "Non è un giro degli agenti: profili e concorrenti si aggiornano al prossimo."
@@ -157,17 +166,16 @@ jobs:
 
       - name: Prepara la pagina Mercato (mappa, paura e avidità, numeri dell'economia)
         id: mercato
-        if: github.event.schedule != '22,52 * * * *'
+        if: env.GIRO != 'cripto'
         # Ogni giro: i prezzi delle ~600 aziende della mappa, a gruppi di 20.
         # Nei due giri degli agenti anche il lavoro lento: elenchi degli indici e loghi/capitalizzazioni da Finnhub.
         # Se qualcosa non risponde, la pagina mostra i dati del giro prima.
         continue-on-error: true
         timeout-minutes: 15
         env:
-          GIRO_SERALE: ${{ github.event.schedule == '53 11 * * 1-5' || github.event.schedule == '23 21 * * 1-5' || inputs.agenti == true }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
         run: |
-          if [ "$GIRO_SERALE" = "true" ]; then
+          if [ "$GIRO" = "agenti" ]; then
             python3 scripts/aggiorna_mercato.py --completo
           else
             python3 scripts/aggiorna_mercato.py
@@ -196,7 +204,6 @@ jobs:
           ESITO_MERCATO: ${{ steps.mercato.outcome }}
           ESITO_CRIPTO: ${{ steps.cripto.outcome }}
           EVENTO: ${{ github.event_name }}
-          ORARIO: ${{ github.event.schedule }}
         run: python3 scripts/stato_sistema.py
 
       - name: Controlla che ci siano i prezzi
